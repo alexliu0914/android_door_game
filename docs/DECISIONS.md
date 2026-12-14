@@ -21,6 +21,7 @@
 | D13 | Android 最低版本為 API 24（Android 7.0），目標 API 36；不使用 Gradle 建置，直接用官方 export template | API 24 是 Godot 4.8 官方範本的預設值，非 Gradle 匯出無法更改；`gl_compatibility` 需要 OpenGL ES 3.0，7.0 以前的裝置本來就很少符合；個人自用的手機不會低於此版本。不用 Gradle 讓 CI 與雲端環境不必下載 Gradle 與整套 SDK，建置快且穩定 |
 | D14 | Android `versionCode` 由 `config/version` 推導：`MAJOR*10000 + MINOR*100 + PATCH` | 版本號只有一個來源；每個里程碑都是升級安裝。`tools/check_version.sh` 檢查 `export_presets.cfg` 與 `project.godot` 一致 |
 | D15 | 固定簽章金鑰（secret `ANDROID_DEBUG_KEYSTORE_B64`）延後到 P5 結束後、P6 開始前設定與驗收；在那之前每次安裝新版都先解除安裝 | 使用者決定。P6 才有存檔，P5 以前解除安裝不會損失資料。P0～P5 的「可直接覆蓋安裝」驗收項目暫不檢查；CI 摘要的臨時金鑰警告是預期行為 |
+| D16 | 目標手機為 Samsung Galaxy S23 Ultra（Android 16）；效能標準是壓力測試場景（300 士兵／500 敵人／1000 投射物）平均 60 FPS、最低不低於 50 FPS，以 release 建置量測 | 使用者決定（P0）。規格見 `TEST_PLAN.md` 5.1；量測方式見 5.2，debug 建置不能拿來下結論 |
 
 ## 相對於原始企劃的調整
 
@@ -44,7 +45,6 @@
 
 | # | 問題 | 何時決定 |
 | --- | --- | --- |
-| Q1 | 可接受的最低幀率（目標手機已定：Samsung Galaxy S23 Ultra，見 `TEST_PLAN.md` 5.1） | P0 驗收時 |
 | Q2 | 模擬層 GDScript 是否足夠快，或需要 GDExtension | P1 壓力測試後 |
 | Q3 | 單位動畫用程序式位移還是 VAT | P7 開始前 |
 | Q4 | 美術素材來源（CC0 素材包或自製） | P7 開始前 |
