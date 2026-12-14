@@ -296,6 +296,18 @@ P1 的實作：
 - 特效、傷害數字、音效播放器全部使用物件池，戰鬥中不 `instantiate`、不 `queue_free`。
 - 渲染器：`gl_compatibility`（OpenGL ES 3），理由見 `DECISIONS.md`。
 
+P1 的實作：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| 組裝與步進 | `src/app/battle_app.gd`、`scenes/battle.tscn` | 載入資料、建立 `SimWorld`、固定步長驅動（4.1）、把 Debug 指令放進 `SimInput`、失敗與重來、切換壓力情境 |
+| 繪製 | `src/view/battle_view.gd`、`src/view/entity_renderer.gd` | 每類實體一個 `MultiMeshInstance3D`，每幀把位置在上一步與本步之間插值，直接寫進 instance buffer（12 個 transform 值加 4 個 custom data） |
+| 閃白 | `assets/shaders/unit_flash.gdshader` | `INSTANCE_CUSTOM.r` 為 1 時畫成白色；view 依 `enemy_last_hit_step` 在命中後 0.05 秒內寫 1 |
+| 擊殺粒子 | `src/view/vfx/kill_particles.gd` | 24 個 `CPUParticles3D` 的物件池，輪流使用；每幀最多 8 次爆散 |
+| 音效 | `src/view/audio/sfx_bank.gd`、`sfx_player.gd` | 佔位音效在啟動時用程式合成；播放器是物件池。槍聲最多每 0.07 秒一聲；同一幀的擊殺合併成一聲，音高隨數量上升 |
+| HUD 與面板 | `src/ui/hud/`、`src/ui/result/fail_panel.gd` | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、失敗畫面 |
+| Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關 |
+
 ## 7. 永久成長與存檔
 
 - `Progression`：金幣、科技等級、已解鎖兵種、各關最佳紀錄、設定。
@@ -329,7 +341,8 @@ bot 與重播也產生同樣的 `SimInput`，所以模擬不知道也不在乎�
 
 - `.godot-version` 是 Godot 版本的唯一來源。
 - `ci.yml`（每次 push 與 PR）：格式與 lint → 分層檢查 → 資料驗證 → 單元測試 → 確定性測試。
-- `build-android.yml`（push 到 `main`、手動觸發）：匯出 arm64 debug APK，上傳為 artifact。
+- `build-android.yml`（push 到 `main`、手動觸發）：匯出 arm64 的 debug 與 release 兩個 APK，
+  分別上傳為 `…-debug`、`…-release` 兩個 artifact。release 用來量測效能（`DECISIONS.md` D16）。
 - **簽章金鑰固定**：debug keystore 以 base64 存在 GitHub Secrets。
   每次建置使用同一把金鑰，手機才能直接覆蓋安裝而不必先解除安裝（解除安裝會清掉存檔）。
 - 雲端開發環境：`tools/install_godot.sh` 依 `.godot-version` 從 GitHub Releases 下載無頭版 Godot，
