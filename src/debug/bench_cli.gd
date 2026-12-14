@@ -17,6 +17,12 @@ func _initialize() -> void:
 			steps = int(arg.trim_prefix("--steps="))
 		elif arg.begins_with("--warmup="):
 			warmup = int(arg.trim_prefix("--warmup="))
+	if steps <= 0 or warmup < 0:
+		printerr(
+			"usage: bench_cli.gd [-- --steps=N --warmup=N]  (N whole, steps >= 1, warmup >= 0)"
+		)
+		quit(2)
+		return
 	var registry := DataRegistry.load_dir()
 	if not registry.is_valid():
 		for error in registry.errors:
