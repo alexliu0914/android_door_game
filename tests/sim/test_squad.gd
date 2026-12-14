@@ -12,20 +12,24 @@ func test_lateral_input_moves_the_squad() -> void:
 
 
 func test_squad_stays_inside_the_lane() -> void:
-	# 4 soldiers in one row, 0.5 m apart: the outer ones sit 0.75 m from the centre.
+	# 4 soldiers: a row of 3, 0.5 m apart, and one behind. The outer ones sit 0.5 m from the
+	# centre.
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 3)
 	w.step(SimTestKit.input(100.0))
-	assert_almost_eq(w.squad_x, 4.5 - 0.75 - 0.2, 0.0001)
+	assert_almost_eq(w.squad_x, 4.5 - 0.5 - 0.2, 0.0001)
 	var widest := -INF
 	for x in w.soldier_x:
 		widest = maxf(widest, x)
 	assert_almost_eq(widest, 4.5 - 0.2, 0.0001)
 	w.step(SimTestKit.input(-100.0))
-	assert_almost_eq(w.squad_x, -(4.5 - 0.75 - 0.2), 0.0001)
+	assert_almost_eq(w.squad_x, -(4.5 - 0.5 - 0.2), 0.0001)
 
 
 func test_formation_fills_rows_front_to_back() -> void:
-	var w := SimTestKit.world({"battle.squad.formation_columns": 3}, RunConfig.Mode.BATTLE, 1, 4)
+	# A width ratio of 0.12 allows (0.12 * 9 m) / 0.5 m = 2 steps, so 3 columns.
+	var w := SimTestKit.world(
+		{"battle.squad.formation_max_width_ratio": 0.12}, RunConfig.Mode.BATTLE, 1, 4
+	)
 	assert_eq(w.soldier_count, 5)
 	var rows := {}
 	for z in w.soldier_z:

@@ -56,6 +56,13 @@ func enemy_index(id: String) -> int:
 	return -1
 
 
+func max_unit_radius() -> float:
+	var r := 0.0
+	for def in units:
+		r = maxf(r, def.radius)
+	return r
+
+
 func max_enemy_radius() -> float:
 	var r := 0.0
 	for def in enemies:
@@ -115,18 +122,12 @@ func _check_battle_rules() -> void:
 	if b.batch_size > b.max_batch:
 		errors.append("battle.json: spawner.batch_size: must be <= spawner.max_batch")
 	# The squad is clamped by its widest row; a row wider than the lane cannot be clamped.
-	var row_width := (
-		(b.formation_columns - 1) * b.formation_spacing + 2.0 * units[b.squad_unit].radius
-	)
+	var row_width := (b.max_columns - 1) * b.formation_spacing + 2.0 * max_unit_radius()
 	if row_width > b.lane_width:
-		errors.append(
-			(
-				"battle.json: squad.formation_columns: a full row is %.2f m wide, lane is %.2f m"
-				% [row_width, b.lane_width]
-			)
-		)
+		var problem := "a full row is %.2f m wide, lane is %.2f m" % [row_width, b.lane_width]
+		errors.append("battle.json: squad.formation_max_width_ratio: " + problem)
 	var most_soldiers := maxi(b.start_soldiers, b.stress_soldiers)
-	if b.despawn_z <= (ceili(float(most_soldiers) / b.formation_columns)) * b.formation_spacing:
+	if b.despawn_z <= b.rows_for(most_soldiers) * b.formation_spacing:
 		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
 
 

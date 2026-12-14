@@ -90,7 +90,7 @@ func test_rear_row_fires_at_enemy_between_the_rows_while_another_is_behind_it() 
 			{
 				"units.units.0.damage": 0,
 				"battle.squad.start_soldiers": 2,
-				"battle.squad.formation_columns": 1,
+				"battle.squad.formation_max_width_ratio": 0.05,
 				"battle.squad.formation_spacing": 3.0,
 				"battle.stress.soldiers": 2,
 				"battle.arena.spawn_z": -8.0,

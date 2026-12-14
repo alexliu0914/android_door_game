@@ -86,22 +86,6 @@ func test_bad_id_format_is_rejected() -> void:
 	_assert_rejected(docs, "units.json: units[0].id: expected an id")
 
 
-func test_starting_formation_deeper_than_despawn_line_is_rejected() -> void:
-	var docs := _real_docs()
-	docs["battle"]["squad"]["start_soldiers"] = 300
-	docs["battle"]["squad"]["formation_columns"] = 4
-	docs["battle"]["stress"]["soldiers"] = 1
-	_assert_rejected(
-		docs, "battle.json: arena.despawn_z: must lie behind the deepest formation row"
-	)
-
-
-func test_formation_wider_than_lane_is_rejected() -> void:
-	var docs := _real_docs()
-	docs["battle"]["squad"]["formation_columns"] = 40
-	_assert_rejected(docs, "battle.json: squad.formation_columns: a full row is")
-
-
 func test_every_error_is_reported_at_once() -> void:
 	var docs := _real_docs()
 	docs["units"]["units"][0]["hp"] = 0

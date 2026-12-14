@@ -10,6 +10,7 @@ var shots: int
 var fire_rate: float
 var attack_range: float
 var power_cost: float
+var row_priority: int
 var radius: float
 var projectile_speed: float
 var projectile_radius: float
@@ -25,6 +26,7 @@ static func from_dict(d: Dictionary) -> UnitDef:
 	def.fire_rate = d["fire_rate"]
 	def.attack_range = d["range"]
 	def.power_cost = d["power_cost"]
+	def.row_priority = int(d["row_priority"])
 	def.radius = d["radius"]
 	def.projectile_speed = d["projectile_speed"]
 	def.projectile_radius = d["projectile_radius"]

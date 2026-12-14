@@ -9,8 +9,10 @@
 	"squad": {
 		"unit": "assault",
 		"start_soldiers": 3,
-		"formation_columns": 16,
-		"formation_spacing": 0.5
+		"formation_spacing": 0.5,
+		"formation_aspect": 2.0,
+		"formation_max_width_ratio": 0.8,
+		"formation_move_speed": 4.0
 	},
 	"spawner": {
 		"enemy": "grunt",

@@ -24,6 +24,10 @@ var prev_squad_x: float = 0.0
 var scroll_distance: float = 0.0
 var invincible: bool = false
 var reserve: int = 0
+## Set when the army changed; SquadSim then re-assigns formation slots before moving.
+var formation_dirty: bool = false
+## Half-width of the formation by slots (outermost slot plus radius), the lane clamp.
+var formation_extent: float = 0.0
 var pending_spawns: int = 0
 var spawn_timer: float = 0.0
 var batches_spawned: int = 0
@@ -53,6 +57,7 @@ var unit_damage := PackedFloat32Array()
 var unit_cooldown := PackedFloat32Array()
 var unit_range := PackedFloat32Array()
 var unit_shots := PackedInt32Array()
+var unit_row_priority := PackedInt32Array()
 var unit_projectile_speed := PackedFloat32Array()
 var unit_projectile_radius := PackedFloat32Array()
 var enemy_radius := PackedFloat32Array()
@@ -92,6 +97,7 @@ func _cache_definitions() -> void:
 		unit_cooldown.append(1.0 / def.fire_rate)
 		unit_range.append(def.attack_range)
 		unit_shots.append(def.shots)
+		unit_row_priority.append(def.row_priority)
 		unit_projectile_speed.append(def.projectile_speed)
 		unit_projectile_radius.append(def.projectile_radius)
 		max_unit_radius = maxf(max_unit_radius, def.radius)

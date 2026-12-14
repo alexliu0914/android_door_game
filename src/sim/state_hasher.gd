@@ -12,6 +12,7 @@ static func hash_state(s: SimState) -> int:
 			s.phase,
 			s.step_index,
 			s.reserve,
+			int(s.formation_dirty),
 			s.pending_spawns,
 			s.batches_spawned,
 			s.filler_cursor,

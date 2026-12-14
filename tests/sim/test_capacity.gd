@@ -31,6 +31,7 @@ func test_enemy_spawns_beyond_capacity_are_deferred_not_dropped() -> void:
 				"units.units.0.damage": 0,
 				"enemies.enemies.0.melee_dps": 0,
 				"battle.arena.despawn_z": 2.0,
+				"battle.stress.soldiers": 4,
 			}
 		)
 	)

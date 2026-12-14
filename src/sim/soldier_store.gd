@@ -11,9 +11,12 @@ var pos_x := PackedFloat32Array()
 var pos_z := PackedFloat32Array()
 var prev_x := PackedFloat32Array()
 var prev_z := PackedFloat32Array()
-## Place in the formation relative to the squad centre.
+## Where the soldier stands now, relative to the squad centre. It walks towards the slot.
 var offset_x := PackedFloat32Array()
 var offset_z := PackedFloat32Array()
+## The formation place Formation.relayout assigned, relative to the squad centre.
+var slot_x := PackedFloat32Array()
+var slot_z := PackedFloat32Array()
 var hp := PackedFloat32Array()
 ## Seconds until the next shot; <= 0 means ready.
 var fire_timer := PackedFloat32Array()
@@ -21,7 +24,7 @@ var fire_timer := PackedFloat32Array()
 
 func _init() -> void:
 	for array: Variant in [
-		type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, hp, fire_timer
+		type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, slot_x, slot_z, hp, fire_timer
 	]:
 		array.resize(CAPACITY)
 
@@ -38,6 +41,8 @@ func add(type: int, x: float, z: float, off_x: float, off_z: float, health: floa
 	prev_z[i] = z
 	offset_x[i] = off_x
 	offset_z[i] = off_z
+	slot_x[i] = off_x
+	slot_z[i] = off_z
 	hp[i] = health
 	fire_timer[i] = 0.0
 	count += 1
@@ -55,10 +60,14 @@ func remove(i: int) -> void:
 		prev_z[i] = prev_z[last]
 		offset_x[i] = offset_x[last]
 		offset_z[i] = offset_z[last]
+		slot_x[i] = slot_x[last]
+		slot_z[i] = slot_z[last]
 		hp[i] = hp[last]
 		fire_timer[i] = fire_timer[last]
 	count = last
 
 
 func arrays() -> Array:
-	return [type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, hp, fire_timer]
+	return [
+		type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, slot_x, slot_z, hp, fire_timer
+	]
