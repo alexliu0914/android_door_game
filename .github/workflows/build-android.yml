@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, claude/confident-sagan-lbidq3]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
