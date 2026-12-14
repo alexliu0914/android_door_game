@@ -17,6 +17,20 @@ func test_writing_to_returned_arrays_does_not_change_the_world() -> void:
 	assert_ne(w.enemy_x[0], 123.0)
 
 
+func test_projectile_visual_count_is_a_copy_and_part_of_the_hash() -> void:
+	var w := SimTestKit.world()
+	var st := SimTestKit.state(w)
+	st.projectiles.add(0, 0.0, 0.0, 20.0, 0.1, 10.0, 10.0)
+	st.projectiles.add(0, 1.0, 0.0, 20.0, 0.1, 30.0, 10.0)
+	st.projectiles.visual_count[1] = 3
+	assert_eq(w.projectile_visual_count, PackedInt32Array([1, 3]))
+	var before := w.state_hash()
+	w.projectile_visual_count.fill(9)
+	assert_eq(w.state_hash(), before)
+	st.projectiles.visual_count[1] = 4
+	assert_ne(w.state_hash(), before, "a merged bullet is different state")
+
+
 func test_assigning_scalar_properties_is_ignored() -> void:
 	var w := SimTestKit.world()
 	var before := w.state_hash()

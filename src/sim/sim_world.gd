@@ -129,6 +129,9 @@ var projectile_x: PackedFloat32Array:
 var projectile_z: PackedFloat32Array:
 	get:
 		return _state.projectiles.pos_z.slice(0, projectile_count)
+var projectile_visual_count: PackedInt32Array:
+	get:
+		return _state.projectiles.visual_count.slice(0, projectile_count)
 var projectile_prev_x: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_x.slice(0, projectile_count)
