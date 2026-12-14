@@ -41,6 +41,7 @@
 
 - `sim/`：繼承場景樹型別、碰場景樹、讀輸入、全域亂數、在 `sim/rng.gd` 以外建立 `RandomNumberGenerator`、
   讀系統時間、播音效。
+- `view/`、`ui/`：不得存取其他物件的私有成員（`obj._x`；`self._x`、`super._x` 不算），見下方。
 - 依賴方向：下層不得以 `res://src/<上層>/` 路徑或上層的 `class_name` 引用上層
   （`sim/` 不得引用 `app/ ui/ view/ meta/ debug/`；`src/data/` 不得引用任何其他層；
   `meta/` 不得引用 `app/ ui/ view/ debug/`；`view/`、`ui/` 不得引用 `app/`）。

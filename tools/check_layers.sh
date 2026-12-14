@@ -73,6 +73,22 @@ forbid sim "sim-time" '(^|[^A-Za-z0-9_])Time\.|OS\.get_(ticks_msec|ticks_usec|un
 	"sim/ must not read system time"
 forbid sim "sim-audio" 'AudioStreamPlayer|AudioServer' "sim/ must not play audio"
 
+# view/ and ui/ read the sim only through SimWorld's public read-only API (ARCHITECTURE.md 2):
+# reaching another object's private member (obj._x) would bypass it. self._x and super._x are
+# the object's own members and stay allowed.
+forbid_private_access() { # layer
+	local layer="$1" file hit
+	while IFS= read -r file; do
+		while IFS= read -r hit; do
+			[[ -z "$hit" ]] && continue
+			report "$file" "${hit%%:*}" "private-access" \
+				"$layer/ must not use another object's private members (obj._name)"
+		done < <(sed -e 's/#.*//' -e 's/\(^\|[^A-Za-z0-9_]\)\(self\|super\)\._/\1\2_own_/g' "$file" |
+			grep -nE '[]A-Za-z0-9_)]\._[A-Za-z]' || true)
+	done < <(gd_files "$layer")
+}
+for layer in view ui; do forbid_private_access "$layer"; done
+
 for target in app ui view meta debug; do forbid_dependency sim "$target"; done
 for target in app ui view sim meta debug; do forbid_dependency data "$target"; done
 for target in app ui view debug; do forbid_dependency meta "$target"; done

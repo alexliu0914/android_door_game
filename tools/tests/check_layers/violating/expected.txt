@@ -12,3 +12,7 @@ src/sim/bad_world.gd:9: [sim-rng-outside-wrapper] only sim/rng.gd may create a R
 src/sim/bad_world.gd:10: [sim-input] sim/ must not read input; it receives SimInput
 src/ui/bad_hud.gd:5: [dependency] ui/ must not use FixtureApp from app/
 src/view/fixture_view.gd:4: [dependency] view/ must not load from app/
+src/ui/peek_hud.gd:7: [private-access] ui/ must not use another object's private members (obj._name)
+src/ui/peek_hud.gd:8: [private-access] ui/ must not use another object's private members (obj._name)
+src/view/peek_view.gd:7: [private-access] view/ must not use another object's private members (obj._name)
+src/view/peek_view.gd:8: [private-access] view/ must not use another object's private members (obj._name)
