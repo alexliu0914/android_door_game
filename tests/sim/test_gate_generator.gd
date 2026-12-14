@@ -114,6 +114,24 @@ func test_a_bonus_at_its_cap_is_never_drawn() -> void:
 			)
 
 
+func test_a_row_never_repeats_an_effect_when_fewer_effects_are_left_than_gates() -> void:
+	# All three bonuses capped leaves COUNT and MULTIPLY; a row that wants three gates must not
+	# fall back to a second COUNT.
+	var overrides := NO_GROWTH.duplicate()
+	overrides["gates.rows.min_gates"] = 3
+	var w := SimTestKit.world(overrides, RunConfig.Mode.BATTLE, 5, 299)
+	var st := SimTestKit.state(w)
+	st.atk_bonus = 4.0
+	st.spd_bonus = 2.0
+	st.range_bonus = 0.5
+	for r in 100:
+		var effects := []
+		for gate: Dictionary in _make_row(w):
+			assert_false(gate["effect"] in effects, "effect %d repeated" % gate["effect"])
+			effects.append(gate["effect"])
+		assert_eq(effects.size(), 2, "the row shrinks to the effects left")
+
+
 func test_a_bonus_gate_never_gives_more_than_the_room_left() -> void:
 	var w := SimTestKit.world(NO_GROWTH, RunConfig.Mode.BATTLE, 4, 299)
 	var st := SimTestKit.state(w)

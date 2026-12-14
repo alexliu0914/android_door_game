@@ -47,7 +47,9 @@ static func spawn_row(s: SimState) -> void:
 	var def := s.registry.gates
 	var budget := row_budget(def, s.gate_rows_spawned)
 	var army := army_figures(s)
-	var n := s.rng.range_int(GATE, def.min_gates, def.max_gates)
+	# A row never holds more gates than there are distinct effects left to draw (capped bonuses
+	# drop out), so no effect repeats. The draw comes first so the random sequence is unchanged.
+	var n := mini(s.rng.range_int(GATE, def.min_gates, def.max_gates), _drawable_count(def, army))
 	var negative := -1
 	if s.rng.next_float(GATE) < def.negative_chance:
 		negative = s.rng.range_int(GATE, 0, n - 1)
@@ -106,6 +108,15 @@ static func _draw_kind(
 		if roll < 0.0:
 			return kind
 	return last
+
+
+static func _drawable_count(def: GatesDef, army: GateValues.Army) -> int:
+	var none := PackedInt32Array()
+	var count := 0
+	for kind in GateEffect.KIND_COUNT:
+		if _can_draw(def, army, none, kind):
+			count += 1
+	return count
 
 
 static func _can_draw(
