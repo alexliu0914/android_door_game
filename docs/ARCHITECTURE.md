@@ -503,4 +503,4 @@ bot 與重播也產生同樣的 `SimInput`，所以模擬不知道也不在乎�
   `build-tools/36.1.0`、`platforms/android-36`、`cmdline-tools/latest`、`platform-tools`，
   版本寫在 `tools/lib/common.sh`。CI 用 `sdkmanager` 安裝；無法連到 `dl.google.com` 的環境，
   `tools/export_android.sh` 改用系統的 `apksigner` 與 `adb`（見該腳本開頭說明）。
-- 匯出後 `tools/export_android.sh` 會讀 APK 的 manifest，套件名稱不符或要求任何權限即失敗。
+- 匯出後 `tools/export_android.sh` 會讀 APK 的 manifest，套件名稱不符或要求 `VIBRATE` 以外的權限即失敗（D18）。
