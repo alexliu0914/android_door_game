@@ -113,6 +113,27 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 
 到達上限後，生成器不再產生該種類的門。
 
+### 5.5 P2 初始值（`data/gates.json`、`data/battle.json`）
+
+| 欄位 | 值 | 說明 |
+| --- | --- | --- |
+| `rows.first_delay`／`interval` | 8 s／10 s | 第一排門與之後每排的間隔 |
+| `rows.min_gates`／`max_gates`／`depth` | 2／3／0.6 m | 每排門數與門的厚度 |
+| `budget.base`／`end`／`rows_to_end` | 0.35／0.15／15 | 預算從第 0 排線性降到第 15 排（P2 沒有關卡進度，以排數代替） |
+| `budget.best_*`／`other_*` | 0.9～1.1／0.6～1.0 | 最好的門與其他門的價值帶 |
+| `budget.negative_chance`／`negative_neighbor`／`negative_value` | 0.15／1.3／−0.3 | 負面門與其鄰門的提高倍數 |
+| `growth.chance`／`steps`／`hp_per_step` | 0.3／5／80 | 成長門機率、階數、每階所需傷害（P2 無 `hp_scale`，先用固定值） |
+| `growth.start_ratio`／`full_ratio`／`negative_start_chance` | 0.3／1.6／0.5 | 起始與打滿的價值倍數；起始為負的機率 |
+| `effects.*.weight` | 人數 1、倍率 0.6、ATK 1、SPD 1、RANGE 0.5 | 抽效果的權重 |
+| `effects.*.round` | 1、0.1、0.05、0.05、0.05 | 取整單位 |
+| `effects.multiply.plain_max` | 1.9 | 非成長門的倍率上限（×2 以上只出現在成長門） |
+| `effects.atk/spd/range.cap` | 4.0／2.0／0.5 | 第 5.4 節的加成上限 |
+| `effects.range.amount`／`v` | 0.2／0.2 | RANGE 門每扇 +20%，固定估值 0.2 |
+
+隊形（`battle.json` 的 `squad`）：`formation_spacing` 0.5 m、`formation_aspect` 2.0（欄數 ÷ 排數）、
+`formation_max_width_ratio` 0.8（9 m 跑道最寬 15 欄）、`formation_move_speed` 4 m/s。
+`units.json` 的 `row_priority`：盾牌 1、霰彈 2、普通步兵 3、重機槍 4、火箭 5、狙擊 6（P2 只有普通步兵）。
+
 ## 6. 關卡曲線
 
 每個關卡在 `levels.json` 定義：

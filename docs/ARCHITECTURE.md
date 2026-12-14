@@ -317,7 +317,9 @@ P1 的實作：`SimRng` 有 `SPAWN`、`ENEMY`、`GATE`、`CRIT` 四個串流，�
 - `remove_soldiers(n)`：**先扣預備隊，再從隊形最後排扣場上士兵**（負面門懲罰的是總人數，不先削弱火力）。
 - `multiply(m)`：每個兵種的總人數（場上加預備隊）乘以 `m`，無條件捨去，新增的人用 `add_soldiers`。
 - 加成：`atk_bonus += a` 後套用上限，其餘同理。
-- 陣亡補位（`CleanupSim`）：預備隊有同兵種就補同兵種，沒有就補普通步兵（`squad.unit`），再沒有就不補。
+- 陣亡補位（`CleanupSim`）：預備隊有同兵種就補同兵種，沒有就補普通步兵（`squad.unit`），
+  再沒有就補預備隊裡任何一種（實作加的第三條，否則場上空了、預備隊還有人時遊戲永遠不會結束），預備隊全空才不補。
+  補位是**就地替換**：新兵站在陣亡者的位置、血量補滿，同兵種時沒有人需要移動；換了兵種才標 `formation_dirty`。
 
 武器套用加成：單發傷害 × (1 + `atk_bonus`)、冷卻 ÷ (1 + `spd_bonus`)、射程 × (1 + `range_bonus`)。
 HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
@@ -331,6 +333,15 @@ HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
 - `offset_x`、`offset_z` 每步以 `formation_move_speed` 朝 `slot_x`、`slot_z` 移動，不瞬移。新加入的士兵直接出現在自己的格位
   （view 用 `SOLDIERS_ADDED` 事件畫落地效果）。
 - 重排只在 `formation_dirty` 時做（需要排序，會配置暫存陣列），不在每步的熱迴圈裡。
+  例外：`ArmyOps.add_soldiers` 放上場的新兵要「直接出現在格位」，所以它在加人後立刻呼叫 `Formation.relayout`
+  （新兵排在同優先度舊兵之後），不等下一步。扣人、陣亡無補位只標 `formation_dirty`。
+- 欄數的上限 `max_columns = floor(跑道寬 × formation_max_width_ratio ÷ 間距) + 1`（9 m、0.8、0.5 m 得 15 欄），
+  `BattleDef.columns_for(n)`、`rows_for(n)` 是模擬與資料驗證共用的公式。
+  跑道限制用 `SimState.formation_extent`（最外側格位加半徑），不用走動中的偏移，所以走位不會讓限制抖動。
+- 開局軍團走 `ArmyOps.add_soldiers`，但 `SimWorld` 建立後清掉事件，所以開局不產生 `SOLDIERS_ADDED`。
+- 其他細節：`remove_soldiers` 扣預備隊時依兵種索引由小到大；`add_bonus` 的結果限制在 `[0, 上限]`
+  （負值只能抵銷已有加成）；`multiply` 的乘積加 1e-6 再捨去（避免 45 × 1.4 變 62），倍率小於 1 不移除人。
+  `GateEffect` 放在 `src/data/`，因為 `GatesDef` 與模擬層共用。
 
 **彈幕合併（`ProjectileStore` 新增 `visual_count`）**
 
@@ -342,7 +353,7 @@ HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
 - 子彈命中判定同時改用敵人本步的移動線段（`prev_z` 到 `pos_z`），寬相、窄相與重新查詢都一樣，
   解決 `BACKLOG.md` 記錄的相對移動穿越問題。
 
-**事件（新增）**：`SHOT_FIRED`（x, z, value = `visual_count`, ival = 兵種）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
+**事件（新增；U1 只實作 `SOLDIERS_ADDED`）**：`SHOT_FIRED`（x, z, value = `visual_count`, ival = 兵種）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
 `GATE_GREW`（x, z, value = 新數值, ival = 效果）、`SOLDIERS_ADDED`（x, z, value = 人數, ival = 兵種）。
 view 用它們做槍口閃光、穿門閃光與音效、手機震動、新兵落地效果；命中火花沿用 `ENEMY_HIT`。
 
