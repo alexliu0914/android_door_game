@@ -1,0 +1,14 @@
+src/meta/bad_save.gd:5: [dependency] meta/ must not use FixtureView from view/
+src/sim/bad_world.gd:1: [sim-node] sim/ must not extend a scene-tree type
+src/sim/bad_world.gd:12: [sim-time] sim/ must not read system time
+src/sim/bad_world.gd:13: [sim-scene-tree] sim/ must not touch the scene tree
+src/sim/bad_world.gd:14: [dependency] sim/ must not use FixtureView from view/
+src/sim/bad_world.gd:15: [sim-audio] sim/ must not play audio
+src/sim/bad_world.gd:16: [sim-scene-tree] sim/ must not touch the scene tree
+src/sim/bad_world.gd:3: [dependency] sim/ must not load from view/
+src/sim/bad_world.gd:7: [sim-global-rng] sim/ must not use the global RNG; use sim/rng.gd
+src/sim/bad_world.gd:8: [sim-global-rng] sim/ must not use the global RNG; use sim/rng.gd
+src/sim/bad_world.gd:9: [sim-rng-outside-wrapper] only sim/rng.gd may create a RandomNumberGenerator
+src/sim/bad_world.gd:10: [sim-input] sim/ must not read input; it receives SimInput
+src/ui/bad_hud.gd:5: [dependency] ui/ must not use FixtureApp from app/
+src/view/fixture_view.gd:4: [dependency] view/ must not load from app/

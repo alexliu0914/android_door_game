@@ -1,0 +1,9 @@
+# gdformat settings. Tabs, 100 columns; vendored addons and layer-check fixtures are excluded.
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  addons: null
+  tools: null
+line_length: 100
+safety_checks: null
+use_spaces: null

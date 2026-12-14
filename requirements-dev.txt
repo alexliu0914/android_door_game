@@ -1,0 +1,2 @@
+# Python tools used by tools/check.sh. Pinned for reproducible CI.
+gdtoolkit==4.8.0
