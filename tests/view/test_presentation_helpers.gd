@@ -38,7 +38,14 @@ func test_defeat_text_shows_kills_time_and_seed() -> void:
 
 
 func test_placeholder_sounds_are_short_and_not_silent() -> void:
-	for wav in [SfxBank.gunshot(), SfxBank.kill()]:
+	for wav in [
+		SfxBank.gunshot(),
+		SfxBank.kill(),
+		SfxBank.gate_good(),
+		SfxBank.gate_bad(),
+		SfxBank.gate_tick(),
+		SfxBank.landing()
+	]:
 		assert_between(wav.get_length(), 0.05, 0.3)
 		var loudest := 0
 		for i in range(0, wav.data.size(), 2):

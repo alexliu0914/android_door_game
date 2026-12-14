@@ -1,0 +1,130 @@
+extends GutTest
+## Gates on screen (P2-1) and what a passed gate says. Colours and layout are for the phone
+## acceptance list; here: the right text, the right pool, and no nodes created in play.
+
+const BATTLE_SCENE := preload("res://scenes/battle.tscn")
+
+var _app: BattleApp
+
+
+func before_each() -> void:
+	_app = BATTLE_SCENE.instantiate() as BattleApp
+	add_child_autofree(_app)
+	await wait_process_frames(3)
+
+
+func test_value_text_for_every_effect_and_sign() -> void:
+	assert_eq(GateText.value_text(GateEffect.Kind.COUNT, 12.0), "+12")
+	assert_eq(GateText.value_text(GateEffect.Kind.COUNT, -8.0), "−8")
+	assert_eq(GateText.value_text(GateEffect.Kind.COUNT, 0.0), "+0")
+	assert_eq(GateText.value_text(GateEffect.Kind.MULTIPLY, 1.5), "×1.5")
+	assert_eq(GateText.value_text(GateEffect.Kind.MULTIPLY, 2.0), "×2")
+	assert_eq(GateText.value_text(GateEffect.Kind.ATK, 0.2), "+20%")
+	assert_eq(GateText.value_text(GateEffect.Kind.SPD, 0.15), "+15%")
+	assert_eq(GateText.value_text(GateEffect.Kind.RANGE, 0.2), "+20%")
+	assert_eq(GateText.value_text(GateEffect.Kind.ATK, 0.125), "+12.5%")
+
+
+func test_caption_names_bonuses_and_counts_growth_levels_from_one() -> void:
+	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, false, 0, 1), "")
+	assert_eq(GateText.caption_text(GateEffect.Kind.ATK, false, 0, 1), "ATK")
+	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, true, 0, 5), "Lv 1/5")
+	assert_eq(GateText.caption_text(GateEffect.Kind.SPD, true, 3, 5), "SPD Lv 4/5")
+
+
+func test_only_a_cost_is_red() -> void:
+	assert_false(GateText.is_positive(GateEffect.Kind.COUNT, -5.0))
+	assert_true(GateText.is_positive(GateEffect.Kind.COUNT, 0.0), "a ladder at +0 no longer costs")
+	assert_true(GateText.is_positive(GateEffect.Kind.COUNT, 7.0))
+	assert_true(GateText.is_positive(GateEffect.Kind.MULTIPLY, 1.3))
+	assert_true(GateText.is_positive(GateEffect.Kind.ATK, 0.2))
+
+
+func test_vibration_is_longer_and_stronger_for_a_multiplier() -> void:
+	var plain := Haptics.gate_pattern(GateEffect.Kind.COUNT, 10.0)
+	var multiply := Haptics.gate_pattern(GateEffect.Kind.MULTIPLY, 1.5)
+	var cost := Haptics.gate_pattern(GateEffect.Kind.COUNT, -5.0)
+	assert_gt(multiply.x, plain.x)
+	assert_gt(multiply.y, plain.y)
+	assert_ne(cost, plain, "a cost feels different from a gain")
+	assert_between(plain.x, 1.0, 100.0, "short")
+	Haptics.vibrate(plain)  # must not crash where there is no vibrator
+
+
+func test_debug_button_spawns_a_gate_row() -> void:
+	assert_eq(_app.world().gate_count, 0)
+	_app.get_node("DebugMenu").gate_row_requested.emit()
+	await wait_process_frames(3)
+	var w := _app.world()
+	assert_gte(w.gate_count, 2)
+	assert_lte(w.gate_count, 3)
+
+
+func test_every_gate_is_drawn_with_its_text() -> void:
+	_app.get_node("DebugMenu").gate_row_requested.emit()
+	await wait_process_frames(3)
+	var w := _app.world()
+	var slots := _slots()
+	assert_eq(slots.size(), GateStore.CAPACITY)
+	var shown := 0
+	for i in slots.size():
+		assert_eq(slots[i].visible, i < w.gate_count, "slot %d visibility" % i)
+		if i >= w.gate_count:
+			continue
+		shown += 1
+		var kind := w.gate_effect[i]
+		assert_eq(slots[i].value_label.text, GateText.value_text(kind, w.gate_value[i]))
+		var caption := GateText.caption_text(
+			kind, w.gate_is_growth[i], w.gate_level[i], w.gate_levels[i]
+		)
+		assert_eq(slots[i].caption_label.text, caption)
+		assert_eq(slots[i].caption_label.visible, not caption.is_empty())
+		var centre := (w.gate_x_min[i] + w.gate_x_max[i]) * 0.5
+		assert_almost_eq(slots[i].position.x, centre, 0.001)
+	assert_eq(shown, w.gate_count)
+
+
+func test_gates_scroll_and_nothing_is_created_while_they_come_and_go() -> void:
+	var nodes_before := _count_nodes(_app)
+	_app.get_node("DebugMenu").invincible_toggled.emit(true)
+	_app.get_node("DebugMenu").gate_row_requested.emit()
+	_app.get_node("DebugMenu").spawn_requested.emit(30)
+	_app.game_speed = 8.0
+	await wait_until(func() -> bool: return _app.world().gate_count > 0, 5.0)
+	var first_z := _slots()[0].position.z
+	await wait_process_frames(5)
+	assert_gt(_slots()[0].position.z, first_z, "a gate moves towards the squad")
+	# Rows keep arriving; wait until one reaches the squad and its gates disappear.
+	var peak := [0]
+	var passed := func() -> bool:
+		peak[0] = maxi(peak[0], _app.world().gate_count)
+		return _app.world().gate_count < peak[0]
+	await wait_until(passed, 30.0)
+	assert_lt(_app.world().gate_count, peak[0], "a row was passed")
+	assert_false(_slots()[_app.world().gate_count].visible)
+	assert_eq(_count_nodes(_app), nodes_before, "gates, shots and hits must not add nodes")
+
+
+func test_drawing_does_not_change_the_simulation() -> void:
+	_app.get_node("DebugMenu").gate_row_requested.emit()
+	_app.get_node("DebugMenu").spawn_requested.emit(20)
+	await wait_process_frames(3)
+	var view := _app.get_node("BattleView") as BattleView
+	var before := _app.world().state_hash()
+	view.render(0.5)
+	view.consume_events(SimEventBuffer.new(), 0.016)
+	assert_eq(_app.world().state_hash(), before)
+
+
+func _slots() -> Array[GateSlot]:
+	var out: Array[GateSlot] = []
+	for child in _app.get_node("BattleView/Gates").get_children():
+		out.append(child as GateSlot)
+	return out
+
+
+func _count_nodes(node: Node) -> int:
+	var n := 1
+	for child in node.get_children():
+		n += _count_nodes(child)
+	return n
