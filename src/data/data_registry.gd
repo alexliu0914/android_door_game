@@ -1,0 +1,139 @@
+class_name DataRegistry
+extends RefCounted
+## Loads data/*.json once, validates it against data/schema/ plus the cross-file rules below,
+## and turns string ids into indices. Validation happens here, at the boundary; the sim trusts
+## a registry whose errors list is empty.
+
+const DATA_DIR := "res://data"
+const SCHEMA_DIR := "res://data/schema"
+const FILES: PackedStringArray = ["units", "enemies", "battle"]
+
+var units: Array[UnitDef] = []
+var enemies: Array[EnemyDef] = []
+var battle: BattleDef
+## Every problem found, as "<file>: <path>: <problem>". Empty means the data is usable.
+var errors := PackedStringArray()
+
+
+## Reads <data_dir>/{units,enemies,battle}.json.
+static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
+	var docs := {}
+	var registry := DataRegistry.new()
+	for file in FILES:
+		var path := data_dir.path_join(file + ".json")
+		var parsed: Variant = _read_json(path, registry.errors)
+		if parsed != null:
+			docs[file] = parsed
+	if registry.errors.is_empty():
+		registry._build(docs)
+	return registry
+
+
+## Builds from already-parsed documents keyed by file name ("units", "enemies", "battle").
+## Tests use this to run the sim on their own small definitions.
+static func from_dicts(docs: Dictionary) -> DataRegistry:
+	var registry := DataRegistry.new()
+	registry._build(docs)
+	return registry
+
+
+func is_valid() -> bool:
+	return errors.is_empty()
+
+
+func unit_index(id: String) -> int:
+	for i in units.size():
+		if units[i].id == id:
+			return i
+	return -1
+
+
+func enemy_index(id: String) -> int:
+	for i in enemies.size():
+		if enemies[i].id == id:
+			return i
+	return -1
+
+
+func max_enemy_radius() -> float:
+	var r := 0.0
+	for def in enemies:
+		r = maxf(r, def.radius)
+	return r
+
+
+func _build(docs: Dictionary) -> void:
+	for file in FILES:
+		if not docs.has(file):
+			errors.append("%s.json: file missing" % file)
+			continue
+		var schema: Variant = _read_json(SCHEMA_DIR.path_join(file + ".schema.json"), errors)
+		if schema is Dictionary:
+			for problem in SchemaValidator.validate(docs[file], schema as Dictionary, ""):
+				errors.append("%s.json: %s" % [file, problem])
+	if not errors.is_empty():
+		return
+	for d: Dictionary in docs["units"]["units"]:
+		units.append(UnitDef.from_dict(d))
+	for d: Dictionary in docs["enemies"]["enemies"]:
+		enemies.append(EnemyDef.from_dict(d))
+	_check_unique_ids()
+	var battle_doc := docs["battle"] as Dictionary
+	var unit := _resolve(unit_index(battle_doc["squad"]["unit"]), "squad.unit", "units.json")
+	var enemy := _resolve(
+		enemy_index(battle_doc["spawner"]["enemy"]), "spawner.enemy", "enemies.json"
+	)
+	if errors.is_empty():
+		battle = BattleDef.from_dict(battle_doc, unit, enemy)
+		_check_battle_rules()
+
+
+func _check_unique_ids() -> void:
+	var seen := {}
+	for i in units.size():
+		if seen.has(units[i].id):
+			errors.append("units.json: units[%d].id: duplicate id '%s'" % [i, units[i].id])
+		seen[units[i].id] = true
+	seen.clear()
+	for i in enemies.size():
+		if seen.has(enemies[i].id):
+			errors.append("enemies.json: enemies[%d].id: duplicate id '%s'" % [i, enemies[i].id])
+		seen[enemies[i].id] = true
+
+
+func _resolve(index: int, path: String, target: String) -> int:
+	if index < 0:
+		errors.append("battle.json: %s: no such id in %s" % [path, target])
+	return index
+
+
+func _check_battle_rules() -> void:
+	var b := battle
+	if b.batch_size > b.max_batch:
+		errors.append("battle.json: spawner.batch_size: must be <= spawner.max_batch")
+	# The squad is clamped by its widest row; a row wider than the lane cannot be clamped.
+	var row_width := (
+		(b.formation_columns - 1) * b.formation_spacing + 2.0 * units[b.squad_unit].radius
+	)
+	if row_width > b.lane_width:
+		errors.append(
+			(
+				"battle.json: squad.formation_columns: a full row is %.2f m wide, lane is %.2f m"
+				% [row_width, b.lane_width]
+			)
+		)
+	if b.despawn_z <= (ceili(float(b.stress_soldiers) / b.formation_columns)) * b.formation_spacing:
+		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
+
+
+static func _read_json(path: String, errors: PackedStringArray) -> Variant:
+	if not FileAccess.file_exists(path):
+		errors.append("%s: file not found" % path.get_file())
+		return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		errors.append(
+			"%s: line %d: %s" % [path.get_file(), json.get_error_line(), json.get_error_message()]
+		)
+		return null
+	return json.data

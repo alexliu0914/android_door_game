@@ -24,11 +24,15 @@ require_godot() {
 	fi
 }
 
-# The editor must import resources once before scripts with class_name or
-# preloads resolve in a fresh checkout.
+# The editor must import resources before scripts with class_name or preloads resolve: once in
+# a fresh checkout, and again whenever a script is newer than the class cache (a new class_name
+# is otherwise unknown to headless runs and fails as a parse error).
 ensure_imported() {
-	if [[ ! -d "$REPO_ROOT/.godot/imported" ]]; then
+	local cache="$REPO_ROOT/.godot/global_script_class_cache.cfg"
+	if [[ ! -d "$REPO_ROOT/.godot/imported" || ! -f "$cache" ]] ||
+		[[ -n "$(find "$REPO_ROOT/src" "$REPO_ROOT/tests" -name '*.gd' -newer "$cache" -print -quit)" ]]; then
 		"$GODOT_BIN" --headless --path "$REPO_ROOT" --import >/dev/null 2>&1 || true
+		[[ -f "$cache" ]] && touch "$cache"
 	fi
 }
 
