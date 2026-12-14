@@ -53,7 +53,9 @@ func test_lane_mesh_matches_lane_width() -> void:
 func test_hud_shows_project_version() -> void:
 	var label := _boot.get_node("DebugOverlay/Margin/Label") as Label
 	await wait_seconds(0.3)
-	assert_string_starts_with(label.text, "v0.0.1 ")
+	assert_string_starts_with(
+		label.text, "v%s " % ProjectSettings.get_setting("application/config/version")
+	)
 
 
 func _drag(boot: BootView, dx: float) -> void:
