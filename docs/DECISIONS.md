@@ -20,6 +20,7 @@
 | D12 | 開發工具用 Claude Code，規範寫在 `CLAUDE.md` | 使用者指定 |
 | D13 | Android 最低版本為 API 24（Android 7.0），目標 API 36；不使用 Gradle 建置，直接用官方 export template | API 24 是 Godot 4.8 官方範本的預設值，非 Gradle 匯出無法更改；`gl_compatibility` 需要 OpenGL ES 3.0，7.0 以前的裝置本來就很少符合；個人自用的手機不會低於此版本。不用 Gradle 讓 CI 與雲端環境不必下載 Gradle 與整套 SDK，建置快且穩定 |
 | D14 | Android `versionCode` 由 `config/version` 推導：`MAJOR*10000 + MINOR*100 + PATCH` | 版本號只有一個來源；每個里程碑都是升級安裝。`tools/check_version.sh` 檢查 `export_presets.cfg` 與 `project.godot` 一致 |
+| D15 | 固定簽章金鑰（secret `ANDROID_DEBUG_KEYSTORE_B64`）延後到 P5 結束後、P6 開始前設定與驗收；在那之前每次安裝新版都先解除安裝 | 使用者決定。P6 才有存檔，P5 以前解除安裝不會損失資料。P0～P5 的「可直接覆蓋安裝」驗收項目暫不檢查；CI 摘要的臨時金鑰警告是預期行為 |
 
 ## 相對於原始企劃的調整
 
