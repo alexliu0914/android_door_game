@@ -343,7 +343,7 @@ bot 與重播也產生同樣的 `SimInput`，所以模擬不知道也不在乎�
 ## 10. 建置與 CI
 
 - `.godot-version` 是 Godot 版本的唯一來源。
-- `ci.yml`（每次 push 與 PR）：格式與 lint → 分層檢查 → 資料驗證 → 單元測試 → 確定性測試。
+- `ci.yml`（每次 push 與 PR，也可手動觸發）：格式與 lint → 分層檢查 → 資料驗證 → 單元測試 → 確定性測試。
 - `build-android.yml`（push 到 `main`、手動觸發）：匯出 arm64 的 debug 與 release 兩個 APK，
   分別上傳為 `…-debug`、`…-release` 兩個 artifact。release 用來量測效能（`DECISIONS.md` D16）。
 - **簽章金鑰固定**：debug keystore 以 base64 存在 GitHub Secrets。

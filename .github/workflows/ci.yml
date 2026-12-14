@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Lets CI be started by hand, e.g. when GitHub drops the push event (a push of more than
+  # three branches at once creates none).
+  workflow_dispatch:
 
 permissions:
   contents: read
