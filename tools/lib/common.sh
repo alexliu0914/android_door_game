@@ -32,7 +32,10 @@ ensure_imported() {
 	if [[ ! -d "$REPO_ROOT/.godot/imported" || ! -f "$cache" ]] ||
 		[[ -n "$(find "$REPO_ROOT/src" "$REPO_ROOT/tests" -name '*.gd' -newer "$cache" -print -quit)" ]]; then
 		"$GODOT_BIN" --headless --path "$REPO_ROOT" --import >/dev/null 2>&1 || true
-		[[ -f "$cache" ]] && touch "$cache"
+		# A failed import leaves no cache; the caller's own Godot run then shows the real error.
+		if [[ -f "$cache" ]]; then
+			touch "$cache"
+		fi
 	fi
 }
 
