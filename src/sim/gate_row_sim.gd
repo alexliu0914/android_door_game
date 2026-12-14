@@ -51,7 +51,8 @@ static func spawn_row(s: SimState) -> void:
 	# drop out), so no effect repeats. The draw comes first so the random sequence is unchanged.
 	var n := mini(s.rng.range_int(GATE, def.min_gates, def.max_gates), _drawable_count(def, army))
 	var negative := -1
-	if s.rng.next_float(GATE) < def.negative_chance:
+	# A negative gate needs a non-negative neighbour to dodge to; a lone gate is never negative.
+	if s.rng.next_float(GATE) < def.negative_chance and n >= 2:
 		negative = s.rng.range_int(GATE, 0, n - 1)
 	var kinds := _draw_effects(s, def, army, n, negative)
 	var best := _draw_best(s, n, negative)

@@ -132,6 +132,22 @@ func test_a_row_never_repeats_an_effect_when_fewer_effects_are_left_than_gates()
 		assert_eq(effects.size(), 2, "the row shrinks to the effects left")
 
 
+func test_a_lone_gate_is_never_negative() -> void:
+	# One soldier: MULTIPLY cannot add anyone and the bonuses are capped, so only COUNT is left
+	# and the row shrinks to one gate. A negative roll there would leave no way to avoid it.
+	var overrides := NO_GROWTH.duplicate()
+	overrides["gates.budget.negative_chance"] = 1.0
+	var w := SimTestKit.world(overrides, RunConfig.Mode.BATTLE, 7, 0)
+	var st := SimTestKit.state(w)
+	st.atk_bonus = 4.0
+	st.spd_bonus = 2.0
+	st.range_bonus = 0.5
+	for r in 50:
+		var row := _make_row(w)
+		assert_eq(row.size(), 1)
+		assert_gt(row[0]["ladder"][0], 0.0, "a gate with no alternative must not hurt")
+
+
 func test_a_bonus_gate_never_gives_more_than_the_room_left() -> void:
 	var w := SimTestKit.world(NO_GROWTH, RunConfig.Mode.BATTLE, 4, 299)
 	var st := SimTestKit.state(w)
