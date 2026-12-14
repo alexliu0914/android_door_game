@@ -1,0 +1,159 @@
+class_name SimWorld
+extends RefCounted
+## Entry point of the battle simulation (ARCHITECTURE.md 4.1). All mutable state lives in a
+## private SimState; everything public is read-only. Array properties return copies, because
+## Godot passes packed arrays by reference and a caller could otherwise write into the sim.
+
+enum Phase { RUNNING, LOST }
+
+const DT := SimState.DT
+
+var phase: Phase:
+	get:
+		return _state.phase as Phase
+var step_index: int:
+	get:
+		return _state.step_index
+var run_seed: int:
+	get:
+		return _state.config.run_seed
+var mode: RunConfig.Mode:
+	get:
+		return _state.config.mode
+var lane_width: float:
+	get:
+		return _state.battle.lane_width
+var scroll_speed: float:
+	get:
+		return _state.battle.scroll_speed
+var squad_x: float:
+	get:
+		return _state.squad_x
+var prev_squad_x: float:
+	get:
+		return _state.prev_squad_x
+var reserve_count: int:
+	get:
+		return _state.reserve
+var pending_spawns: int:
+	get:
+		return _state.pending_spawns
+var kills: int:
+	get:
+		return _state.kills
+var shots_fired: int:
+	get:
+		return _state.shots_fired
+var enemies_spawned: int:
+	get:
+		return _state.enemies_spawned
+var enemies_escaped: int:
+	get:
+		return _state.enemies_escaped
+var projectile_overflow: int:
+	get:
+		return _state.projectile_overflow
+
+var soldier_count: int:
+	get:
+		return _state.soldiers.count
+var soldier_x: PackedFloat32Array:
+	get:
+		return _state.soldiers.pos_x.slice(0, soldier_count)
+var soldier_z: PackedFloat32Array:
+	get:
+		return _state.soldiers.pos_z.slice(0, soldier_count)
+var soldier_prev_x: PackedFloat32Array:
+	get:
+		return _state.soldiers.prev_x.slice(0, soldier_count)
+var soldier_prev_z: PackedFloat32Array:
+	get:
+		return _state.soldiers.prev_z.slice(0, soldier_count)
+var soldier_hp: PackedFloat32Array:
+	get:
+		return _state.soldiers.hp.slice(0, soldier_count)
+
+var enemy_count: int:
+	get:
+		return _state.enemies.count
+var enemy_type: PackedInt32Array:
+	get:
+		return _state.enemies.type_id.slice(0, enemy_count)
+var enemy_x: PackedFloat32Array:
+	get:
+		return _state.enemies.pos_x.slice(0, enemy_count)
+var enemy_z: PackedFloat32Array:
+	get:
+		return _state.enemies.pos_z.slice(0, enemy_count)
+var enemy_prev_x: PackedFloat32Array:
+	get:
+		return _state.enemies.prev_x.slice(0, enemy_count)
+var enemy_prev_z: PackedFloat32Array:
+	get:
+		return _state.enemies.prev_z.slice(0, enemy_count)
+var enemy_hp: PackedFloat32Array:
+	get:
+		return _state.enemies.hp.slice(0, enemy_count)
+var enemy_last_hit_step: PackedInt32Array:
+	get:
+		return _state.enemies.last_hit_step.slice(0, enemy_count)
+
+var projectile_count: int:
+	get:
+		return _state.projectiles.count
+var projectile_x: PackedFloat32Array:
+	get:
+		return _state.projectiles.pos_x.slice(0, projectile_count)
+var projectile_z: PackedFloat32Array:
+	get:
+		return _state.projectiles.pos_z.slice(0, projectile_count)
+var projectile_prev_x: PackedFloat32Array:
+	get:
+		return _state.projectiles.prev_x.slice(0, projectile_count)
+var projectile_prev_z: PackedFloat32Array:
+	get:
+		return _state.projectiles.prev_z.slice(0, projectile_count)
+
+var _state: SimState
+
+
+func _init(config: RunConfig, registry: DataRegistry) -> void:
+	assert(registry.is_valid(), "SimWorld needs a registry without errors")
+	_state = SimState.new(config, registry)
+	var b := registry.battle
+	if config.mode == RunConfig.Mode.STRESS:
+		SquadSim.deploy(_state, b.squad_unit, b.stress_soldiers)
+	else:
+		SquadSim.deploy(_state, b.squad_unit, b.start_soldiers + config.extra_soldiers)
+
+
+## Advances one fixed step of DT seconds, in the order of ARCHITECTURE.md 4.2. A finished run
+## does not change any more.
+func step(input: SimInput) -> void:
+	var s := _state
+	if s.phase != Phase.RUNNING:
+		return
+	s.step_index += 1
+	s.invincible = input.invincible or s.config.mode == RunConfig.Mode.STRESS
+	SpawnerSim.run(s, input)
+	SquadSim.run(s, input)
+	EnemySim.run(s)
+	WeaponSim.run(s)
+	ProjectileSim.run(s)
+	CleanupSim.run(s)
+	if s.config.mode == RunConfig.Mode.STRESS:
+		StressSim.run(s)
+	s.scroll_distance += s.battle.scroll_speed * DT
+
+
+func state_hash() -> int:
+	return StateHasher.hash_state(_state)
+
+
+## Hands over the events gathered since the last call and keeps the caller's buffer, emptied,
+## for the next ones. Swapping avoids copying and allocating.
+func drain_events(into: SimEventBuffer) -> SimEventBuffer:
+	var full := _state.events
+	into.clear()
+	_state.events = into
+	return full

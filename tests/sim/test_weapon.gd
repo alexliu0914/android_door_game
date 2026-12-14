@@ -1,0 +1,69 @@
+extends GutTest
+## WeaponSim: soldiers fire straight ahead, only when an enemy on their bullet path is in range.
+## Test squad: one rifle (range 10, 2 shots/s) at x=0, z=0; enemies walk 2 m/s from z=-30.
+
+
+func test_does_not_fire_while_enemy_is_out_of_range() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0})
+	w.step(SimTestKit.input(0.0, 1))
+	# Enemy reaches z=-10 (range) after 10 s; stop well before that.
+	SimTestKit.run(w, SimTestKit.seconds(9.5))
+	assert_gt(w.enemy_count, 0)
+	assert_lt(w.enemy_z[0], -10.0)
+	assert_eq(w.shots_fired, 0)
+	assert_eq(w.projectile_count, 0)
+
+
+func test_fires_once_enemy_is_in_range() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0})
+	w.step(SimTestKit.input(0.0, 1))
+	SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.enemy_z[0] >= -9.9)
+	SimTestKit.run(w, 2)
+	assert_eq(w.shots_fired, 1)
+
+
+func test_fire_rate_matches_unit_definition() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0, "battle.arena.spawn_z": -8.0})
+	w.step(SimTestKit.input(0.0, 1))
+	SimTestKit.run(w, SimTestKit.seconds(3.0))
+	# 2 shots/s for 3 s, first shot at once: 6 or 7 depending on where the 3 s boundary lands.
+	assert_between(w.shots_fired, 6, 7)
+
+
+func test_no_enemies_means_no_fire() -> void:
+	var w := SimTestKit.world()
+	SimTestKit.run(w, SimTestKit.seconds(5.0))
+	assert_eq(w.shots_fired, 0)
+
+
+func test_does_not_fire_at_enemy_outside_its_lane_column() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0, "battle.arena.spawn_z": -8.0})
+	# Spawning happens before the squad moves within a step, so the enemy appears at x=0 and the
+	# squad is 3 m aside, outside the bullet's path, before anyone can fire.
+	w.step(SimTestKit.input(3.0, 1))
+	SimTestKit.run(w, SimTestKit.seconds(2.0))
+	assert_almost_eq(w.enemy_x[0], 0.0, 0.001)
+	assert_eq(w.shots_fired, 0)
+
+
+func test_projectile_that_misses_disappears_after_its_range() -> void:
+	var w := (
+		SimTestKit
+		. world(
+			{
+				"units.units.0.fire_rate": 0.5,
+				"battle.arena.spawn_z": -9.0,
+				"enemies.enemies.0.speed": 0.0,
+			}
+		)
+	)
+	# Enemy at x=0, squad 0.45 m aside in the same step: the same lane column (so the soldier
+	# fires) but wider than the 0.4 m hit radius.
+	w.step(SimTestKit.input(0.45, 1))
+	SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.shots_fired == 1)
+	assert_eq(w.projectile_count, 1)
+	# Range 10 m at 20 m/s is 0.5 s of flight.
+	SimTestKit.run(w, SimTestKit.seconds(0.55))
+	assert_eq(w.projectile_count, 0)
+	assert_eq(w.enemy_hp[0], 30.0)
+	assert_eq(w.shots_fired, 1)

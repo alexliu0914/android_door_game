@@ -1,0 +1,68 @@
+extends GutTest
+## EnemySim: enemies advance at speed + scroll, stop at the first soldier they touch and hit it
+## at melee_dps, and leave the lane once past despawn_z.
+
+
+func test_enemy_advances_at_speed_plus_scroll() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0, "battle.arena.scroll_speed": 1.5})
+	w.step(SimTestKit.input(0.0, 1))
+	var start_z := w.enemy_z[0]
+	SimTestKit.run(w, 60)
+	assert_almost_eq(w.enemy_z[0] - start_z, 2.0 + 1.5, 0.001)
+
+
+func test_enemy_stops_at_contact_and_deals_melee_damage() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0})
+	w.step(SimTestKit.input(0.0, 1))
+	var steps := SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.soldier_hp[0] < 100.0)
+	assert_gt(steps, 0, "enemy should reach the squad")
+	var contact_z := w.enemy_z[0]
+	SimTestKit.run(w, 60)
+	assert_almost_eq(w.enemy_z[0], contact_z, 0.0001, "enemy stays put while fighting")
+	# melee_dps 10 for 1 s (61 steps of damage including the first contact step).
+	assert_almost_eq(w.soldier_hp[0], 100.0 - 10.0 * 61.0 / 60.0, 0.01)
+	# Enemy radius 0.3 + soldier radius 0.2, reach 0.15: stops between 0.5 and 0.65 m ahead.
+	assert_between(w.soldier_z[0] - contact_z, 0.5, 0.65)
+
+
+func test_enemy_that_misses_the_squad_leaves_without_a_kill() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0, "battle.arena.despawn_z": 5.0})
+	w.step(SimTestKit.input(0.0, 1))
+	w.step(SimTestKit.input(3.0))
+	SimTestKit.drain(w)
+	SimTestKit.run(w, SimTestKit.seconds(20.0))
+	assert_eq(w.enemy_count, 0)
+	assert_eq(w.enemies_escaped, 1)
+	assert_eq(w.kills, 0)
+	assert_eq(SimTestKit.drain(w).count_of(SimEventBuffer.Kind.ENEMY_KILLED), 0)
+	assert_eq(w.soldier_hp[0], 100.0)
+
+
+func test_invincible_input_prevents_soldier_damage() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0})
+	w.step(SimTestKit.input(0.0, 1, true))
+	SimTestKit.run(w, SimTestKit.seconds(20.0), SimTestKit.input(0.0, 0, true))
+	assert_eq(w.soldier_hp[0], 100.0)
+	assert_eq(w.enemy_count, 1)
+
+
+func test_spawner_releases_batches_on_its_fixed_rhythm() -> void:
+	var w := (
+		SimTestKit
+		. world(
+			{
+				"battle.spawner.first_delay": 1.0,
+				"battle.spawner.interval": 2.0,
+				"battle.spawner.batch_size": 2,
+				"battle.spawner.max_batch": 9,
+				"battle.spawner.batch_growth_every": 2,
+				"battle.spawner.batch_growth": 1,
+				"units.units.0.damage": 0,
+			}
+		)
+	)
+	SimTestKit.run(w, SimTestKit.seconds(0.99))
+	assert_eq(w.enemies_spawned, 0)
+	# Batches at 1 s, 3 s, 5 s, 7 s with sizes 2, 2, 3, 3; stop at 7.1 s, before the next.
+	SimTestKit.run(w, SimTestKit.seconds(6.1))
+	assert_eq(w.enemies_spawned, 2 + 2 + 3 + 3)

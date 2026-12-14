@@ -1,0 +1,64 @@
+class_name SoldierStore
+extends RefCounted
+## Soldiers on the field, structure of arrays (ARCHITECTURE.md 4.3). add() refuses beyond
+## CAPACITY; SquadSim sends the overflow to the reserve.
+
+const CAPACITY := 300
+
+var count: int = 0
+var type_id := PackedInt32Array()
+var pos_x := PackedFloat32Array()
+var pos_z := PackedFloat32Array()
+var prev_x := PackedFloat32Array()
+var prev_z := PackedFloat32Array()
+## Place in the formation relative to the squad centre.
+var offset_x := PackedFloat32Array()
+var offset_z := PackedFloat32Array()
+var hp := PackedFloat32Array()
+## Seconds until the next shot; <= 0 means ready.
+var fire_timer := PackedFloat32Array()
+
+
+func _init() -> void:
+	for array: Variant in [
+		type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, hp, fire_timer
+	]:
+		array.resize(CAPACITY)
+
+
+## Returns the new index, or -1 when the store is full.
+func add(type: int, x: float, z: float, off_x: float, off_z: float, health: float) -> int:
+	if count >= CAPACITY:
+		return -1
+	var i := count
+	type_id[i] = type
+	pos_x[i] = x
+	pos_z[i] = z
+	prev_x[i] = x
+	prev_z[i] = z
+	offset_x[i] = off_x
+	offset_z[i] = off_z
+	hp[i] = health
+	fire_timer[i] = 0.0
+	count += 1
+	return i
+
+
+## Swap-remove: the last soldier moves into slot i.
+func remove(i: int) -> void:
+	var last := count - 1
+	if i != last:
+		type_id[i] = type_id[last]
+		pos_x[i] = pos_x[last]
+		pos_z[i] = pos_z[last]
+		prev_x[i] = prev_x[last]
+		prev_z[i] = prev_z[last]
+		offset_x[i] = offset_x[last]
+		offset_z[i] = offset_z[last]
+		hp[i] = hp[last]
+		fire_timer[i] = fire_timer[last]
+	count = last
+
+
+func arrays() -> Array:
+	return [type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, hp, fire_timer]
