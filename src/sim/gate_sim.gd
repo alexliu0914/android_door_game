@@ -1,0 +1,98 @@
+class_name GateSim
+extends RefCounted
+## Step 7: gates scroll towards the squad; a row that reaches the squad's front (z >= 0) gives
+## the squad one gate, whose current ladder value is applied through ArmyOps (ARCHITECTURE.md
+## 4.9). Also holds feed(), the growth gates' side of ProjectileSim.
+
+## Squad overlaps closer than this count as equal, so float noise cannot decide a tie.
+const OVERLAP_EPSILON := 1e-5
+
+
+static func run(s: SimState) -> void:
+	var g := s.gates
+	var dz := s.battle.scroll_speed * SimState.DT
+	for i in g.count:
+		g.prev_z[i] = g.z[i]
+		g.z[i] += dz
+	var i := _first_arrived(g)
+	while i >= 0:
+		_pass_row(s, g.row[i])
+		i = _first_arrived(g)
+
+
+## A growth gate takes `damage` of bullet damage and rises a level per growth.hp_per_step; a
+## big merged volley can raise several levels at once. At the top level the gate takes no more.
+static func feed(s: SimState, i: int, damage: float) -> void:
+	var g := s.gates
+	var step := s.registry.gates.growth_hp_per_step
+	g.damage[i] += damage
+	while g.can_grow(i) and g.damage[i] >= step:
+		g.damage[i] -= step
+		g.level[i] += 1
+		s.events.push(SimEventBuffer.Kind.GATE_GREW, _centre(g, i), g.z[i], g.value(i), g.effect[i])
+	if not g.can_grow(i):
+		g.damage[i] = 0.0
+
+
+static func _first_arrived(g: GateStore) -> int:
+	for i in g.count:
+		if g.z[i] >= 0.0:
+			return i
+	return -1
+
+
+## The squad takes the gate of `row` it overlaps most; the whole row then disappears.
+static func _pass_row(s: SimState, row: int) -> void:
+	var g := s.gates
+	var lo := s.squad_x - s.formation_extent
+	var hi := s.squad_x + s.formation_extent
+	var chosen := -1
+	var best_overlap := -1.0
+	for i in g.count:
+		if g.row[i] != row:
+			continue
+		var overlap := maxf(minf(hi, g.x_max[i]) - maxf(lo, g.x_min[i]), 0.0)
+		if chosen < 0 or _beats(g, s.squad_x, i, overlap, chosen, best_overlap):
+			chosen = i
+			best_overlap = overlap
+	_apply(s, chosen)
+	var i := g.count - 1
+	# Descending, so a swap-remove never moves a gate that is still to be checked.
+	while i >= 0:
+		if g.row[i] == row:
+			g.remove(i)
+		i -= 1
+
+
+## More overlap wins; on a tie the gate that contains the squad centre, then the one further
+## left (the lower index within its row; slots are reshuffled by removals, x is not).
+static func _beats(
+	g: GateStore, squad_x: float, i: int, overlap: float, best: int, best_overlap: float
+) -> bool:
+	if absf(overlap - best_overlap) > OVERLAP_EPSILON:
+		return overlap > best_overlap
+	var i_has := g.x_min[i] <= squad_x and squad_x <= g.x_max[i]
+	var best_has := g.x_min[best] <= squad_x and squad_x <= g.x_max[best]
+	if i_has != best_has:
+		return i_has
+	return g.x_min[i] < g.x_min[best]
+
+
+static func _apply(s: SimState, i: int) -> void:
+	var g := s.gates
+	var value := g.value(i)
+	match g.effect[i]:
+		GateEffect.Kind.COUNT:
+			if value > 0.0:
+				ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(value))
+			elif value < 0.0:
+				ArmyOps.remove_soldiers(s, roundi(-value))
+		GateEffect.Kind.MULTIPLY:
+			ArmyOps.multiply(s, value)
+		var kind:
+			ArmyOps.add_bonus(s, kind as GateEffect.Kind, value)
+	s.events.push(SimEventBuffer.Kind.GATE_PASSED, _centre(g, i), g.z[i], value, g.effect[i])
+
+
+static func _centre(g: GateStore, i: int) -> float:
+	return (g.x_min[i] + g.x_max[i]) * 0.5

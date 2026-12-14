@@ -3,7 +3,15 @@ extends RefCounted
 ## Events the sim reports to view/ (ARCHITECTURE.md 4.6). Fixed capacity; events beyond it are
 ## counted in dropped. Events only drive presentation, never gameplay.
 
-enum Kind { ENEMY_HIT, ENEMY_KILLED, SOLDIER_KILLED, RUN_ENDED, SOLDIERS_ADDED }
+enum Kind {
+	ENEMY_HIT,
+	ENEMY_KILLED,
+	SOLDIER_KILLED,
+	RUN_ENDED,
+	SOLDIERS_ADDED,
+	GATE_PASSED,
+	GATE_GREW,
+}
 
 const CAPACITY := 4096
 
@@ -13,8 +21,10 @@ var kind := PackedInt32Array()
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 ## ENEMY_HIT: damage dealt. SOLDIERS_ADDED: how many (field and reserve together).
+## GATE_PASSED: the applied value. GATE_GREW: the new value.
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED: type_id. RUN_ENDED: final SimWorld.Phase.
+## GATE_PASSED, GATE_GREW: GateEffect.Kind.
 var ival := PackedInt32Array()
 
 

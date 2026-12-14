@@ -46,6 +46,8 @@ static func hash_state(s: SimState) -> int:
 	_update_store(ctx, s.soldiers.arrays(), s.soldiers.count)
 	_update_store(ctx, s.enemies.arrays(), s.enemies.count)
 	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)
+	if s.config.mode == RunConfig.Mode.BATTLE:
+		_update_gates(ctx, s)
 	# 63 bits, so the value is a non-negative GDScript int that survives a JSON round trip as text.
 	return ctx.finish().decode_s64(0) & 0x7FFFFFFFFFFFFFFF
 
@@ -59,3 +61,13 @@ static func _update_store(ctx: HashingContext, arrays: Array, count: int) -> voi
 			ctx.update((array as PackedFloat32Array).slice(0, count).to_byte_array())
 		else:
 			ctx.update((array as PackedInt32Array).slice(0, count).to_byte_array())
+
+
+## Row timer, rows made, the gate store and its ladder. STRESS has no gate rows, so it skips
+## this block and keeps the baseline hash it had before gates existed.
+static func _update_gates(ctx: HashingContext, s: SimState) -> void:
+	ctx.update(PackedInt64Array([s.gate_rows_spawned, s.pending_gate_rows]).to_byte_array())
+	ctx.update(PackedFloat64Array([s.gate_timer]).to_byte_array())
+	_update_store(ctx, s.gates.arrays(), s.gates.count)
+	if s.gates.count > 0:
+		ctx.update(s.gates.ladder.slice(0, s.gates.count * s.gates.ladder_max).to_byte_array())

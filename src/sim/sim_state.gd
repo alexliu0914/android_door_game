@@ -14,6 +14,7 @@ var events := SimEventBuffer.new()
 var soldiers := SoldierStore.new()
 var enemies := EnemyStore.new()
 var projectiles := ProjectileStore.new()
+var gates: GateStore
 var soldier_grid: ColumnGrid
 var enemy_grid: ColumnGrid
 
@@ -36,6 +37,11 @@ var formation_extent: float = 0.0
 var pending_spawns: int = 0
 var spawn_timer: float = 0.0
 var batches_spawned: int = 0
+## Seconds until the next gate row is due, rows generated so far (the budget index), and rows
+## due but waiting for room in the GateStore.
+var gate_timer: float = 0.0
+var gate_rows_spawned: int = 0
+var pending_gate_rows: int = 0
 var filler_cursor: int = 0
 ## Per enemy grid cell, the largest z of a living enemy in that cell or an earlier band of its
 ## column (WeaponSim scratch, rebuilt each step).
@@ -47,6 +53,11 @@ var enemy_target := PackedInt32Array()
 var enemy_stop_z := PackedFloat32Array()
 ## Per projectile, the enemy its path hits this step or -1 (ProjectileSim scratch).
 var projectile_target := PackedInt32Array()
+## Per projectile, the growth gate its path reaches this step or -1 (ProjectileSim scratch).
+var projectile_gate := PackedInt32Array()
+## Growth gates that can still eat bullets this step, as GateStore indices (ProjectileSim scratch).
+var eating_gates := PackedInt32Array()
+var eating_count: int = 0
 
 # Counters (part of the state hash, shown by the debug menu).
 var kills: int = 0
@@ -82,6 +93,8 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	battle = p_registry.battle
 	rng = SimRng.new(p_config.run_seed)
 	spawn_timer = battle.first_delay
+	gate_timer = registry.gates.first_delay
+	gates = GateStore.new(registry.gates.growth_steps)
 	var z_from := battle.spawn_z - battle.aim_spread - 1.0
 	var z_to := battle.despawn_z + 1.0
 	soldier_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, SoldierStore.CAPACITY)
@@ -90,6 +103,8 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	enemy_target.resize(EnemyStore.CAPACITY)
 	enemy_stop_z.resize(EnemyStore.CAPACITY)
 	projectile_target.resize(ProjectileStore.CAPACITY)
+	projectile_gate.resize(ProjectileStore.CAPACITY)
+	eating_gates.resize(GateStore.CAPACITY)
 	reserve_by_type.resize(registry.units.size())
 	_cache_definitions()
 

@@ -136,6 +136,56 @@ var projectile_prev_z: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_z.slice(0, projectile_count)
 
+## Gates in flight (ARCHITECTURE.md 4.9); the arrays below have one entry per gate.
+var gate_count: int:
+	get:
+		return _state.gates.count
+var gate_x_min: PackedFloat32Array:
+	get:
+		return _state.gates.x_min.slice(0, gate_count)
+var gate_x_max: PackedFloat32Array:
+	get:
+		return _state.gates.x_max.slice(0, gate_count)
+var gate_z: PackedFloat32Array:
+	get:
+		return _state.gates.z.slice(0, gate_count)
+var gate_prev_z: PackedFloat32Array:
+	get:
+		return _state.gates.prev_z.slice(0, gate_count)
+## GateEffect.Kind of each gate.
+var gate_effect: PackedInt32Array:
+	get:
+		return _state.gates.effect.slice(0, gate_count)
+## The value the gate would apply now (the ladder value at its current level).
+var gate_value: PackedFloat32Array:
+	get:
+		var out := PackedFloat32Array()
+		for i in gate_count:
+			out.append(_state.gates.value(i))
+		return out
+var gate_is_growth: Array[bool]:
+	get:
+		var out: Array[bool] = []
+		for i in gate_count:
+			out.append(_state.gates.is_growth(i))
+		return out
+var gate_level: PackedInt32Array:
+	get:
+		return _state.gates.level.slice(0, gate_count)
+## Number of levels of each gate's ladder (1 for a plain gate).
+var gate_levels: PackedInt32Array:
+	get:
+		return _state.gates.ladder_len.slice(0, gate_count)
+## Progress of a growth gate towards its next level, 0 to 1; 1 at the top level and for plain gates.
+var gate_progress: PackedFloat32Array:
+	get:
+		var out := PackedFloat32Array()
+		var step := _state.registry.gates.growth_hp_per_step
+		for i in gate_count:
+			var growing := _state.gates.can_grow(i)
+			out.append(clampf(_state.gates.damage[i] / step, 0.0, 1.0) if growing else 1.0)
+		return out
+
 var _state: SimState
 
 
@@ -160,10 +210,12 @@ func step(input: SimInput) -> void:
 	s.step_index += 1
 	s.invincible = input.invincible or s.config.mode == RunConfig.Mode.STRESS
 	SpawnerSim.run(s, input)
+	GateRowSim.run(s, input)
 	SquadSim.run(s, input)
 	EnemySim.run(s)
 	WeaponSim.run(s)
 	ProjectileSim.run(s)
+	GateSim.run(s)
 	CleanupSim.run(s)
 	if s.config.mode == RunConfig.Mode.STRESS:
 		StressSim.run(s)

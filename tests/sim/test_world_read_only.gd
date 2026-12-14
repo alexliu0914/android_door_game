@@ -59,3 +59,52 @@ func test_drained_events_belong_to_the_caller() -> void:
 	SimTestKit.run(w, 10)
 	assert_eq(w.kills, 1)
 	assert_eq(SimTestKit.drain(w).count, 0, "the world kept its own, empty, buffer")
+
+
+func _world_with_a_growth_gate() -> SimWorld:
+	var w := SimTestKit.world({"gates.growth.hp_per_step": 30.0})
+	SimTestKit.put_gate(w, GateEffect.Kind.COUNT, [-2.0, 0.0, 2.0], -4.0, Vector2(-4.5, 0.0))
+	SimTestKit.put_gate(w, GateEffect.Kind.ATK, [0.25], -4.0, Vector2(0.0, 4.5))
+	return w
+
+
+func test_gate_arrays_describe_every_gate_and_are_copies() -> void:
+	var w := _world_with_a_growth_gate()
+	GateSim.feed(SimTestKit.state(w), 0, 45.0)
+	assert_eq(w.gate_count, 2)
+	assert_eq(w.gate_effect, PackedInt32Array([GateEffect.Kind.COUNT, GateEffect.Kind.ATK]))
+	assert_eq(w.gate_x_min, PackedFloat32Array([-4.5, 0.0]))
+	assert_eq(w.gate_x_max, PackedFloat32Array([0.0, 4.5]))
+	assert_eq(w.gate_z, PackedFloat32Array([-4.0, -4.0]))
+	assert_eq(w.gate_prev_z, PackedFloat32Array([-4.0, -4.0]))
+	assert_eq(w.gate_value, PackedFloat32Array([0.0, 0.25]))
+	assert_eq(w.gate_is_growth, [true, false] as Array[bool])
+	assert_eq(w.gate_level, PackedInt32Array([1, 0]))
+	assert_eq(w.gate_levels, PackedInt32Array([3, 1]))
+	assert_almost_eq(w.gate_progress[0], 0.5, 1e-5)
+	assert_eq(w.gate_progress[1], 1.0, "a plain gate has nothing left to grow")
+	var before := w.state_hash()
+	w.gate_z.fill(0.0)
+	w.gate_value[0] = 99.0
+	w.gate_level[0] = 2
+	w.gate_progress[0] = 0.0
+	w.gate_count = 0
+	assert_eq(w.state_hash(), before)
+	assert_eq(w.gate_count, 2)
+
+
+func test_gate_state_is_part_of_the_state_hash() -> void:
+	var a := _world_with_a_growth_gate()
+	var b := _world_with_a_growth_gate()
+	assert_eq(a.state_hash(), b.state_hash())
+	GateSim.feed(SimTestKit.state(b), 0, 1.0)
+	assert_ne(a.state_hash(), b.state_hash(), "damage")
+	var c := _world_with_a_growth_gate()
+	SimTestKit.state(c).gates.ladder[1] = 7.0
+	assert_ne(a.state_hash(), c.state_hash(), "ladder")
+	var d := _world_with_a_growth_gate()
+	SimTestKit.state(d).gate_timer += 1.0
+	assert_ne(a.state_hash(), d.state_hash(), "row timer")
+	var e := _world_with_a_growth_gate()
+	SimTestKit.state(e).gate_rows_spawned += 1
+	assert_ne(a.state_hash(), e.state_hash(), "rows spawned")

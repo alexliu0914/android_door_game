@@ -45,8 +45,11 @@ static func world(
 	return SimWorld.new(RunConfig.new(run_seed, mode, extra_soldiers), registry(overrides))
 
 
-static func input(lateral: float = 0.0, spawn: int = 0, invincible: bool = false) -> SimInput:
+static func input(
+	lateral: float = 0.0, spawn: int = 0, invincible: bool = false, gate_row: bool = false
+) -> SimInput:
 	var i := SimInput.new()
+	i.spawn_gate_row = gate_row
 	i.lateral = lateral
 	i.spawn_enemies = spawn
 	i.invincible = invincible
@@ -80,3 +83,16 @@ static func state(w: SimWorld) -> SimState:
 
 static func drain(w: SimWorld) -> SimEventBuffer:
 	return w.drain_events(SimEventBuffer.new())
+
+
+## Puts a gate straight into the store (rows are what the generator makes; rule tests want exact
+## gates). Returns its index.
+static func put_gate(
+	w: SimWorld,
+	kind: GateEffect.Kind,
+	values: Array,
+	z: float = 0.0,
+	x_range: Vector2 = Vector2(-4.5, 4.5),
+	row: int = 0
+) -> int:
+	return state(w).gates.add(row, kind, x_range.x, x_range.y, z, PackedFloat32Array(values))
