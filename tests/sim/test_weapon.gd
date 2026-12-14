@@ -110,3 +110,15 @@ func test_rear_row_fires_at_enemy_between_the_rows_while_another_is_behind_it() 
 	SimTestKit.run(w, 2, SimTestKit.input(0.0, 0, true))
 	# Only the rear soldier has an enemy in front of it.
 	assert_eq(w.shots_fired - shots_before, 1)
+
+
+func test_last_step_of_flight_only_reaches_the_remaining_range() -> void:
+	var s := SimState.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), SimTestKit.registry())
+	# 0.1 m of range left at 30 m/s (0.5 m per step). The enemy's edge is 0.2 m past the end of
+	# the range, but inside a full step.
+	s.projectiles.add(0, 0.0, 0.0, 30.0, 0.1, 10.0, 0.1)
+	s.enemies.add(0, 0.0, -0.7, 30.0)
+	s.enemy_grid.rebuild(s.enemies.pos_x, s.enemies.pos_z, s.enemies.count)
+	ProjectileSim.run(s)
+	assert_eq(s.enemies.hp[0], 30.0, "enemy beyond the range must not be hit")
+	assert_eq(s.projectiles.count, 0, "projectile expires at the end of its range")

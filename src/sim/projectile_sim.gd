@@ -19,6 +19,7 @@ static func _find_targets(s: SimState) -> void:
 	var px := p.pos_x
 	var pz := p.pos_z
 	var speed := p.speed
+	var travel := p.travel_left
 	var radius := p.radius
 	var out := s.projectile_target
 	var grid := s.enemy_grid
@@ -39,7 +40,8 @@ static func _find_targets(s: SimState) -> void:
 	for i in p.count:
 		var x := px[i]
 		var z := pz[i]
-		var new_z := z - speed[i] * dt
+		# The last step stops at the end of the range, so it cannot hit anything beyond it.
+		var new_z := z - minf(speed[i] * dt, travel[i])
 		var pr := radius[i]
 		var reach := pr + max_er
 		# int() truncates toward zero; only values below zero differ from floor, and the clamp
@@ -83,7 +85,7 @@ static func _resolve(s: SimState) -> void:
 		ppz[i] = z
 		var target := targets[i]
 		if target >= 0 and ehp[target] <= 0.0:
-			target = _first_hit(s, x, z, z - step, p.radius[i])
+			target = _first_hit(s, x, z, z - minf(step, travel[i]), p.radius[i])
 		if target >= 0:
 			_hit(s, target, p.damage[i])
 			p.remove(i)
