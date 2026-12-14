@@ -67,6 +67,23 @@ func test_value_above_store_capacity_is_rejected() -> void:
 	_assert_rejected(docs, "battle.json: stress.soldiers: must be <= 300")
 
 
+func test_volley_threshold_is_loaded_from_battle_json() -> void:
+	var registry := DataRegistry.load_dir()
+	assert_eq(registry.battle.merge_threshold, 3)
+
+
+func test_volley_threshold_below_one_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["volley"]["merge_threshold"] = 0
+	_assert_rejected(docs, "battle.json: volley.merge_threshold: must be >= 1")
+
+
+func test_volley_threshold_above_store_capacity_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["volley"]["merge_threshold"] = 1501
+	_assert_rejected(docs, "battle.json: volley.merge_threshold: must be <= 1500")
+
+
 func test_duplicate_id_is_rejected() -> void:
 	var docs := _real_docs()
 	var units := docs["units"]["units"] as Array

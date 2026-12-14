@@ -35,6 +35,12 @@
 				"aim_spread": { "type": "number", "min": 0, "max": 30 }
 			}
 		},
+		"volley": {
+			"type": "object",
+			"fields": {
+				"merge_threshold": { "type": "int", "min": 1, "max": 1500 }
+			}
+		},
 		"stress": {
 			"type": "object",
 			"fields": {

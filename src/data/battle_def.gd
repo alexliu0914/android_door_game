@@ -28,6 +28,10 @@ var batch_growth_every: int
 var batch_growth: int
 var max_batch: int
 var aim_spread: float
+# volley
+## Shots of one unit type fired into one enemy column in one step that still spawn their own
+## projectile; later ones merge into the last (ARCHITECTURE.md 4.9).
+var merge_threshold: int
 # stress
 var stress_soldiers: int
 var stress_enemies: int
@@ -63,6 +67,7 @@ static func from_dict(d: Dictionary, unit_index: int, enemy_index: int) -> Battl
 	def.batch_growth = int(spawner["batch_growth"])
 	def.max_batch = int(spawner["max_batch"])
 	def.aim_spread = spawner["aim_spread"]
+	def.merge_threshold = int((d["volley"] as Dictionary)["merge_threshold"])
 	var stress := d["stress"] as Dictionary
 	def.stress_soldiers = int(stress["soldiers"])
 	def.stress_enemies = int(stress["enemies"])

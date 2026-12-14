@@ -404,7 +404,7 @@ P1 的實作：
 | --- | --- | --- |
 | `data/units.json` | `data/schema/units.schema.json` | `Array[UnitDef]`，索引即 `type_id` |
 | `data/enemies.json` | `data/schema/enemies.schema.json` | `Array[EnemyDef]` |
-| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、P1 生成器（`spawner`）、壓力情境（`stress`） |
+| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、P1 生成器（`spawner`）、彈幕合併門檻（`volley`，P2）、壓力情境（`stress`） |
 | `data/gates.json`（P2） | `data/schema/gates.schema.json` | `GatesDef`：門排節奏、價值預算、成長門、各效果的取整單位與加成上限 |
 
 - 結構定義是本專案自訂的小型格式（不是完整的 JSON Schema），由 `src/data/schema_validator.gd` 解讀：

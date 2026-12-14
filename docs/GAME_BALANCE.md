@@ -129,6 +129,7 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 | `effects.multiply.plain_max` | 1.9 | 非成長門的倍率上限（×2 以上只出現在成長門） |
 | `effects.atk/spd/range.cap` | 4.0／2.0／0.5 | 第 5.4 節的加成上限 |
 | `effects.range.amount`／`v` | 0.2／0.2 | RANGE 門每扇 +20%，固定估值 0.2 |
+| `volley.merge_threshold`（`battle.json`） | 3 | 同一兵種、同一欄、同一步內的前 3 發各自產生子彈，之後的併入該格本步最後一發（傷害相加）。範圍 1～1500（子彈容量）；調大只會讓子彈更多、不會改變總傷害，調小會讓密集隊形的子彈變少。合併的子彈一次命中，護甲只扣一次，所以對高護甲敵人的有效傷害略高於不合併 |
 
 隊形（`battle.json` 的 `squad`）：`formation_spacing` 0.5 m、`formation_aspect` 2.0（欄數 ÷ 排數）、
 `formation_max_width_ratio` 0.8（9 m 跑道最寬 15 欄）、`formation_move_speed` 4 m/s。

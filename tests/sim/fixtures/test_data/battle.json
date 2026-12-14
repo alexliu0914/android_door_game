@@ -24,6 +24,9 @@
 		"max_batch": 1,
 		"aim_spread": 0.0
 	},
+	"volley": {
+		"merge_threshold": 3
+	},
 	"stress": {
 		"soldiers": 40,
 		"enemies": 60,
