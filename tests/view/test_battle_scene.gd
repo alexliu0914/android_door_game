@@ -90,6 +90,26 @@ func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:
 	assert_eq(_app.world().soldier_count, DataRegistry.load_dir().battle.start_soldiers)
 
 
+func test_battlefield_stands_still_after_defeat() -> void:
+	var fail := _app.get_node("FailPanel") as FailPanel
+	_app.game_speed = 4.0
+	_app.get_node("DebugMenu").spawn_requested.emit(300)
+	await wait_until(func() -> bool: return fail.visible, 30.0)
+	assert_gt(_app.world().enemy_count, 0)
+	# Uneven speed makes each frame end at a different point between two sim steps.
+	_app.game_speed = 0.37
+	var drawn: Array[PackedFloat32Array] = []
+	for frame in 6:
+		await wait_process_frames(1)
+		var buffers := PackedFloat32Array()
+		for child in _app.get_node("BattleView").get_children():
+			if child is EntityRenderer:
+				buffers.append_array((child as EntityRenderer).multimesh.buffer)
+		drawn.append(buffers)
+	for frame in range(1, drawn.size()):
+		assert_true(drawn[frame] == drawn[0], "frame %d differs from the first" % frame)
+
+
 func test_stress_switch_enters_and_leaves_the_stress_scenario() -> void:
 	var hud := _app.get_node("BattleHud") as BattleHud
 	hud.stress_toggled.emit()

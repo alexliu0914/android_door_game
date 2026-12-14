@@ -83,7 +83,9 @@ func _process(delta: float) -> void:
 		# Falling behind: drop the backlog instead of spiralling into ever longer frames.
 		_accumulator = minf(_accumulator, SimWorld.DT)
 	var t1 := Time.get_ticks_usec()
-	_view.render(_accumulator / SimWorld.DT)
+	# A finished run no longer steps, so there is nothing to interpolate towards.
+	var running := _world.phase == SimWorld.Phase.RUNNING
+	_view.render(_accumulator / SimWorld.DT if running else 1.0)
 	_events = _world.drain_events(_events)
 	_view.consume_events(_events, delta)
 	_perf.end_frame(delta, Time.get_ticks_usec() - t1)
