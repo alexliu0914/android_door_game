@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   apk:
-    name: Export debug APK
+    name: Export debug and release APKs
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -74,19 +74,28 @@ jobs:
           fi
           echo "DEBUG_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
-      - name: Export APK
+      - name: Export APKs
         id: export
         run: |
           source tools/lib/common.sh
-          name="battle-evolution-v$(project_version)-$(git rev-parse --short HEAD)"
-          tools/export_android.sh "build/android/$name.apk" | tee export.log
-          echo "name=$name" >> "$GITHUB_OUTPUT"
+          base="battle-evolution-v$(project_version)-$(git rev-parse --short HEAD)"
+          tools/export_android.sh "build/android/$base-debug.apk" | tee export-debug.log
+          tools/export_android.sh --release "build/android/$base-release.apk" | tee export-release.log
+          echo "debug=$base-debug" >> "$GITHUB_OUTPUT"
+          echo "release=$base-release" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.export.outputs.name }}
-          path: build/android/${{ steps.export.outputs.name }}.apk
+          name: ${{ steps.export.outputs.debug }}
+          path: build/android/${{ steps.export.outputs.debug }}.apk
+          if-no-files-found: error
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.export.outputs.release }}
+          path: build/android/${{ steps.export.outputs.release }}.apk
           if-no-files-found: error
 
       - name: Summary
@@ -94,10 +103,11 @@ jobs:
           {
             echo "## APK"
             echo
-            echo "- Artifact: \`${{ steps.export.outputs.name }}\`"
+            echo "- Debug（含 Debug Menu）: \`${{ steps.export.outputs.debug }}\`"
+            echo "- Release（量測效能用，DECISIONS.md D16）: \`${{ steps.export.outputs.release }}\`"
             echo "- Signing key: $KEYSTORE_SOURCE"
             echo
             echo '```'
-            grep -E '^(Manifest|Signer|APK):' export.log
+            grep -hE '^(Manifest|Signer|APK):' export-debug.log export-release.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

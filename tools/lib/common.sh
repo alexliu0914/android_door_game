@@ -44,6 +44,7 @@ expected_version_code() {
 	echo $((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
 }
 
-preset_version_code() {
+# One line per export preset (debug and release).
+preset_version_codes() {
 	sed -n 's/^version\/code=\([0-9]*\)$/\1/p' "$REPO_ROOT/export_presets.cfg"
 }
