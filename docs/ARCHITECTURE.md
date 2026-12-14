@@ -196,7 +196,7 @@ P1 的欄位（每個 Store 都另有 `prev_x`、`prev_z`：上一步的位置�
 | --- | --- |
 | `SoldierStore` | `type_id`、`pos_x`、`pos_z`、`offset_x`、`offset_z`（方陣中相對軍團中心的位置）、`hp`、`fire_timer` |
 | `EnemyStore` | `type_id`、`pos_x`、`pos_z`、`hp`、`state`（`ADVANCING`／`MELEE`）、`last_hit_step`（最後被命中的步數，閃白用） |
-| `ProjectileStore` | `type_id`（發射的兵種）、`pos_x`、`pos_z`、`speed`、`damage`、`travel_left`（剩餘射程） |
+| `ProjectileStore` | `type_id`（發射的兵種）、`pos_x`、`pos_z`、`speed`、`damage`、`travel_left`（剩餘射程）；P2 加 `visual_count`（這一發代表幾發射擊，一般為 1） |
 
 刪除一律用 swap-remove（最後一列搬到被刪的位置），所以索引不穩定：任何子系統都不得跨步保存索引。
 
@@ -206,7 +206,7 @@ P1 到達容量時的行為（`tests/sim/test_capacity.gd` 逐條測試）：
 | --- | --- | --- |
 | `SoldierStore` | `add()` 拒絕並回傳 `-1`；`SimWorld` 把多出的人數記入**預備隊**計數 | 預備隊的補位是 P2-5，P1 只保證人數不會消失 |
 | `EnemyStore` | 該次生成**延後**：計入 `pending_spawns`，之後每步在有空位時依序生成 | 延後的敵人仍用生成當下的規則決定位置 |
-| `ProjectileStore` | P1 是延後開火。**P2 起改為合併**：本步同一兵種、同一欄已有子彈時，把這次的傷害併入那一發（`visual_count` 加一）；本步該欄還沒有子彈才延後開火並計入 `projectile_overflow` | 總傷害守恆，見 4.9 |
+| `ProjectileStore` | P1 是延後開火。**P2 起改為合併**：同一兵種、同一欄、同一步內，前 `merge_threshold` 發各自產生，之後的傷害併入該格本步最後一發（`visual_count` 加一）；容量滿時，該格本步已有子彈就併入，還沒有才延後開火並計入 `projectile_overflow` | 總傷害守恆，見 4.9 |
 
 ### 4.4 命中判定
 
@@ -225,7 +225,8 @@ P1 的實作（`src/sim/column_grid.gd`）：
   z 範圍由 `arena.spawn_z`、`arena.despawn_z` 決定。
 - 重建用計數排序（兩次線性掃描加一次前綴和），不配置記憶體。敵人與士兵各一個 grid。
 - 投射物以「上一步位置到本步位置」的線段判定，不會因為移動太快而穿過敵人；
-  同時命中多隻時取路徑上最先碰到的那一隻。血量已歸零（本步稍早被打死）的敵人不再被命中。
+  同時命中多隻時取路徑上最先碰到的那一隻。P2-6 起敵人也用本步的移動線段（`prev_z` 到 `pos_z`），
+  見 4.9「U3 實作與上述設計的差異」。血量已歸零（本步稍早被打死）的敵人不再被命中。
   最後一步的線段截短到剩餘射程，射程外的敵人不會被打到。
 - 近戰也用 grid：敵人只檢查所在欄與相鄰欄、z 在接觸距離內的士兵。
   若這一步的移動會讓敵人整個越過某個士兵的接觸範圍（速度快、半徑小時可能發生），
@@ -353,7 +354,7 @@ HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
 - 子彈命中判定同時改用敵人本步的移動線段（`prev_z` 到 `pos_z`），寬相、窄相與重新查詢都一樣，
   解決 `BACKLOG.md` 記錄的相對移動穿越問題。
 
-**事件（新增；U1 只實作 `SOLDIERS_ADDED`）**：`SHOT_FIRED`（x, z, value = `visual_count`, ival = 兵種）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
+**事件（新增）**：`SHOT_FIRED`（x, z, value = 1, ival = 兵種；每個開火的士兵每次齊射一個，合併與否都一樣）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
 `GATE_GREW`（x, z, value = 新數值, ival = 效果）、`SOLDIERS_ADDED`（x, z, value = 人數, ival = 兵種）。
 view 用它們做槍口閃光、穿門閃光與音效、手機震動、新兵落地效果；命中火花沿用 `ENEMY_HIT`。
 
@@ -387,6 +388,20 @@ Debug Menu 的「生成門排」走 `SimInput.spawn_gate_row`，讓手機驗收�
 - 人數門的 `N` 用生成當下（門在 `spawn_z`，離軍團約 40 m）的場上基礎 DPS 計算，不是穿門當下。
 - `GATE_PASSED`、`GATE_GREW` 的 `x` 是門的中心。事件種類接在 `SOLDIERS_ADDED` 之後。
 - `SimWorld.gate_progress` 對一般門與已到頂的成長門回傳 1.0。
+
+**U3 實作與上述設計的差異**（彈幕合併、命中判定改用敵人線段）：
+
+- `SHOT_FIRED` 的 `value` 固定為 1，不是 `visual_count`：每個開火的士兵一個事件，view 才能為每個射手畫槍口閃光；
+  合併後的密度由 `SimWorld.projectile_visual_count` 讀。多發兵種（`shots` > 1）一次齊射仍只一個事件。
+- 暫存表是三個 `SimState` 陣列（戳記、發數、最後一發索引），用 `volley_epoch` 戳記判斷「本步是否已用過」，不必每步清空。
+- 合併進去的射擊沿用「載體子彈」的位置：同一欄（0.5 m）內的射擊，命中判定用最後一發的 x，
+  所以合併可能讓一發原本會偏出命中範圍的射擊命中（反之亦然）。總傷害守恆指「同一目標承受的總傷害」，
+  前提是這些射擊本來就會命中。
+- 合併的子彈一次命中，護甲（每次命中扣一次）只扣一次，所以對高護甲敵人的有效傷害略高於不合併。
+- 命中判定：碰撞條件是 `e.prev_z ≤ z_from + rr` 且 `e.pos_z ≥ z_to − rr`（敵人與子彈在同一步內同時移動，
+  相對距離線性變化）。「先碰到誰」用子彈碰到敵人當下的 z（`_contact_z`），z 較大的先碰到；
+  靜止的敵人是 `ez + rr`，和 U2 的公式相同。成長門與敵人的比較改用這個 z（`projectile_entry`），門的進入點不變。
+  寬相的下界不變，上界多加「單步最大敵人位移」`SimState.max_enemy_step = (最大敵人速度 + 捲動速度) × DT`。
 
 ## 5. 資料層
 
