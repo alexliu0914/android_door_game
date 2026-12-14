@@ -114,6 +114,7 @@ for p in problems:
 sys.exit(1 if problems else 0)
 PY
 
-apksigner_bin="$(find -L "$android_sdk/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)"
-"$apksigner_bin" verify --print-certs "$output" 2>/dev/null | grep -E 'Signer #1 certificate (DN|SHA-256)'
+apksigner_bin="$android_sdk/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner"
+certs="$("$apksigner_bin" verify --print-certs "$output")"
+grep -E 'Signer #1 certificate (DN|SHA-256)' <<<"$certs"
 echo "APK: $output ($(du -h "$output" | cut -f1))"
