@@ -6,7 +6,7 @@
 
 | # | 決策 | 理由 |
 | --- | --- | --- |
-| D1 | 引擎用 Godot 4.x 穩定版，P0 時釘選當時最新的穩定版本 | 開源、輕量、場景與設定為文字格式，適合 AI 以 Git 協作開發 |
+| D1 | 引擎用 Godot 4.x 穩定版，P0 時釘選當時最新的穩定版本：**4.8-stable**（2026-12-14 釘選，見 `.godot-version`） | 開源、輕量、場景與設定為文字格式，適合 AI 以 Git 協作開發 |
 | D2 | 語言用靜態型別 GDScript，不用 C# | Android 匯出最單純；C# 的行動平台支援較多限制 |
 | D3 | 渲染器用 `gl_compatibility` | 支援的 Android 裝置最廣、負擔最低；Low Poly 風格不需要進階光照 |
 | D4 | 3D 場景搭配固定斜俯視攝影機 | 保留日後加入大型 Boss、載具、爆炸效果的空間 |
@@ -18,6 +18,10 @@
 | D10 | debug keystore 固定並存在 GitHub Secrets | 每次建置簽章一致，才能覆蓋安裝並保留存檔 |
 | D11 | 存檔用單一 JSON 檔，含版本欄位與備份 | 單機遊戲不需要資料庫；JSON 方便人工檢查與修復 |
 | D12 | 開發工具用 Claude Code，規範寫在 `CLAUDE.md` | 使用者指定 |
+| D13 | Android 最低版本為 API 24（Android 7.0），目標 API 36；不使用 Gradle 建置，直接用官方 export template | API 24 是 Godot 4.8 官方範本的預設值，非 Gradle 匯出無法更改；`gl_compatibility` 需要 OpenGL ES 3.0，7.0 以前的裝置本來就很少符合；個人自用的手機不會低於此版本。不用 Gradle 讓 CI 與雲端環境不必下載 Gradle 與整套 SDK，建置快且穩定 |
+| D14 | Android `versionCode` 由 `config/version` 推導：`MAJOR*10000 + MINOR*100 + PATCH` | 版本號只有一個來源；每個里程碑都是升級安裝。`tools/check_version.sh` 檢查 `export_presets.cfg` 與 `project.godot` 一致 |
+| D15 | 固定簽章金鑰（secret `ANDROID_DEBUG_KEYSTORE_B64`）延後到 P5 結束後、P6 開始前設定與驗收；在那之前每次安裝新版都先解除安裝 | 使用者決定。P6 才有存檔，P5 以前解除安裝不會損失資料。P0～P5 的「可直接覆蓋安裝」驗收項目暫不檢查；CI 摘要的臨時金鑰警告是預期行為 |
+| D16 | 目標手機為 Samsung Galaxy S23 Ultra（Android 16）；效能標準是壓力測試場景（300 士兵／500 敵人／1000 投射物）平均 60 FPS、最低不低於 50 FPS，以 release 建置量測 | 使用者決定（P0）。規格見 `TEST_PLAN.md` 5.1；量測方式見 5.2，debug 建置不能拿來下結論 |
 
 ## 相對於原始企劃的調整
 
@@ -41,8 +45,7 @@
 
 | # | 問題 | 何時決定 |
 | --- | --- | --- |
-| Q1 | 目標手機型號與可接受的最低幀率 | P0 驗收時 |
 | Q2 | 模擬層 GDScript 是否足夠快，或需要 GDExtension | P1 壓力測試後 |
 | Q3 | 單位動畫用程序式位移還是 VAT | P7 開始前 |
 | Q4 | 美術素材來源（CC0 素材包或自製） | P7 開始前 |
-| Q5 | 遊戲正式名稱與套件名稱 | P0 開始前（預設 Battle Evolution、`com.personal.battleevolution`） |
+| Q5 | 遊戲正式名稱與套件名稱 | P0 採用預設值 Battle Evolution、`com.personal.battleevolution`；裝到手機後再改會變成另一個 App |

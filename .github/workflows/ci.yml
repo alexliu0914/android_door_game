@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# bash adds -o pipefail, so a failing command piped into tee still fails the step.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: tools/check.sh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install Python tools
+        run: pip install -r requirements-dev.txt
+
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/battle-evolution/godot
+          key: godot-editor-${{ hashFiles('.godot-version') }}
+
+      - name: Install Godot
+        run: tools/install_godot.sh --no-templates
+
+      - name: Run checks
+        run: tools/check.sh

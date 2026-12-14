@@ -93,16 +93,20 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 
 ## 7. 常用指令
 
-各指令在標示的階段建立，之後維持可用。尚未建立的指令不要假設它存在。
+各指令在標示的階段建立，之後維持可用。標示「尚未建立」的指令不存在，不要假設它可以執行。
 
-| 目的 | 指令 | 建立於 |
-| --- | --- | --- |
-| 安裝釘選版本的 Godot | `tools/install_godot.sh` | P0 |
-| 全部檢查 | `tools/check.sh` | P0 |
-| 只跑單元測試 | `tools/test.sh` | P0 |
-| 驗證資料檔 | `tools/validate_data.sh` | P0 |
-| 分層規則檢查 | `tools/check_layers.sh` | P0 |
-| 匯出 debug APK | `tools/export_android.sh` | P0 |
-| 模擬層效能基準 | `tools/bench.sh` | P1 |
-| 更新確定性基準 | `tools/update_golden.sh` | P1 |
-| 無頭 bot 試玩 | `tools/playtest.sh --level <id> --seeds <n>` | P3 |
+| 目的 | 指令 | 建立於 | 狀態 |
+| --- | --- | --- | --- |
+| 安裝釘選版本的 Godot 與匯出範本（`--no-templates` 只裝編輯器） | `tools/install_godot.sh` | P0 | 可用 |
+| 全部檢查（格式、lint、版本一致、分層、資料、測試） | `tools/check.sh` | P0 | 可用 |
+| 只跑單元測試（額外參數傳給 GUT，例如 `-gselect=test_input_adapter`） | `tools/test.sh` | P0 | 可用 |
+| 驗證資料檔 | `tools/validate_data.sh` | P0 | 可用（P0 只檢查 JSON 語法） |
+| 分層規則檢查 | `tools/check_layers.sh` | P0 | 可用 |
+| 分層規則檢查的自我測試 | `tools/tests/test_check_layers.sh` | P0 | 可用 |
+| 版本號一致性（`project.godot` 與 `export_presets.cfg`） | `tools/check_version.sh` | P0 | 可用 |
+| 匯出 debug APK | `tools/export_android.sh [輸出路徑]` | P0 | 可用 |
+| 模擬層效能基準 | `tools/bench.sh` | P1 | 尚未建立 |
+| 更新確定性基準 | `tools/update_golden.sh` | P1 | 尚未建立 |
+| 無頭 bot 試玩 | `tools/playtest.sh --level <id> --seeds <n>` | P3 | 尚未建立 |
+
+格式與 lint 需要 `pip install -r requirements-dev.txt`（gdtoolkit）。

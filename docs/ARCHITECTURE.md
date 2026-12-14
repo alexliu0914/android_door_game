@@ -37,7 +37,16 @@
 | `meta/` | 讀寫存檔；產生開局參數 `RunConfig` | 依賴 `view/`、`ui/` |
 
 這些規則由 `tools/check_layers.sh` 以字串掃描強制檢查（例如 `sim/` 下不得出現 `extends Node`、
-`randf(`、`get_tree(`、`Input.`），納入 `tools/check.sh`。
+`randf(`、`get_tree(`、`Input.`），納入 `tools/check.sh`。掃描前先去掉註解。目前檢查的項目：
+
+- `sim/`：繼承場景樹型別、碰場景樹、讀輸入、全域亂數、在 `sim/rng.gd` 以外建立 `RandomNumberGenerator`、
+  讀系統時間、播音效。
+- 依賴方向：下層不得以 `res://src/<上層>/` 路徑或上層的 `class_name` 引用上層
+  （`sim/` 不得引用 `app/ ui/ view/ meta/ debug/`；`src/data/` 不得引用任何其他層；
+  `meta/` 不得引用 `app/ ui/ view/ debug/`；`view/`、`ui/` 不得引用 `app/`）。
+- 「`view/`、`ui/` 不得修改 sim 狀態」無法用字串掃描判斷，改由 P1 的 `SimWorld` 只對外提供唯讀存取來保證。
+
+`tools/tests/test_check_layers.sh` 用一組刻意違規的範例檔驗證每條規則確實會被抓到。
 
 ## 3. 目錄結構
 
@@ -236,3 +245,8 @@ bot 與重播也產生同樣的 `SimInput`，所以模擬不知道也不在乎�
   每次建置使用同一把金鑰，手機才能直接覆蓋安裝而不必先解除安裝（解除安裝會清掉存檔）。
 - 雲端開發環境：`tools/install_godot.sh` 依 `.godot-version` 從 GitHub Releases 下載無頭版 Godot，
   讓 Claude 的雲端工作階段也能執行測試。
+- Android 匯出不使用 Gradle（見 `DECISIONS.md` D13）。Godot 4.8 仍要求 Android SDK 內有
+  `build-tools/36.1.0`、`platforms/android-36`、`cmdline-tools/latest`、`platform-tools`，
+  版本寫在 `tools/lib/common.sh`。CI 用 `sdkmanager` 安裝；無法連到 `dl.google.com` 的環境，
+  `tools/export_android.sh` 改用系統的 `apksigner` 與 `adb`（見該腳本開頭說明）。
+- 匯出後 `tools/export_android.sh` 會讀 APK 的 manifest，套件名稱不符或要求任何權限即失敗。

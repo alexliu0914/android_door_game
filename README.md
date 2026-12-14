@@ -9,7 +9,49 @@
 
 ## 目前狀態
 
-專案啟動包已建立，尚未開始寫程式。下一步是 P0，見 [`docs/prompts/P0_KICKOFF.md`](docs/prompts/P0_KICKOFF.md)。
+P0（專案與建置流程，v0.0.1）等待手機驗收，清單見 [`docs/acceptance/P0.md`](docs/acceptance/P0.md)。
+目前的 App 只有一個可拖曳的方塊，用來驗證安裝、畫面與操作，還沒有玩法。
+
+## 下載 APK 並安裝到手機
+
+APK 由 GitHub Actions 的 **Build Android APK** workflow 產生：push 到 `main` 時自動執行，
+也可以在 Actions 頁面選這個 workflow，按 **Run workflow** 手動執行。
+
+1. 打開 repo 的 **Actions** 頁籤，點左側的 **Build Android APK**，再點最新一次綠勾的執行。
+2. 在頁面下方 **Artifacts** 區下載 `battle-evolution-v<版本>-<commit>`。下載到的是 zip，裡面是 APK。
+   （下載 artifact 需要登入 GitHub。用手機瀏覽器登入即可直接在手機上下載。）
+3. 解壓縮後點 APK 安裝。第一次安裝時，Android 會要求允許瀏覽器或檔案管理員「安裝未知應用程式」。
+4. 確認執行頁面的 **Summary** 沒有「簽章警告」。有警告代表 secret `ANDROID_DEBUG_KEYSTORE_B64`
+   沒有設定，那次的 APK 用臨時金鑰簽章，**無法覆蓋安裝既有版本**，必須先解除安裝（存檔會消失）。
+   金鑰的建立與設定方式見 [`docs/prompts/P0_KICKOFF.md`](docs/prompts/P0_KICKOFF.md) 的「建立固定的簽章金鑰」。
+
+之後的版本只要用同一把金鑰簽章，就能直接安裝覆蓋，存檔會保留。
+
+## 執行檢查
+
+在本機（Linux、x86_64）或 Claude Code 的雲端工作階段都用同樣的指令：
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+```bash
+tools/install_godot.sh
+```
+
+```bash
+tools/check.sh
+```
+
+- `tools/install_godot.sh` 依 `.godot-version` 下載 Godot 與 Android 匯出範本（約 1 GB）到
+  `~/.cache/battle-evolution/godot/`。重複執行會跳過已安裝的部分。只跑檢查時可加 `--no-templates`。
+- `tools/check.sh` 依序執行格式、lint、版本一致性、分層規則、資料驗證、單元測試，任一步失敗即停止並回傳非零。
+- 匯出 debug APK：`tools/export_android.sh`，輸出到 `build/android/`。需要 JDK 17 以上，以及
+  `ANDROID_HOME` 指向的 Android SDK；沒有 SDK 時，可改裝系統的 `apksigner` 與 `adb`
+  （Ubuntu：`apt-get install apksigner adb`）。本機匯出預設用 Godot 自動產生的金鑰，
+  這樣的 APK 不能覆蓋 CI 建置的版本；要用同一把金鑰，設定 `DEBUG_KEYSTORE=<keystore 路徑>`。
+
+所有指令的清單見 [`CLAUDE.md`](CLAUDE.md) 第 7 節。
 
 ## 文件
 
@@ -23,6 +65,7 @@
 | [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) | 測試分層、bot 試玩、手機驗收流程 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | 已定案的決策，以及相對於原始企劃的調整 |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | 不在當前階段範圍內的想法 |
+| [`docs/acceptance/`](docs/acceptance/) | 各階段的手機驗收清單 |
 
 ## 開發流程
 
