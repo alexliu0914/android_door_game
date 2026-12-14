@@ -21,10 +21,17 @@ source "$(dirname "$0")/lib/common.sh"
 require_godot
 
 build="debug"
-if [[ "${1:-}" == "--release" ]]; then
-	build="release"
-	shift
-fi
+output_arg=""
+for arg in "$@"; do
+	if [[ "$arg" == "--release" ]]; then
+		build="release"
+	elif [[ "$arg" == -* || -n "$output_arg" ]]; then
+		echo "usage: tools/export_android.sh [--release] [output.apk]" >&2
+		exit 2
+	else
+		output_arg="$arg"
+	fi
+done
 preset="Android Debug"
 [[ "$build" == "release" ]] && preset="Android Release"
 
@@ -38,7 +45,7 @@ fi
 version="$(project_version)"
 short_sha="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo nogit)"
 default_output="$REPO_ROOT/build/android/battle-evolution-v$version-$short_sha-$build.apk"
-output="$(realpath -m "${1:-$default_output}")"
+output="$(realpath -m "${output_arg:-$default_output}")"
 mkdir -p "$(dirname "$output")"
 
 resolve_sdk() {
