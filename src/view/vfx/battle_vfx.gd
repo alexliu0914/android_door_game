@@ -1,0 +1,146 @@
+class_name BattleVfx
+extends Node3D
+## The short effects of a battle (GAME_DESIGN.md 10): muzzle flashes, hit sparks, gate shards,
+## landing pillars and rings. Each kind is one PopPool, created once in _ready. A per-frame cap
+## on muzzle flashes and sparks keeps a 300-soldier volley from flooding the pools; past it the
+## extra ones add nothing a player can see. Colours and sizes here are placeholders for P7.
+
+const MUZZLE_CAPACITY := 256
+const MUZZLE_PER_FRAME := 48
+const MUZZLE_LIFE := 0.08
+const SPARK_CAPACITY := 384
+const SPARK_HITS_PER_FRAME := 12
+const SPARKS_PER_HIT := 2
+const SPARK_LIFE := 0.2
+const SHARD_CAPACITY := 96
+const SHARD_COUNT := 16
+const SHARD_LIFE := 0.7
+const PILLAR_CAPACITY := 24
+const PILLARS_PER_LANDING := 10
+const RING_CAPACITY := 4
+const MUZZLE_COLOR := Color(1.0, 0.88, 0.4, 1.0)
+const SPARK_COLOR := Color(1.0, 0.95, 0.6, 1.0)
+const GOOD_COLOR := Color(0.35, 0.65, 1.0, 0.9)
+const BAD_COLOR := Color(1.0, 0.3, 0.25, 0.9)
+const LAND_COLOR := Color(0.6, 0.9, 1.0, 0.55)
+
+var _muzzle: PopPool
+var _sparks: PopPool
+var _shards: PopPool
+var _pillars: PopPool
+var _rings: PopPool
+var _muzzles_this_frame: int = 0
+var _hits_this_frame: int = 0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.seed = 5
+	var add := _material(true)
+	var mix := _material(false)
+	_muzzle = _pool(_box(Vector3(1.0, 1.0, 1.8)), add, MUZZLE_CAPACITY, 0.0)
+	_sparks = _pool(_box(Vector3.ONE), add, SPARK_CAPACITY, 16.0)
+	_shards = _pool(_box(Vector3(1.0, 1.0, 0.25)), mix, SHARD_CAPACITY, 16.0)
+	_pillars = _pool(_cylinder(1.0), add, PILLAR_CAPACITY, 0.0)
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.43
+	torus.outer_radius = 0.5
+	torus.rings = 20
+	torus.ring_segments = 6
+	_rings = _pool(torus, add, RING_CAPACITY, 0.0)
+
+
+## Pass the soldier's position; the flash sits at the muzzle, in front of the body.
+func muzzle(x: float, z: float) -> void:
+	if _muzzles_this_frame >= MUZZLE_PER_FRAME:
+		return
+	_muzzles_this_frame += 1
+	var pos := Vector3(x, 0.85, z - 0.45)
+	_muzzle.spawn(pos, Vector3.ZERO, MUZZLE_LIFE, Vector2(0.42, 0.42), 0.25, MUZZLE_COLOR)
+
+
+func hit(x: float, z: float) -> void:
+	if _hits_this_frame >= SPARK_HITS_PER_FRAME:
+		return
+	_hits_this_frame += 1
+	for k in SPARKS_PER_HIT:
+		var v := Vector3(
+			_rng.randf_range(-2.5, 2.5), _rng.randf_range(2.0, 4.5), _rng.randf_range(0.5, 3.0)
+		)
+		_sparks.spawn(Vector3(x, 0.8, z), v, SPARK_LIFE, Vector2(0.13, 0.13), 0.2, SPARK_COLOR)
+
+
+## The gate between span.x and span.y at z breaks into falling shards.
+func gate_shatter(span: Vector2, z: float, positive: bool) -> void:
+	var color := GOOD_COLOR if positive else BAD_COLOR
+	for k in SHARD_COUNT:
+		var x := _rng.randf_range(span.x, span.y)
+		var pos := Vector3(x, _rng.randf_range(0.3, 2.0), z)
+		var centre := (span.x + span.y) * 0.5
+		var v := Vector3((x - centre) * 1.2, _rng.randf_range(2.0, 6.0), _rng.randf_range(1.0, 4.0))
+		_shards.spawn(pos, v, SHARD_LIFE, Vector2(0.3, 0.3), 0.3, color)
+
+
+## New soldiers drop in: a pillar of light on each of the newest ones, and a ring on the squad.
+func soldiers_landed(xs: PackedFloat32Array, zs: PackedFloat32Array, squad_x: float) -> void:
+	var n := mini(xs.size(), PILLARS_PER_LANDING)
+	for k in n:
+		var i := xs.size() - 1 - k
+		_pillars.spawn(
+			Vector3(xs[i], 3.0, zs[i]), Vector3.ZERO, 0.5, Vector2(0.7, 6.0), 0.0, LAND_COLOR
+		)
+	_rings.spawn(Vector3(squad_x, 0.08, 0.0), Vector3.ZERO, 0.5, Vector2(2.5, 1.0), 3.0, LAND_COLOR)
+
+
+## Effects alive right now, all kinds together.
+func live_count() -> int:
+	var n := 0
+	for pool: PopPool in _all_pools():
+		n += pool.live_count()
+	return n
+
+
+## Moves every effect on and re-arms the per-frame caps. Call once per frame, after the events.
+func update(delta: float) -> void:
+	_muzzles_this_frame = 0
+	_hits_this_frame = 0
+	for pool: PopPool in _all_pools():
+		pool.update(delta)
+
+
+func _all_pools() -> Array[PopPool]:
+	return [_muzzle, _sparks, _shards, _pillars, _rings]
+
+
+func _pool(mesh: Mesh, material: Material, capacity: int, gravity: float) -> PopPool:
+	var pool := PopPool.new()
+	pool.setup(mesh, material, capacity, gravity)
+	add_child(pool)
+	return pool
+
+
+func _material(additive: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if additive:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return m
+
+
+static func _box(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh
+
+
+static func _cylinder(height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.5
+	mesh.bottom_radius = 0.5
+	mesh.height = height
+	mesh.radial_segments = 12
+	mesh.rings = 1
+	return mesh

@@ -39,6 +39,59 @@ static func kill() -> AudioStreamWAV:
 	return _to_wav(samples)
 
 
+## Bright rising three-note arpeggio: a gate that helps.
+static func gate_good() -> AudioStreamWAV:
+	var length := int(MIX_RATE * 0.3)
+	var samples := PackedFloat32Array()
+	samples.resize(length)
+	var notes := [523.25, 659.25, 783.99]
+	for i in length:
+		var t := float(i) / MIX_RATE
+		var k := mini(int(t / 0.08), notes.size() - 1)
+		var local := t - k * 0.08
+		var tone := sin(TAU * notes[k] * t) * 0.7 + sin(TAU * notes[k] * 2.0 * t) * 0.2
+		samples[i] = tone * exp(-local * 9.0) * minf(1.0, (0.3 - t) * 12.0)
+	return _to_wav(samples)
+
+
+## Low falling buzz: a gate that costs soldiers.
+static func gate_bad() -> AudioStreamWAV:
+	var length := int(MIX_RATE * 0.28)
+	var samples := PackedFloat32Array()
+	samples.resize(length)
+	var phase := 0.0
+	for i in length:
+		var t := float(i) / MIX_RATE
+		phase += TAU * lerpf(240.0, 80.0, t / 0.28) / MIX_RATE
+		var saw := fmod(phase / TAU, 1.0) * 2.0 - 1.0
+		samples[i] = (saw * 0.6 + signf(sin(phase * 0.5)) * 0.3) * exp(-t * 7.0)
+	return _to_wav(samples)
+
+
+## Dry click: a growth gate gained a level.
+static func gate_tick() -> AudioStreamWAV:
+	var length := int(MIX_RATE * 0.06)
+	var samples := PackedFloat32Array()
+	samples.resize(length)
+	for i in length:
+		var t := float(i) / MIX_RATE
+		samples[i] = (sin(TAU * 1500.0 * t) * 0.7 + sin(TAU * 2250.0 * t) * 0.3) * exp(-t * 90.0)
+	return _to_wav(samples)
+
+
+## Soft thump: new soldiers land.
+static func landing() -> AudioStreamWAV:
+	var length := int(MIX_RATE * 0.14)
+	var samples := PackedFloat32Array()
+	samples.resize(length)
+	var phase := 0.0
+	for i in length:
+		var t := float(i) / MIX_RATE
+		phase += TAU * lerpf(260.0, 90.0, minf(t / 0.12, 1.0)) / MIX_RATE
+		samples[i] = sin(phase) * exp(-t * 22.0)
+	return _to_wav(samples)
+
+
 static func _to_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)
