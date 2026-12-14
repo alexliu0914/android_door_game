@@ -67,3 +67,46 @@ func test_projectile_that_misses_disappears_after_its_range() -> void:
 	assert_eq(w.projectile_count, 0)
 	assert_eq(w.enemy_hp[0], 30.0)
 	assert_eq(w.shots_fired, 1)
+
+
+func test_fires_at_enemy_ahead_while_another_has_walked_past() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0, "battle.arena.spawn_z": -8.0})
+	# The first enemy appears at x=0 while the squad steps 3 m aside, and walks past unshot.
+	w.step(SimTestKit.input(3.0, 1))
+	SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.enemy_z[0] >= 1.0)
+	assert_eq(w.shots_fired, 0)
+	# Back in the lane column the first enemy left through; a second one comes down it.
+	w.step(SimTestKit.input(-3.0, 0, true))
+	w.step(SimTestKit.input(0.0, 1, true))
+	SimTestKit.run(w, 2, SimTestKit.input(0.0, 0, true))
+	assert_eq(w.enemy_count, 2)
+	assert_eq(w.shots_fired, 1)
+
+
+func test_rear_row_fires_at_enemy_between_the_rows_while_another_is_behind_it() -> void:
+	var w := (
+		SimTestKit
+		. world(
+			{
+				"units.units.0.damage": 0,
+				"battle.squad.start_soldiers": 2,
+				"battle.squad.formation_columns": 1,
+				"battle.squad.formation_spacing": 3.0,
+				"battle.stress.soldiers": 2,
+				"battle.arena.spawn_z": -8.0,
+			}
+		)
+	)
+	# Soldiers at z=0 and z=3. Two enemies appear at x=0 about 1 m apart; the squad waits 3 m
+	# aside until the first is behind the rear soldier and the second is between the rows.
+	w.step(SimTestKit.input(3.0, 1))
+	SimTestKit.run(w, 30)
+	w.step(SimTestKit.input(-3.0, 0, true))
+	w.step(SimTestKit.input(3.0, 1, true))
+	SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.enemy_z[0] >= 3.5)
+	assert_between(w.enemy_z[1], 0.5, 2.9)
+	var shots_before := w.shots_fired
+	w.step(SimTestKit.input(-3.0, 0, true))
+	SimTestKit.run(w, 2, SimTestKit.input(0.0, 0, true))
+	# Only the rear soldier has an enemy in front of it.
+	assert_eq(w.shots_fired - shots_before, 1)

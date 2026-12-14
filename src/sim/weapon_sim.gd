@@ -13,7 +13,12 @@ static func run(s: SimState) -> void:
 	var stype := so.type_id
 	var front := s.column_front
 	var grid := s.enemy_grid
+	var start := grid.cell_start
+	var items := grid.items
+	var bands := grid.bands
 	var columns := grid.columns
+	var ez := s.enemies.pos_z
+	var ehp := s.enemies.hp
 	var dt := SimState.DT
 	var reach := s.max_enemy_radius
 	for i in so.count:
@@ -26,12 +31,22 @@ static func run(s: SimState) -> void:
 		var z := sz[i]
 		var span := grid.column_span(s.unit_projectile_radius[type] + reach)
 		var col := grid.column_of(x)
+		var band := grid.band_of(z)
 		var nearest := z - s.unit_range[type]
 		var in_range := false
 		for c in range(maxi(col - span, 0), mini(col + span, columns - 1) + 1):
-			var f := front[c]
-			if f >= nearest and f <= z:
+			var cell := c * bands + band
+			# Earlier bands hold only enemies ahead of the soldier; its own band can also hold
+			# enemies that already walked past it, so that one is checked enemy by enemy.
+			if band > 0 and front[cell - 1] >= nearest:
 				in_range = true
+				break
+			for k in range(start[cell], start[cell + 1]):
+				var ze := ez[items[k]]
+				if ze <= z and ze >= nearest and ehp[items[k]] > 0.0:
+					in_range = true
+					break
+			if in_range:
 				break
 		if not in_range:
 			timer[i] = 0.0
@@ -47,6 +62,7 @@ static func _update_column_front(s: SimState) -> void:
 	var front := s.column_front
 	front.fill(-INF)
 	var grid := s.enemy_grid
+	var bands := grid.bands
 	var e := s.enemies
 	var ex := e.pos_x
 	var ez := e.pos_z
@@ -54,9 +70,15 @@ static func _update_column_front(s: SimState) -> void:
 	for i in e.count:
 		if ehp[i] <= 0.0:
 			continue
-		var c := grid.column_of(ex[i])
-		if ez[i] > front[c]:
-			front[c] = ez[i]
+		var cell := grid.column_of(ex[i]) * bands + grid.band_of(ez[i])
+		if ez[i] > front[cell]:
+			front[cell] = ez[i]
+	for c in grid.columns:
+		var best := -INF
+		for cell in range(c * bands, (c + 1) * bands):
+			if front[cell] > best:
+				best = front[cell]
+			front[cell] = best
 
 
 ## Spawns every shot of one volley, or nothing if they do not all fit.
