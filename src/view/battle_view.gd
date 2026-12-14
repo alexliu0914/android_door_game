@@ -1,10 +1,14 @@
 class_name BattleView
 extends Node3D
-## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, ground markings
-## that scroll with the world, and the pooled kill bursts and sounds driven by sim events.
-## Reads the world through its public read-only properties only.
+## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, ground
+## markings that scroll with the world, and the pooled effects, sounds and vibration driven by
+## sim events. Reads the world through its public read-only properties only.
 
 const FLASH_SECONDS := 0.05
+## How long the whole squad flashes after a gate.
+const SQUAD_FLASH_SECONDS := 0.22
+const GATE_FLASH_GOOD := Color(1.0, 1.0, 1.0)
+const GATE_FLASH_BAD := Color(1.0, 0.25, 0.2)
 const MARK_SPACING := 4.0
 const MARK_COUNT := 24
 ## Gap between a mark's end and the lane edge.
@@ -15,12 +19,16 @@ var _soldiers: EntityRenderer
 var _enemies: EntityRenderer
 var _projectiles: EntityRenderer
 var _marks: MultiMeshInstance3D
+var _gates: GateView
+var _vfx: BattleVfx
 var _particles: KillParticles
 var _sfx: SfxPlayer
 var _flash := PackedFloat32Array()
+var _squad_flash := PackedFloat32Array()
+var _squad_flash_left: float = 0.0
 var _last_shots: int = 0
 
-@onready var _camera: Camera3D = $Camera3D
+@onready var _camera: BattleCamera = $Camera3D
 @onready var _lane: MeshInstance3D = $Lane
 
 
@@ -36,16 +44,26 @@ func _ready() -> void:
 	)
 	_marks = _make_marks()
 	add_child(_marks)
+	_gates = GateView.new()
+	_gates.name = "Gates"
+	add_child(_gates)
+	_vfx = BattleVfx.new()
+	_vfx.name = "Vfx"
+	add_child(_vfx)
 	_particles = KillParticles.new()
 	add_child(_particles)
 	_sfx = SfxPlayer.new()
 	add_child(_sfx)
 	_flash.resize(EnemyStore.CAPACITY)
+	_squad_flash.resize(SoldierStore.CAPACITY)
 
 
 func bind(world: SimWorld) -> void:
 	_world = world
 	_last_shots = world.shots_fired
+	_squad_flash_left = 0.0
+	_camera.reset()
+	_gates.remember(world)
 	(_lane.mesh as PlaneMesh).size.x = world.lane_width
 	(_marks.multimesh.mesh as BoxMesh).size.x = world.lane_width - 2.0 * MARK_MARGIN
 
@@ -57,7 +75,7 @@ func render(alpha: float) -> void:
 	var w := _world
 	var n := w.soldier_count
 	_soldiers.draw(
-		n, w.soldier_x, w.soldier_z, w.soldier_prev_x, w.soldier_prev_z, alpha, PackedFloat32Array()
+		n, w.soldier_x, w.soldier_z, w.soldier_prev_x, w.soldier_prev_z, alpha, _squad_flash
 	)
 	n = w.enemy_count
 	_update_flash(w, n)
@@ -70,21 +88,29 @@ func render(alpha: float) -> void:
 		w.projectile_prev_x,
 		w.projectile_prev_z,
 		alpha,
-		PackedFloat32Array()
+		PackedFloat32Array(),
+		w.projectile_visual_count
 	)
+	_gates.render(w, alpha)
 	var scroll := w.scroll_distance + w.scroll_speed * SimWorld.DT * (alpha - 1.0)
 	_marks.position.z = fposmod(scroll, MARK_SPACING)
 
 
-## Turns the events of this frame into bursts and sounds. The buffer belongs to the caller.
+## Turns the events of this frame into effects, sounds and vibration. The buffer belongs to the
+## caller.
 func consume_events(events: SimEventBuffer, delta: float) -> void:
 	for i in events.count:
-		if events.kind[i] == SimEventBuffer.Kind.ENEMY_KILLED:
-			_particles.burst(events.x[i], events.z[i])
-			_sfx.enemy_killed()
+		_on_event(events, i)
 	if _world != null and _world.shots_fired != _last_shots:
 		_last_shots = _world.shots_fired
 		_sfx.shots_fired()
+	_squad_flash_left = maxf(_squad_flash_left - delta, 0.0)
+	_squad_flash.fill(_squad_flash_left / SQUAD_FLASH_SECONDS if _squad_flash_left > 0.0 else 0.0)
+	_gates.tick(delta)
+	_vfx.update(delta)
+	if _world != null:
+		_gates.remember(_world)
+		_follow_camera(delta)
 	_sfx.flush(delta)
 
 
@@ -100,6 +126,48 @@ func drag_scale() -> float:
 	var left := _camera.project_position(Vector2(0.0, screen_y), depth)
 	var right := _camera.project_position(Vector2(width, screen_y), depth)
 	return (right.x - left.x) / width
+
+
+func _on_event(events: SimEventBuffer, i: int) -> void:
+	var x := events.x[i]
+	var z := events.z[i]
+	match events.kind[i]:
+		SimEventBuffer.Kind.ENEMY_KILLED:
+			_particles.burst(x, z)
+			_sfx.enemy_killed()
+		SimEventBuffer.Kind.ENEMY_HIT:
+			_vfx.hit(x, z)
+		SimEventBuffer.Kind.SHOT_FIRED:
+			_vfx.muzzle(x, z)
+		SimEventBuffer.Kind.GATE_PASSED:
+			_gate_passed(x, z, events.value[i], events.ival[i])
+		SimEventBuffer.Kind.GATE_GREW:
+			_gates.pop_gate_at(x, z)
+			_sfx.gate_grew()
+		SimEventBuffer.Kind.SOLDIERS_ADDED:
+			_vfx.soldiers_landed(_world.soldier_x, _world.soldier_z, x)
+			_sfx.soldiers_landed()
+
+
+func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
+	var positive := GateText.is_positive(kind, value)
+	_vfx.gate_shatter(_gates.span_of_passed(x, kind), z, positive)
+	_soldiers.set_flash_color(GATE_FLASH_GOOD if positive else GATE_FLASH_BAD)
+	_squad_flash_left = SQUAD_FLASH_SECONDS
+	_sfx.gate_passed(positive, kind == GateEffect.Kind.MULTIPLY)
+	Haptics.vibrate(Haptics.gate_pattern(kind, value))
+
+
+## Keeps the whole formation on screen: the camera eases back as the army grows.
+func _follow_camera(delta: float) -> void:
+	var xs := _world.soldier_x
+	var zs := _world.soldier_z
+	var rear := 0.0
+	var half := 0.0
+	for i in xs.size():
+		rear = maxf(rear, zs[i])
+		half = maxf(half, absf(xs[i]))
+	_camera.follow(rear, half, delta)
 
 
 func _update_flash(w: SimWorld, n: int) -> void:
