@@ -56,11 +56,12 @@ func test_bonus_step_above_its_cap_is_rejected() -> void:
 	_assert_rejected(docs, "gates.json: effects.spd.round")
 
 
-func test_gates_without_any_effect_weight_are_rejected() -> void:
+func test_gates_without_a_count_weight_are_rejected() -> void:
+	# COUNT has no cap, so it is the effect that can always be drawn. Without it, capped bonuses
+	# could leave a row with nothing to draw.
 	var docs := _real_docs()
-	for key: String in docs["gates"]["effects"]:
-		docs["gates"]["effects"][key]["weight"] = 0
-	_assert_rejected(docs, "gates.json: effects: at least one effect needs a weight above 0")
+	docs["gates"]["effects"]["count"]["weight"] = 0
+	_assert_rejected(docs, "gates.json: effects.count.weight: must be above 0")
 
 
 func _real_docs() -> Dictionary:

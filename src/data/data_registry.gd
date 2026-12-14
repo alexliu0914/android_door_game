@@ -157,10 +157,10 @@ func _check_gates_rules() -> void:
 			"effects.%s.round" % GateEffect.Kind.keys()[kind].to_lower(),
 			"must be <= its cap"
 		)
-	var total_weight := 0.0
-	for w in g.effect_weight:
-		total_weight += w
-	_require(total_weight > 0.0, "effects", "at least one effect needs a weight above 0")
+	# COUNT has no cap, so as long as it can be drawn a row never runs out of effects.
+	_require(
+		g.effect_weight[GateEffect.Kind.COUNT] > 0.0, "effects.count.weight", "must be above 0"
+	)
 
 
 func _require(ok: bool, path: String, problem: String) -> void:
