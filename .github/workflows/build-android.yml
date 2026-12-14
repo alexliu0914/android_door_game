@@ -42,7 +42,8 @@ jobs:
       - name: Install Android SDK packages Godot requires
         run: |
           source tools/lib/common.sh
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          # yes is killed by SIGPIPE when sdkmanager stops reading; that exit code is expected.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "platforms;$ANDROID_PLATFORM" platform-tools
 
