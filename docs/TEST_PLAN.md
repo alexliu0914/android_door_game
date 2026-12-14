@@ -82,7 +82,7 @@ bot 的數字是輔助。它能抓出「這關根本打不過」或「不動也�
 | --- | --- |
 | 手機型號 | Samsung Galaxy S23 Ultra（512 GB） |
 | SoC／RAM | Snapdragon 8 Gen 2 for Galaxy／12 GB（512 GB 機型的規格） |
-| Android 版本 | _待使用者確認（設定 → 關於手機 → 軟體資訊）_ |
+| Android 版本 | Android 16 |
 | 螢幕更新率 | 最高 120 Hz（自適應） |
 
 ### 5.2 量測方式
