@@ -3,6 +3,10 @@ extends RefCounted
 ## Step 6: projectiles fly along -z. Each step's path, previous to new position, is tested
 ## against the enemy grid; the first living enemy on the path takes the hit (no pierce in P1).
 ##
+## A hit is tested against the enemy's whole step, prev_z to pos_z, as well as the projectile's
+## (ARCHITECTURE.md 4.4): both move during the step, so a fast small enemy can pass through a
+## bullet's path between the two end positions.
+##
 ## Two passes: _find_targets runs the grid query for every projectile in one inlined loop,
 ## because a helper call per projectile cost three times the query itself (each call re-reads a
 ## dozen member arrays). _resolve then applies hits in order; a target already killed earlier in
@@ -49,10 +53,13 @@ static func _find_targets(s: SimState) -> void:
 	var z0 := grid.z_min
 	var ex := s.enemies.pos_x
 	var ez := s.enemies.pos_z
+	var eprev := s.enemies.prev_z
 	var ehp := s.enemies.hp
 	var etype := s.enemies.type_id
 	var e_radius := s.enemy_radius
 	var max_er := s.max_enemy_radius
+	var max_move := s.max_enemy_step
+	var entry_out := s.projectile_entry
 	var dt := SimState.DT
 	var gate_out := s.projectile_gate
 	var eating := s.eating_gates
@@ -73,7 +80,8 @@ static func _find_targets(s: SimState) -> void:
 		var c0 := clampi(int((x - reach - x0) / ColumnGrid.COLUMN_WIDTH), 0, last_col)
 		var c1 := clampi(int((x + reach - x0) / ColumnGrid.COLUMN_WIDTH), 0, last_col)
 		var b0 := clampi(int((new_z - reach - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
-		var b1 := clampi(int((z + reach - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
+		# An enemy whose path touched ours can end up to one step of its movement further back.
+		var b1 := clampi(int((z + reach + max_move - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
 		var target := -1
 		var best := -INF
 		for c in range(c0, c1 + 1):
@@ -82,11 +90,18 @@ static func _find_targets(s: SimState) -> void:
 				var j := items[k]
 				var ze := ez[j]
 				var rr := pr + e_radius[etype[j]]
-				if ze > best and ehp[j] > 0.0 and absf(ex[j] - x) <= rr:
-					if ze >= new_z - rr and ze <= z + rr:
-						best = ze
+				if (
+					ze >= new_z - rr
+					and eprev[j] <= z + rr
+					and absf(ex[j] - x) <= rr
+					and ehp[j] > 0.0
+				):
+					var entry := _contact_z(eprev[j], ze, z, new_z, rr)
+					if entry > best:
+						best = entry
 						target = j
 		out[i] = target
+		entry_out[i] = best
 		# The eating gate whose z band the path crosses and that is met first (largest z).
 		var gate := -1
 		var gate_entry := -INF
@@ -127,7 +142,7 @@ static func _resolve(s: SimState) -> void:
 		ppz[i] = z
 		var target := targets[i]
 		if target >= 0 and ehp[target] <= 0.0:
-			target = _first_hit(s, x, z, z - minf(step, travel[i]), p.radius[i])
+			target = _first_hit(s, i, x, z, z - minf(step, travel[i]), p.radius[i])
 		var gate := s.projectile_gate[i]
 		if gate >= 0 and gates.can_grow(gate) and _gate_first(s, gate, target, i, z, gate_half):
 			GateSim.feed(s, gate, p.damage[i])
@@ -150,18 +165,30 @@ static func _gate_first(
 ) -> bool:
 	if target < 0:
 		return true
-	var e := s.enemies
-	var enemy_entry := e.pos_z[target] + s.projectiles.radius[i] + s.enemy_radius[e.type_id[target]]
-	return minf(z, s.gates.z[gate] + gate_half) >= minf(z, enemy_entry)
+	return minf(z, s.gates.z[gate] + gate_half) >= s.projectile_entry[i]
 
 
-## Living enemy overlapping the path from z_from to z_to (z_to < z_from) nearest z_from, or -1.
-static func _first_hit(s: SimState, x: float, z_from: float, z_to: float, pr: float) -> int:
+## The z a projectile moving from z_from to z_to (z_to <= z_from) has reached when it first
+## touches an enemy whose centre moved from e_prev to e_now during the same step, within reach
+## rr. Only call it for an enemy that does touch (e_prev <= z_from + rr and e_now >= z_to - rr).
+## The gap e - p grows linearly from e_prev - z_from to e_now - z_to; contact starts where it
+## reaches -rr, or at once if it started past that.
+static func _contact_z(e_prev: float, e_now: float, z_from: float, z_to: float, rr: float) -> float:
+	var gap := e_prev - z_from
+	if gap >= -rr:
+		return z_from
+	var travel := z_from - z_to
+	return z_from - travel * (-rr - gap) / (e_now - e_prev + travel)
+
+
+## Living enemy whose step touches projectile i's path from z_from to z_to (z_to < z_from) and
+## that it meets first, or -1. Also records where in projectile_entry.
+static func _first_hit(s: SimState, i: int, x: float, z_from: float, z_to: float, pr: float) -> int:
 	var grid := s.enemy_grid
 	var e := s.enemies
 	var reach := pr + s.max_enemy_radius
 	var b0 := grid.band_of(z_to - reach)
-	var b1 := grid.band_of(z_from + reach)
+	var b1 := grid.band_of(z_from + reach + s.max_enemy_step)
 	var target := -1
 	var best := -INF
 	for c in range(grid.column_of(x - reach), grid.column_of(x + reach) + 1):
@@ -170,10 +197,13 @@ static func _first_hit(s: SimState, x: float, z_from: float, z_to: float, pr: fl
 			var j := grid.items[k]
 			var ze := e.pos_z[j]
 			var rr := pr + s.enemy_radius[e.type_id[j]]
-			if ze > best and e.hp[j] > 0.0 and absf(e.pos_x[j] - x) <= rr:
-				if ze >= z_to - rr and ze <= z_from + rr:
-					best = ze
-					target = j
+			if ze >= z_to - rr and e.prev_z[j] <= z_from + rr and e.hp[j] > 0.0:
+				if absf(e.pos_x[j] - x) <= rr:
+					var entry := _contact_z(e.prev_z[j], ze, z_from, z_to, rr)
+					if entry > best:
+						best = entry
+						target = j
+	s.projectile_entry[i] = best
 	return target
 
 

@@ -18,11 +18,11 @@
 			"soldiers": 0
 		},
 		"stress": {
-			"hash": "1391738462574505587",
+			"hash": "1885254684508046261",
 			"steps": 300,
 			"final_step": 300,
 			"phase": 0,
-			"kills": 622,
+			"kills": 626,
 			"soldiers": 300
 		}
 	}

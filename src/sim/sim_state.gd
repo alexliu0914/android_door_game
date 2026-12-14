@@ -55,6 +55,9 @@ var enemy_stop_z := PackedFloat32Array()
 var projectile_target := PackedInt32Array()
 ## Per projectile, the growth gate its path reaches this step or -1 (ProjectileSim scratch).
 var projectile_gate := PackedInt32Array()
+## Per projectile, the z the projectile has reached when it first touches that enemy
+## (ProjectileSim scratch). The larger z is met first; the gate comparison uses the same scale.
+var projectile_entry := PackedFloat32Array()
 ## Growth gates that can still eat bullets this step, as GateStore indices (ProjectileSim scratch).
 var eating_gates := PackedInt32Array()
 var eating_count: int = 0
@@ -93,6 +96,9 @@ var enemy_armor := PackedFloat32Array()
 var max_unit_radius: float = 0.0
 var max_enemy_radius: float = 0.0
 var max_projectile_radius: float = 0.0
+## The furthest any enemy can move in one step, bounds how far past a bullet's reach an enemy's
+## end position can lie while its path still touched the bullet's.
+var max_enemy_step: float = 0.0
 
 
 func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
@@ -112,6 +118,7 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	enemy_stop_z.resize(EnemyStore.CAPACITY)
 	projectile_target.resize(ProjectileStore.CAPACITY)
 	projectile_gate.resize(ProjectileStore.CAPACITY)
+	projectile_entry.resize(ProjectileStore.CAPACITY)
 	eating_gates.resize(GateStore.CAPACITY)
 	reserve_by_type.resize(registry.units.size())
 	var volley_cells := registry.units.size() * enemy_grid.columns
@@ -144,3 +151,4 @@ func _cache_definitions() -> void:
 		enemy_melee_dps.append(def.melee_dps)
 		enemy_armor.append(def.armor)
 		max_enemy_radius = maxf(max_enemy_radius, def.radius)
+		max_enemy_step = maxf(max_enemy_step, (def.speed + battle.scroll_speed) * DT)
