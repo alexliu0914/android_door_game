@@ -7,6 +7,8 @@ extends Node3D
 const FLASH_SECONDS := 0.05
 const MARK_SPACING := 4.0
 const MARK_COUNT := 24
+## Gap between a mark's end and the lane edge.
+const MARK_MARGIN := 0.2
 
 var _world: SimWorld
 var _soldiers: EntityRenderer
@@ -45,6 +47,7 @@ func bind(world: SimWorld) -> void:
 	_world = world
 	_last_shots = world.shots_fired
 	(_lane.mesh as PlaneMesh).size.x = world.lane_width
+	(_marks.multimesh.mesh as BoxMesh).size.x = world.lane_width - 2.0 * MARK_MARGIN
 
 
 ## alpha: how far the frame is between the previous and the current sim step (0..1).
@@ -121,7 +124,7 @@ func _make_marks() -> MultiMeshInstance3D:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.instance_count = MARK_COUNT
 	var mark := BoxMesh.new()
-	mark.size = Vector3(8.6, 0.02, 0.25)
+	mark.size = Vector3(1.0, 0.02, 0.25)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.4, 0.44, 0.5)
 	mark.material = material
