@@ -73,5 +73,10 @@ static func run_until(w: SimWorld, cond: Callable, max_steps: int = 6000) -> int
 	return -1
 
 
+## The world's private state, for tests that set up situations the public API cannot reach.
+static func state(w: SimWorld) -> SimState:
+	return w._state
+
+
 static func drain(w: SimWorld) -> SimEventBuffer:
 	return w.drain_events(SimEventBuffer.new())

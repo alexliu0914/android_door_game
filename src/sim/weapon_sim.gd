@@ -21,6 +21,8 @@ static func run(s: SimState) -> void:
 	var ehp := s.enemies.hp
 	var dt := SimState.DT
 	var reach := s.max_enemy_radius
+	var rate := 1.0 + s.spd_bonus
+	var range_mul := 1.0 + s.range_bonus
 	for i in so.count:
 		var t := timer[i] - dt
 		if t > 0.0:
@@ -32,7 +34,7 @@ static func run(s: SimState) -> void:
 		var span := grid.column_span(s.unit_projectile_radius[type] + reach)
 		var col := grid.column_of(x)
 		var band := grid.band_of(z)
-		var nearest := z - s.unit_range[type]
+		var nearest := z - s.unit_range[type] * range_mul
 		var in_range := false
 		for c in range(maxi(col - span, 0), mini(col + span, columns - 1) + 1):
 			var cell := c * bands + band
@@ -55,7 +57,7 @@ static func run(s: SimState) -> void:
 			s.projectile_overflow += 1
 			timer[i] = 0.0
 			continue
-		timer[i] = maxf(t + s.unit_cooldown[type], 0.0)
+		timer[i] = maxf(t + s.unit_cooldown[type] / rate, 0.0)
 
 
 static func _update_column_front(s: SimState) -> void:
@@ -100,6 +102,6 @@ static func emit_projectile(s: SimState, type: int, x: float, z: float) -> void:
 		z,
 		s.unit_projectile_speed[type],
 		s.unit_projectile_radius[type],
-		s.unit_damage[type],
-		s.unit_range[type]
+		s.unit_damage[type] * (1.0 + s.atk_bonus),
+		s.unit_range[type] * (1.0 + s.range_bonus)
 	)

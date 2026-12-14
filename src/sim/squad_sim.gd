@@ -4,17 +4,6 @@ extends RefCounted
 ## soldier grid for EnemySim's contact queries.
 
 
-## Puts n soldiers on the field (the rest wait in the reserve) and lays out the formation.
-static func deploy(s: SimState, type: int, n: int) -> void:
-	var placed := mini(n, SoldierStore.CAPACITY - s.soldiers.count)
-	s.reserve += n - placed
-	var first_new := s.soldiers.count
-	var hp := s.registry.units[type].hp
-	for i in placed:
-		s.soldiers.add(type, s.squad_x, 0.0, 0.0, 0.0, hp)
-	Formation.relayout(s, first_new)
-
-
 static func run(s: SimState, input: SimInput) -> void:
 	if s.formation_dirty:
 		Formation.relayout(s, s.soldiers.count)

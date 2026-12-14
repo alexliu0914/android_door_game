@@ -27,6 +27,20 @@ func test_assigning_scalar_properties_is_ignored() -> void:
 	assert_eq(w.phase, SimWorld.Phase.RUNNING)
 
 
+func test_army_numbers_cannot_be_assigned_from_outside() -> void:
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 301)
+	var before := w.state_hash()
+	w.atk_bonus = 3.0
+	w.spd_bonus = 3.0
+	w.range_bonus = 3.0
+	w.reserve_count = 0
+	w.soldier_total = 1
+	w.power = 1.0
+	assert_eq(w.state_hash(), before)
+	assert_eq([w.atk_bonus, w.spd_bonus, w.range_bonus], [0.0, 0.0, 0.0])
+	assert_eq([w.reserve_count, w.soldier_total], [2, 302])
+
+
 func test_run_config_cannot_change_after_creation() -> void:
 	var config := RunConfig.new(42, RunConfig.Mode.STRESS, 7)
 	config.run_seed = 1

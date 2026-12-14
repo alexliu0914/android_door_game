@@ -1,7 +1,7 @@
 class_name SoldierStore
 extends RefCounted
 ## Soldiers on the field, structure of arrays (ARCHITECTURE.md 4.3). add() refuses beyond
-## CAPACITY; SquadSim sends the overflow to the reserve.
+## CAPACITY; ArmyOps sends the overflow to the reserve.
 
 const CAPACITY := 300
 

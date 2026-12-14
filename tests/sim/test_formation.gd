@@ -10,7 +10,7 @@ const HEAVY := 2
 
 func _state(n: int) -> SimState:
 	var s := SimState.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), SimTestKit.registry())
-	SquadSim.deploy(s, RIFLE, n)
+	ArmyOps.add_soldiers(s, RIFLE, n)
 	return s
 
 
@@ -63,9 +63,9 @@ func test_the_unfinished_last_row_is_centred() -> void:
 
 func test_rows_are_ordered_by_row_priority() -> void:
 	var s := _state(0)
-	SquadSim.deploy(s, RIFLE, 6)
-	SquadSim.deploy(s, HEAVY, 6)
-	SquadSim.deploy(s, GUARD, 4)
+	ArmyOps.add_soldiers(s, RIFLE, 6)
+	ArmyOps.add_soldiers(s, HEAVY, 6)
+	ArmyOps.add_soldiers(s, GUARD, 4)
 	var front := {GUARD: INF, RIFLE: INF, HEAVY: INF}
 	var back := {GUARD: -INF, RIFLE: -INF, HEAVY: -INF}
 	for i in s.soldiers.count:
@@ -80,7 +80,7 @@ func test_rows_are_ordered_by_row_priority() -> void:
 func test_new_soldiers_appear_on_their_slot() -> void:
 	var s := _state(10)
 	var first_new := s.soldiers.count
-	SquadSim.deploy(s, RIFLE, 3)
+	ArmyOps.add_soldiers(s, RIFLE, 3)
 	var so := s.soldiers
 	for i in range(first_new, so.count):
 		assert_eq(so.offset_x[i], so.slot_x[i])

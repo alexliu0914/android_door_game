@@ -36,9 +36,27 @@ var squad_x: float:
 var prev_squad_x: float:
 	get:
 		return _state.prev_squad_x
+## Soldiers waiting off the field.
 var reserve_count: int:
 	get:
-		return _state.reserve
+		return ArmyOps.reserve_total(_state)
+## Field plus reserve.
+var soldier_total: int:
+	get:
+		return ArmyOps.total_soldiers(_state)
+## HUD power (GAME_BALANCE.md section 2), field soldiers only.
+var power: float:
+	get:
+		return ArmyOps.power(_state)
+var atk_bonus: float:
+	get:
+		return _state.atk_bonus
+var spd_bonus: float:
+	get:
+		return _state.spd_bonus
+var range_bonus: float:
+	get:
+		return _state.range_bonus
 var pending_spawns: int:
 	get:
 		return _state.pending_spawns
@@ -125,10 +143,12 @@ func _init(config: RunConfig, registry: DataRegistry) -> void:
 	assert(registry.is_valid(), "SimWorld needs a registry without errors")
 	_state = SimState.new(config, registry)
 	var b := registry.battle
-	if config.mode == RunConfig.Mode.STRESS:
-		SquadSim.deploy(_state, b.squad_unit, b.stress_soldiers)
-	else:
-		SquadSim.deploy(_state, b.squad_unit, b.start_soldiers + config.extra_soldiers)
+	var start := b.stress_soldiers
+	if config.mode == RunConfig.Mode.BATTLE:
+		start = b.start_soldiers + config.extra_soldiers
+	ArmyOps.add_soldiers(_state, b.squad_unit, start)
+	# The starting squad was always there; only later arrivals get a landing effect.
+	_state.events.clear()
 
 
 ## Advances one fixed step of DT seconds, in the order of ARCHITECTURE.md 4.2. A finished run

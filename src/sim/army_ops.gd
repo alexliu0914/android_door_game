@@ -1,0 +1,116 @@
+class_name ArmyOps
+extends RefCounted
+## Every change to the size, make-up and bonuses of the army goes through here (ARCHITECTURE.md
+## 4.9): gates, deaths and the start of a run use the same few rules.
+
+## Added to products so 10 x 1.1 does not floor to 10 because the float came out as 10.9999.
+const MULTIPLY_EPSILON := 1e-6
+
+
+static func reserve_total(s: SimState) -> int:
+	var total := 0
+	for n in s.reserve_by_type:
+		total += n
+	return total
+
+
+## Field plus reserve.
+static func total_soldiers(s: SimState) -> int:
+	return s.soldiers.count + reserve_total(s)
+
+
+## Soldiers on the field fill first; what does not fit waits in the reserve. New soldiers
+## appear on their formation slot.
+static func add_soldiers(s: SimState, type: int, n: int) -> void:
+	if n <= 0:
+		return
+	var placed := mini(n, SoldierStore.CAPACITY - s.soldiers.count)
+	var first_new := s.soldiers.count
+	var hp := s.registry.units[type].hp
+	for i in placed:
+		s.soldiers.add(type, s.squad_x, 0.0, 0.0, 0.0, hp)
+	s.reserve_by_type[type] += n - placed
+	s.events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, s.squad_x, 0.0, float(n), type)
+	if placed > 0:
+		Formation.relayout(s, first_new)
+
+
+## The reserve pays first (type order), then the rearmost soldiers of the formation, so a
+## negative gate takes head count and not firepower from the front.
+static func remove_soldiers(s: SimState, n: int) -> void:
+	var left := mini(n, total_soldiers(s))
+	for type in s.reserve_by_type.size():
+		var taken := mini(left, s.reserve_by_type[type])
+		s.reserve_by_type[type] -= taken
+		left -= taken
+	if left <= 0:
+		return
+	var so := s.soldiers
+	var rearmost := range(so.count)
+	rearmost.sort_custom(
+		func(a: int, b: int) -> bool:
+			if so.slot_z[a] != so.slot_z[b]:
+				return so.slot_z[a] > so.slot_z[b]
+			return a > b
+	)
+	var doomed := rearmost.slice(0, left)
+	doomed.sort()
+	doomed.reverse()
+	# Descending, so a swap-remove never moves a soldier that is still to be removed.
+	for i: int in doomed:
+		so.remove(i)
+	s.formation_dirty = true
+
+
+## Every type's total (field plus reserve) becomes floor(total x m); the extra soldiers join
+## through add_soldiers. A factor below 1 removes nobody.
+static func multiply(s: SimState, m: float) -> void:
+	var totals := reserve_by_type_totals(s)
+	for type in totals.size():
+		var extra := floori(totals[type] * m + MULTIPLY_EPSILON) - totals[type]
+		add_soldiers(s, type, extra)
+
+
+## Additive team bonus (ATK, SPD or RANGE), kept between 0 and the cap in gates.json.
+static func add_bonus(s: SimState, kind: GateEffect.Kind, amount: float) -> void:
+	var cap := s.registry.gates.bonus_cap(kind)
+	match kind:
+		GateEffect.Kind.ATK:
+			s.atk_bonus = clampf(s.atk_bonus + amount, 0.0, cap)
+		GateEffect.Kind.SPD:
+			s.spd_bonus = clampf(s.spd_bonus + amount, 0.0, cap)
+		GateEffect.Kind.RANGE:
+			s.range_bonus = clampf(s.range_bonus + amount, 0.0, cap)
+		_:
+			push_error("add_bonus: %s is not a bonus" % GateEffect.Kind.keys()[kind])
+
+
+## Field plus reserve for each unit type.
+static func reserve_by_type_totals(s: SimState) -> PackedInt32Array:
+	var totals := s.reserve_by_type.duplicate()
+	for i in s.soldiers.count:
+		totals[s.soldiers.type_id[i]] += 1
+	return totals
+
+
+## HUD power (GAME_BALANCE.md section 2): field soldiers only.
+static func power(s: SimState) -> float:
+	var dps := 0.0
+	for i in s.soldiers.count:
+		dps += s.unit_dps[s.soldiers.type_id[i]]
+	return dps * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus)
+
+
+## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the
+## reserve: the same type, else the squad's basic unit, else any other type; -1 if the reserve
+## is empty.
+static func take_refill(s: SimState, dead_type: int) -> int:
+	for type in [dead_type, s.battle.squad_unit]:
+		if s.reserve_by_type[type] > 0:
+			s.reserve_by_type[type] -= 1
+			return type
+	for type in s.reserve_by_type.size():
+		if s.reserve_by_type[type] > 0:
+			s.reserve_by_type[type] -= 1
+			return type
+	return -1

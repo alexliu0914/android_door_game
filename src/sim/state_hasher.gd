@@ -11,7 +11,6 @@ static func hash_state(s: SimState) -> int:
 		[
 			s.phase,
 			s.step_index,
-			s.reserve,
 			int(s.formation_dirty),
 			s.pending_spawns,
 			s.batches_spawned,
@@ -24,10 +23,26 @@ static func hash_state(s: SimState) -> int:
 			int(s.invincible),
 		]
 	)
+	for n in s.reserve_by_type:
+		ints.append(n)
 	for stream in SimRng.STREAM_COUNT:
 		ints.append(s.rng.stream_state(stream))
 	ctx.update(ints.to_byte_array())
-	ctx.update(PackedFloat64Array([s.squad_x, s.scroll_distance, s.spawn_timer]).to_byte_array())
+	ctx.update(
+		(
+			PackedFloat64Array(
+				[
+					s.squad_x,
+					s.scroll_distance,
+					s.spawn_timer,
+					s.atk_bonus,
+					s.spd_bonus,
+					s.range_bonus
+				]
+			)
+			. to_byte_array()
+		)
+	)
 	_update_store(ctx, s.soldiers.arrays(), s.soldiers.count)
 	_update_store(ctx, s.enemies.arrays(), s.enemies.count)
 	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)

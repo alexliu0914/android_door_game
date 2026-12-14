@@ -23,7 +23,12 @@ var squad_x: float = 0.0
 var prev_squad_x: float = 0.0
 var scroll_distance: float = 0.0
 var invincible: bool = false
-var reserve: int = 0
+## Soldiers waiting off the field, per unit type (index = type_id).
+var reserve_by_type := PackedInt32Array()
+## Additive team bonuses from gates, capped by gates.json.
+var atk_bonus: float = 0.0
+var spd_bonus: float = 0.0
+var range_bonus: float = 0.0
 ## Set when the army changed; SquadSim then re-assigns formation slots before moving.
 var formation_dirty: bool = false
 ## Half-width of the formation by slots (outermost slot plus radius), the lane clamp.
@@ -56,6 +61,8 @@ var unit_radius := PackedFloat32Array()
 var unit_damage := PackedFloat32Array()
 var unit_cooldown := PackedFloat32Array()
 var unit_range := PackedFloat32Array()
+## damage x shots x fire rate, the base of the power number.
+var unit_dps := PackedFloat32Array()
 var unit_shots := PackedInt32Array()
 var unit_row_priority := PackedInt32Array()
 var unit_projectile_speed := PackedFloat32Array()
@@ -83,6 +90,7 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	enemy_target.resize(EnemyStore.CAPACITY)
 	enemy_stop_z.resize(EnemyStore.CAPACITY)
 	projectile_target.resize(ProjectileStore.CAPACITY)
+	reserve_by_type.resize(registry.units.size())
 	_cache_definitions()
 
 
@@ -96,6 +104,7 @@ func _cache_definitions() -> void:
 		unit_damage.append(def.damage)
 		unit_cooldown.append(1.0 / def.fire_rate)
 		unit_range.append(def.attack_range)
+		unit_dps.append(def.damage * def.shots * def.fire_rate)
 		unit_shots.append(def.shots)
 		unit_row_priority.append(def.row_priority)
 		unit_projectile_speed.append(def.projectile_speed)
