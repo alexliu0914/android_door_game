@@ -28,8 +28,14 @@ func _ready() -> void:
 	for l in [_live, _counts, _measure, _build]:
 		box.add_child(l)
 	var again := UiKit.button("重新量測", 32)
-	again.pressed.connect(func() -> void: _monitor.reset())
+	again.pressed.connect(_reset_measurement)
 	box.add_child(again)
+
+
+func _reset_measurement() -> void:
+	# Unbound when data validation failed at startup; the debug menu still opens then.
+	if _monitor != null:
+		_monitor.reset()
 
 
 func bind(monitor: PerfMonitor, world: SimWorld) -> void:

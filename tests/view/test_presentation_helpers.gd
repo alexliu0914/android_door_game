@@ -43,3 +43,12 @@ func test_timing_stats_percentiles() -> void:
 	assert_eq(stats["median"], 50.0)
 	assert_eq(stats["p95"], 95.0)
 	assert_eq(stats["max"], 100.0)
+
+
+func test_perf_panel_button_is_harmless_before_bind() -> void:
+	var panel := PerfPanel.new()
+	add_child_autofree(panel)
+	var buttons := panel.find_children("*", "Button", true, false)
+	assert_eq(buttons.size(), 1)
+	(buttons[0] as Button).pressed.emit()
+	assert_null(panel.get("_monitor"))
