@@ -1,0 +1,91 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/app/battle_app.gd" id="1_app"]
+[ext_resource type="Script" path="res://src/view/battle_view.gd" id="2_view"]
+[ext_resource type="Script" path="res://src/view/input_adapter.gd" id="3_input"]
+[ext_resource type="Script" path="res://src/ui/hud/debug_overlay.gd" id="4_overlay"]
+[ext_resource type="Script" path="res://src/ui/hud/battle_hud.gd" id="5_hud"]
+[ext_resource type="Script" path="res://src/ui/result/fail_panel.gd" id="6_fail"]
+[ext_resource type="Script" path="res://src/debug/debug_menu.gd" id="7_debug"]
+
+[sub_resource type="Environment" id="Environment_sky"]
+background_mode = 1
+background_color = Color(0.55, 0.74, 0.9, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.85, 1)
+ambient_light_energy = 0.5
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_lane"]
+size = Vector2(9, 120)
+
+[sub_resource type="StandardMaterial3D" id="Material_lane"]
+albedo_color = Color(0.33, 0.37, 0.43, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(60, 120)
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.36, 0.52, 0.33, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_hud"]
+font_size = 40
+outline_size = 8
+outline_color = Color(0, 0, 0, 0.8)
+
+[node name="Battle" type="Node3D"]
+script = ExtResource("1_app")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 10, 0)
+
+[node name="BattleView" type="Node3D" parent="."]
+script = ExtResource("2_view")
+
+[node name="Camera3D" type="Camera3D" parent="BattleView"]
+transform = Transform3D(1, 0, 0, 0, 0.766044, 0.642788, 0, -0.642788, 0.766044, 0, 13, 9)
+keep_aspect = 0
+fov = 52.0
+far = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="BattleView"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, -45)
+mesh = SubResource("PlaneMesh_ground")
+surface_material_override/0 = SubResource("Material_ground")
+
+[node name="Lane" type="MeshInstance3D" parent="BattleView"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -45)
+mesh = SubResource("PlaneMesh_lane")
+surface_material_override/0 = SubResource("Material_lane")
+
+[node name="InputAdapter" type="Node" parent="."]
+script = ExtResource("3_input")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("4_overlay")
+
+[node name="Margin" type="MarginContainer" parent="DebugOverlay"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 120.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 32
+
+[node name="Label" type="Label" parent="DebugOverlay/Margin"]
+layout_mode = 2
+text = "v?   0 FPS"
+label_settings = SubResource("LabelSettings_hud")
+
+[node name="BattleHud" type="CanvasLayer" parent="."]
+script = ExtResource("5_hud")
+
+[node name="FailPanel" type="CanvasLayer" parent="."]
+script = ExtResource("6_fail")
+
+[node name="DebugMenu" type="CanvasLayer" parent="."]
+script = ExtResource("7_debug")

@@ -9,8 +9,9 @@
 
 ## 目前狀態
 
-P0（專案與建置流程，v0.0.1）等待手機驗收，清單見 [`docs/acceptance/P0.md`](docs/acceptance/P0.md)。
-目前的 App 只有一個可拖曳的方塊，用來驗證安裝、畫面與操作，還沒有玩法。
+P1（核心戰鬥與效能驗證，v0.0.2）等待手機驗收，清單見 [`docs/acceptance/P1.md`](docs/acceptance/P1.md)。
+目前可以玩最基本的一段：左右拖曳 3 名自動射擊的步兵，消滅從前方湧來的敵人，全滅後重來；
+另有壓力測試場景（300 士兵、500 敵人、1000 發子彈）用來量測手機效能。還沒有強化門。
 
 ## 下載 APK 並安裝到手機
 
@@ -18,8 +19,11 @@ APK 由 GitHub Actions 的 **Build Android APK** workflow 產生：push 到 `mai
 也可以在 Actions 頁面選這個 workflow，按 **Run workflow** 手動執行。
 
 1. 打開 repo 的 **Actions** 頁籤，點左側的 **Build Android APK**，再點最新一次綠勾的執行。
-2. 在頁面下方 **Artifacts** 區下載 `battle-evolution-v<版本>-<commit>`。下載到的是 zip，裡面是 APK。
+2. 在頁面下方 **Artifacts** 區下載 APK。下載到的是 zip，裡面是 APK。
    （下載 artifact 需要登入 GitHub。用手機瀏覽器登入即可直接在手機上下載。）
+   - `battle-evolution-v<版本>-<commit>-debug`：平常玩與驗收用，有 Debug Menu（三指點擊開啟）。
+   - `battle-evolution-v<版本>-<commit>-release`：量測效能用（`docs/DECISIONS.md` D16），沒有 Debug Menu。
+   兩者套件名稱相同，同一時間手機上只能裝其中一個。
 3. 解壓縮後點 APK 安裝。第一次安裝時，Android 會要求允許瀏覽器或檔案管理員「安裝未知應用程式」。
 4. 確認執行頁面的 **Summary** 沒有「簽章警告」。有警告代表 secret `ANDROID_DEBUG_KEYSTORE_B64`
    沒有設定，那次的 APK 用臨時金鑰簽章，**無法覆蓋安裝既有版本**，必須先解除安裝（存檔會消失）。
@@ -46,7 +50,7 @@ tools/check.sh
 - `tools/install_godot.sh` 依 `.godot-version` 下載 Godot 與 Android 匯出範本（約 1 GB）到
   `~/.cache/battle-evolution/godot/`。重複執行會跳過已安裝的部分。只跑檢查時可加 `--no-templates`。
 - `tools/check.sh` 依序執行格式、lint、版本一致性、分層規則、資料驗證、單元測試，任一步失敗即停止並回傳非零。
-- 匯出 debug APK：`tools/export_android.sh`，輸出到 `build/android/`。需要 JDK 17 以上，以及
+- 匯出 APK：`tools/export_android.sh`（debug）或 `tools/export_android.sh --release`，輸出到 `build/android/`。需要 JDK 17 以上，以及
   `ANDROID_HOME` 指向的 Android SDK；沒有 SDK 時，可改裝系統的 `apksigner` 與 `adb`
   （Ubuntu：`apt-get install apksigner adb`）。本機匯出預設用 Godot 自動產生的金鑰，
   這樣的 APK 不能覆蓋 CI 建置的版本；要用同一把金鑰，設定 `DEBUG_KEYSTORE=<keystore 路徑>`。

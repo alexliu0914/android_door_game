@@ -22,6 +22,7 @@
 | D14 | Android `versionCode` 由 `config/version` 推導：`MAJOR*10000 + MINOR*100 + PATCH` | 版本號只有一個來源；每個里程碑都是升級安裝。`tools/check_version.sh` 檢查 `export_presets.cfg` 與 `project.godot` 一致 |
 | D15 | 固定簽章金鑰（secret `ANDROID_DEBUG_KEYSTORE_B64`）延後到 P5 結束後、P6 開始前設定與驗收；在那之前每次安裝新版都先解除安裝 | 使用者決定。P6 才有存檔，P5 以前解除安裝不會損失資料。P0～P5 的「可直接覆蓋安裝」驗收項目暫不檢查；CI 摘要的臨時金鑰警告是預期行為 |
 | D16 | 目標手機為 Samsung Galaxy S23 Ultra（Android 16）；效能標準是壓力測試場景（300 士兵／500 敵人／1000 投射物）平均 60 FPS、最低不低於 50 FPS，以 release 建置量測 | 使用者決定（P0）。規格見 `TEST_PLAN.md` 5.1；量測方式見 5.2，debug 建置不能拿來下結論 |
+| D17 | release 建置也能進入壓力測試：戰鬥畫面右上角的「壓力測試」按鈕在所有建置都存在，壓測時顯示效能面板（FPS、模擬每步耗時、繪製耗時、實體數量），並自動量測：暖機 3 秒後量 60 秒，結果固定顯示平均 FPS、最低 FPS（60 秒內最差的一秒）、模擬每步中位數與 P95、繪製耗時。Debug Menu 仍只在 debug 建置出現 | D16 規定用 release 量測，而 release 沒有 Debug Menu。做成一般按鈕而不是隱藏手勢或另一個 APK：手勢不好找也不好寫進驗收步驟；另一個 APK 會與正式版搶同一個套件名稱。按鈕放在畫面頂端，不會被左右拖曳誤觸。P3-5 有主選單後再決定是否移進選單（見 `BACKLOG.md`） |
 
 ## 相對於原始企劃的調整
 

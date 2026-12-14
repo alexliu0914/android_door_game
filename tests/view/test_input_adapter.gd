@@ -41,12 +41,6 @@ func test_mouse_moves_only_while_left_button_held() -> void:
 	assert_almost_eq(_adapter.consume_lateral_delta(0.0), 0.5, 0.0001)
 
 
-func test_block_is_clamped_inside_lane() -> void:
-	assert_eq(BootView.clamp_to_lane(10.0, 9.0, 1.0), 4.0)
-	assert_eq(BootView.clamp_to_lane(-10.0, 9.0, 1.0), -4.0)
-	assert_eq(BootView.clamp_to_lane(1.25, 9.0, 1.0), 1.25)
-
-
 func test_status_line_shows_version_and_rounded_fps() -> void:
 	assert_eq(DebugOverlay.format_status("0.0.1", 59.6), "v0.0.1   60 FPS")
 

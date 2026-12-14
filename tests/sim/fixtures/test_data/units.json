@@ -1,0 +1,17 @@
+{
+	"units": [
+		{
+			"id": "rifle",
+			"name": "test rifle",
+			"hp": 100,
+			"damage": 10,
+			"shots": 1,
+			"fire_rate": 2.0,
+			"range": 10.0,
+			"power_cost": 1.0,
+			"radius": 0.2,
+			"projectile_speed": 20.0,
+			"projectile_radius": 0.1
+		}
+	]
+}

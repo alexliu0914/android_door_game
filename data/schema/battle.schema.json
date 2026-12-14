@@ -1,0 +1,46 @@
+{
+	"type": "object",
+	"fields": {
+		"arena": {
+			"type": "object",
+			"fields": {
+				"lane_width": { "type": "number", "min": 2, "max": 30 },
+				"scroll_speed": { "type": "number", "min": 0, "max": 20 },
+				"spawn_z": { "type": "number", "min": -200, "max": -5 },
+				"despawn_z": { "type": "number", "min": 1, "max": 50 },
+				"melee_reach": { "type": "number", "min": 0, "max": 3 }
+			}
+		},
+		"squad": {
+			"type": "object",
+			"fields": {
+				"unit": { "type": "id" },
+				"start_soldiers": { "type": "int", "min": 1, "max": 300 },
+				"formation_columns": { "type": "int", "min": 1, "max": 60 },
+				"formation_spacing": { "type": "number", "min": 0.1, "max": 3 }
+			}
+		},
+		"spawner": {
+			"type": "object",
+			"fields": {
+				"enemy": { "type": "id" },
+				"first_delay": { "type": "number", "min": 0, "max": 60 },
+				"interval": { "type": "number", "min": 0.1, "max": 60 },
+				"batch_size": { "type": "int", "min": 1, "max": 600 },
+				"batch_growth_every": { "type": "int", "min": 1, "max": 1000 },
+				"batch_growth": { "type": "int", "min": 0, "max": 100 },
+				"max_batch": { "type": "int", "min": 1, "max": 600 },
+				"aim_spread": { "type": "number", "min": 0, "max": 30 }
+			}
+		},
+		"stress": {
+			"type": "object",
+			"fields": {
+				"soldiers": { "type": "int", "min": 1, "max": 300 },
+				"enemies": { "type": "int", "min": 0, "max": 600 },
+				"projectiles": { "type": "int", "min": 0, "max": 1500 },
+				"enemy_hp_scale": { "type": "number", "min": 0.1, "max": 1000 }
+			}
+		}
+	}
+}

@@ -1,0 +1,23 @@
+{
+	"type": "object",
+	"fields": {
+		"enemies": {
+			"type": "array",
+			"min_items": 1,
+			"max_items": 64,
+			"items": {
+				"type": "object",
+				"fields": {
+					"id": { "type": "id" },
+					"name": { "type": "string" },
+					"hp": { "type": "number", "min": 1, "max": 1000000 },
+					"speed": { "type": "number", "min": 0, "max": 30 },
+					"armor": { "type": "number", "min": 0, "max": 1000 },
+					"melee_dps": { "type": "number", "min": 0, "max": 100000 },
+					"coins": { "type": "int", "min": 0, "max": 100000 },
+					"radius": { "type": "number", "min": 0.05, "max": 3 }
+				}
+			}
+		}
+	}
+}

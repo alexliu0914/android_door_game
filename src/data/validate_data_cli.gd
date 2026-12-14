@@ -1,31 +1,25 @@
 extends SceneTree
-## Headless entry point for tools/validate_data.sh. In P0 every data/*.json must parse as JSON.
-## P1 replaces the check with DataRegistry's schema and cross-reference validation, so the
-## game and CI share one validator.
-
-const DATA_DIR := "res://data"
+## Headless entry point for tools/validate_data.sh. Runs the same DataRegistry validation the
+## game runs at startup, so CI and the game can never disagree about what valid data is.
+##
+## Usage: godot --headless --script res://src/data/validate_data_cli.gd [-- --data-dir=<res path>]
 
 
 func _initialize() -> void:
-	var errors := PackedStringArray()
-	var files := DirAccess.get_files_at(DATA_DIR)
-	var checked := 0
-	for file_name in files:
-		if file_name.get_extension() != "json":
-			continue
-		checked += 1
-		var error := _parse_error(DATA_DIR.path_join(file_name))
-		if not error.is_empty():
-			errors.append(error)
-	for error in errors:
-		printerr(error)
-	print("validate_data: %d file(s) checked, %d error(s)" % [checked, errors.size()])
-	quit(1 if errors.size() > 0 else 0)
-
-
-func _parse_error(path: String) -> String:
-	var json := JSON.new()
-	var status := json.parse(FileAccess.get_file_as_string(path))
-	if status != OK:
-		return "%s:%d: %s" % [path, json.get_error_line(), json.get_error_message()]
-	return ""
+	var data_dir := DataRegistry.DATA_DIR
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--data-dir="):
+			data_dir = arg.trim_prefix("--data-dir=")
+	var registry := DataRegistry.load_dir(data_dir)
+	for error in registry.errors:
+		printerr("validate_data: ", error)
+	if registry.is_valid():
+		print(
+			(
+				"validate_data: %s ok (%d unit(s), %d enemy type(s))"
+				% [data_dir, registry.units.size(), registry.enemies.size()]
+			)
+		)
+	else:
+		print("validate_data: %s has %d error(s)" % [data_dir, registry.errors.size()])
+	quit(0 if registry.is_valid() else 1)

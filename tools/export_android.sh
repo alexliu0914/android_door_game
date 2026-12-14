@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Exports a signed arm64-v8a debug APK headlessly, then checks what it asks of the phone.
+# Exports a signed arm64-v8a APK headlessly, then checks what it asks of the phone.
 #
-# Usage: tools/export_android.sh [output.apk]
-#   default output: build/android/battle-evolution-v<version>-<short sha>.apk
+# Usage: tools/export_android.sh [--release] [output.apk]
+#   --release       export preset "Android Release" (release template: no debug menu, the build
+#                   used for performance numbers, DECISIONS.md D16). Default: "Android Debug".
+#   default output: build/android/battle-evolution-v<version>-<short sha>-<debug|release>.apk
 #
 # Environment:
-#   DEBUG_KEYSTORE       keystore to sign with. Default: the editor's own debug keystore,
-#                        which is per machine, so its APKs cannot update ones signed elsewhere.
+#   DEBUG_KEYSTORE       keystore to sign with, for both debug and release exports until a real
+#                        release key exists (DECISIONS.md D15). Default: the editor's own debug
+#                        keystore, which is per machine, so its APKs cannot update ones signed
+#                        elsewhere.
 #   DEBUG_KEYSTORE_USER  key alias (default androiddebugkey)
 #   DEBUG_KEYSTORE_PASS  keystore and key password (default android)
 #   ANDROID_HOME         Android SDK with build-tools/ (apksigner) and platform-tools/.
@@ -16,8 +20,23 @@ set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_godot
 
-if [[ ! -f "$GODOT_TEMPLATES_DIR/android_debug.apk" ]]; then
-	echo "error: Android export templates missing in $GODOT_TEMPLATES_DIR." \
+build="debug"
+output_arg=""
+for arg in "$@"; do
+	if [[ "$arg" == "--release" ]]; then
+		build="release"
+	elif [[ "$arg" == -* || -n "$output_arg" ]]; then
+		echo "usage: tools/export_android.sh [--release] [output.apk]" >&2
+		exit 2
+	else
+		output_arg="$arg"
+	fi
+done
+preset="Android Debug"
+[[ "$build" == "release" ]] && preset="Android Release"
+
+if [[ ! -f "$GODOT_TEMPLATES_DIR/android_$build.apk" ]]; then
+	echo "error: Android $build export template missing in $GODOT_TEMPLATES_DIR." \
 		"Run tools/install_godot.sh." >&2
 	exit 1
 fi
@@ -25,7 +44,8 @@ fi
 
 version="$(project_version)"
 short_sha="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo nogit)"
-output="$(realpath -m "${1:-$REPO_ROOT/build/android/battle-evolution-v$version-$short_sha.apk}")"
+default_output="$REPO_ROOT/build/android/battle-evolution-v$version-$short_sha-$build.apk"
+output="$(realpath -m "${output_arg:-$default_output}")"
 mkdir -p "$(dirname "$output")"
 
 resolve_sdk() {
@@ -81,18 +101,22 @@ fi
 set_editor_setting "$settings" export/android/android_sdk_path "$android_sdk"
 set_editor_setting "$settings" export/android/java_sdk_path "$java_home"
 
-export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="${DEBUG_KEYSTORE:-$GODOT_INSTALL_DIR/editor_data/keystores/debug.keystore}"
-export GODOT_ANDROID_KEYSTORE_DEBUG_USER="${DEBUG_KEYSTORE_USER:-androiddebugkey}"
-export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="${DEBUG_KEYSTORE_PASS:-android}"
-if [[ ! -f "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" ]]; then
-	echo "error: keystore not found: $GODOT_ANDROID_KEYSTORE_DEBUG_PATH" >&2
+keystore="${DEBUG_KEYSTORE:-$GODOT_INSTALL_DIR/editor_data/keystores/debug.keystore}"
+if [[ ! -f "$keystore" ]]; then
+	echo "error: keystore not found: $keystore" >&2
 	exit 1
 fi
+# Release exports use the same key as debug ones until a real release key exists (D15).
+for kind in DEBUG RELEASE; do
+	export "GODOT_ANDROID_KEYSTORE_${kind}_PATH=$keystore"
+	export "GODOT_ANDROID_KEYSTORE_${kind}_USER=${DEBUG_KEYSTORE_USER:-androiddebugkey}"
+	export "GODOT_ANDROID_KEYSTORE_${kind}_PASSWORD=${DEBUG_KEYSTORE_PASS:-android}"
+done
 
 ensure_imported
 rm -f "$output"
-echo "Exporting v$version ($short_sha) to $output"
-"$GODOT_BIN" --headless --path "$REPO_ROOT" --export-debug "Android Debug" "$output"
+echo "Exporting v$version ($short_sha) $build build to $output"
+"$GODOT_BIN" --headless --path "$REPO_ROOT" "--export-$build" "$preset" "$output"
 if [[ ! -s "$output" ]]; then
 	echo "error: Godot did not produce $output" >&2
 	exit 1
@@ -117,4 +141,4 @@ PY
 apksigner_bin="$android_sdk/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner"
 certs="$("$apksigner_bin" verify --print-certs "$output")"
 grep -E 'Signer #1 certificate (DN|SHA-256)' <<<"$certs"
-echo "APK: $output ($(du -h "$output" | cut -f1))"
+echo "APK: $output ($build, $(du -h "$output" | cut -f1))"

@@ -10,10 +10,17 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 	exit 1
 fi
 expected="$(expected_version_code)"
-actual="$(preset_version_code)"
-if [[ "$actual" != "$expected" ]]; then
-	echo "check_version: export_presets.cfg has version/code=$actual;" \
-		"config/version $version needs version/code=$expected" >&2
+presets=0
+while IFS= read -r actual; do
+	presets=$((presets + 1))
+	if [[ "$actual" != "$expected" ]]; then
+		echo "check_version: export_presets.cfg preset $presets has version/code=$actual;" \
+			"config/version $version needs version/code=$expected" >&2
+		exit 1
+	fi
+done < <(preset_version_codes)
+if ((presets == 0)); then
+	echo "check_version: no version/code in export_presets.cfg" >&2
 	exit 1
 fi
-echo "check_version: ok (v$version, versionCode $expected)"
+echo "check_version: ok (v$version, versionCode $expected in $presets export preset(s))"

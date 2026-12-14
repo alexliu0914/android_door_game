@@ -1,0 +1,127 @@
+extends GutTest
+## DataRegistry must accept the real data and reject each kind of mistake with a message that
+## names the file and the field, before any battle starts.
+
+const BAD_DIR := "res://tests/data/fixtures/bad_negative_hp"
+
+
+func test_real_data_is_valid() -> void:
+	var registry := DataRegistry.load_dir()
+	assert_eq(registry.errors, PackedStringArray())
+	assert_eq(registry.units.size(), 1)
+	assert_eq(registry.enemies.size(), 1)
+
+
+func test_real_data_matches_game_balance_tables() -> void:
+	var registry := DataRegistry.load_dir()
+	var assault := registry.units[registry.unit_index("assault")]
+	assert_eq(
+		[assault.hp, assault.damage, assault.fire_rate, assault.attack_range],
+		[100.0, 10.0, 3.0, 18.0]
+	)
+	var grunt := registry.enemies[registry.enemy_index("grunt")]
+	assert_eq([grunt.hp, grunt.speed, grunt.armor, grunt.melee_dps], [30.0, 3.0, 0.0, 20.0])
+
+
+func test_ids_become_indices() -> void:
+	var registry := DataRegistry.load_dir()
+	assert_eq(registry.battle.squad_unit, registry.unit_index("assault"))
+	assert_eq(registry.battle.spawn_enemy, registry.enemy_index("grunt"))
+	assert_eq(registry.unit_index("no_such_unit"), -1)
+
+
+func test_broken_data_dir_is_rejected() -> void:
+	var registry := DataRegistry.load_dir(BAD_DIR)
+	assert_false(registry.is_valid())
+	assert_eq(registry.errors.size(), 1)
+	assert_string_contains(registry.errors[0], "units.json: units[0].hp: must be >= 1")
+
+
+func test_missing_field_is_rejected() -> void:
+	var docs := _real_docs()
+	(docs["enemies"]["enemies"][0] as Dictionary).erase("speed")
+	_assert_rejected(docs, "enemies.json: enemies[0]: missing field 'speed'")
+
+
+func test_unknown_field_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["units"]["units"][0]["hp_typo"] = 3
+	_assert_rejected(docs, "units.json: units[0]: unknown field 'hp_typo'")
+
+
+func test_wrong_type_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["arena"]["lane_width"] = "9"
+	_assert_rejected(docs, "battle.json: arena.lane_width: expected a number")
+
+
+func test_fraction_in_int_field_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["squad"]["start_soldiers"] = 2.5
+	_assert_rejected(docs, "battle.json: squad.start_soldiers: expected a whole number")
+
+
+func test_value_above_store_capacity_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["stress"]["soldiers"] = 301
+	_assert_rejected(docs, "battle.json: stress.soldiers: must be <= 300")
+
+
+func test_duplicate_id_is_rejected() -> void:
+	var docs := _real_docs()
+	var units := docs["units"]["units"] as Array
+	units.append((units[0] as Dictionary).duplicate())
+	_assert_rejected(docs, "units.json: units[1].id: duplicate id 'assault'")
+
+
+func test_unknown_reference_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["spawner"]["enemy"] = "dragon"
+	_assert_rejected(docs, "battle.json: spawner.enemy: no such id in enemies.json")
+
+
+func test_bad_id_format_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["units"]["units"][0]["id"] = "Assault Guy"
+	_assert_rejected(docs, "units.json: units[0].id: expected an id")
+
+
+func test_starting_formation_deeper_than_despawn_line_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["squad"]["start_soldiers"] = 300
+	docs["battle"]["squad"]["formation_columns"] = 4
+	docs["battle"]["stress"]["soldiers"] = 1
+	_assert_rejected(
+		docs, "battle.json: arena.despawn_z: must lie behind the deepest formation row"
+	)
+
+
+func test_formation_wider_than_lane_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["squad"]["formation_columns"] = 40
+	_assert_rejected(docs, "battle.json: squad.formation_columns: a full row is")
+
+
+func test_every_error_is_reported_at_once() -> void:
+	var docs := _real_docs()
+	docs["units"]["units"][0]["hp"] = 0
+	docs["enemies"]["enemies"][0]["speed"] = -1
+	var registry := DataRegistry.from_dicts(docs)
+	assert_eq(registry.errors.size(), 2)
+
+
+func _real_docs() -> Dictionary:
+	var docs := {}
+	for file in DataRegistry.FILES:
+		var text := FileAccess.get_file_as_string("res://data/%s.json" % file)
+		docs[file] = JSON.parse_string(text)
+	return docs
+
+
+func _assert_rejected(docs: Dictionary, expected: String) -> void:
+	var registry := DataRegistry.from_dicts(docs)
+	assert_false(registry.is_valid(), "data with a mistake must be rejected")
+	var found := false
+	for error in registry.errors:
+		found = found or error.begins_with(expected)
+	assert_true(found, "expected an error starting with '%s', got %s" % [expected, registry.errors])

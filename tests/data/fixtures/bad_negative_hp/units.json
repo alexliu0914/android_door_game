@@ -1,0 +1,17 @@
+{
+	"units": [
+		{
+			"id": "assault",
+			"name": "普通步兵",
+			"hp": -5,
+			"damage": 10,
+			"shots": 1,
+			"fire_rate": 3.0,
+			"range": 18.0,
+			"power_cost": 1.0,
+			"radius": 0.2,
+			"projectile_speed": 30.0,
+			"projectile_radius": 0.1
+		}
+	]
+}

@@ -100,13 +100,14 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 | 安裝釘選版本的 Godot 與匯出範本（`--no-templates` 只裝編輯器） | `tools/install_godot.sh` | P0 | 可用 |
 | 全部檢查（格式、lint、版本一致、分層、資料、測試） | `tools/check.sh` | P0 | 可用 |
 | 只跑單元測試（額外參數傳給 GUT，例如 `-gselect=test_input_adapter`） | `tools/test.sh` | P0 | 可用 |
-| 驗證資料檔 | `tools/validate_data.sh` | P0 | 可用（P0 只檢查 JSON 語法） |
+| 驗證資料檔（結構定義、id、跨檔引用；可指定資料夾，例如 `res://tests/data/fixtures/bad_negative_hp`） | `tools/validate_data.sh [資料夾]` | P0（P1 升級為完整驗證） | 可用 |
 | 分層規則檢查 | `tools/check_layers.sh` | P0 | 可用 |
 | 分層規則檢查的自我測試 | `tools/tests/test_check_layers.sh` | P0 | 可用 |
 | 版本號一致性（`project.godot` 與 `export_presets.cfg`） | `tools/check_version.sh` | P0 | 可用 |
-| 匯出 debug APK | `tools/export_android.sh [輸出路徑]` | P0 | 可用 |
-| 模擬層效能基準 | `tools/bench.sh` | P1 | 尚未建立 |
-| 更新確定性基準 | `tools/update_golden.sh` | P1 | 尚未建立 |
+| 匯出 APK（預設 debug；`--release` 匯出量測效能用的 release） | `tools/export_android.sh [--release] [輸出路徑]` | P0（P1 加 `--release`） | 可用 |
+| 模擬層效能基準（壓力情境，輸出每步耗時中位數與 P95；桌面數字只比較前後） | `tools/bench.sh [--steps N] [--warmup N]` | P1 | 可用 |
+| 更新確定性基準（先弄懂雜湊為何改變，見 `TEST_PLAN.md` 3.3） | `tools/update_golden.sh` | P1 | 可用 |
+| 確定性測試連跑 N 個獨立行程並比對基準 | `tools/check_determinism.sh [N]`（預設 20） | P1 | 可用 |
 | 無頭 bot 試玩 | `tools/playtest.sh --level <id> --seeds <n>` | P3 | 尚未建立 |
 
 格式與 lint 需要 `pip install -r requirements-dev.txt`（gdtoolkit）。

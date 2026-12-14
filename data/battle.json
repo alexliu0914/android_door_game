@@ -1,0 +1,31 @@
+{
+	"arena": {
+		"lane_width": 9.0,
+		"scroll_speed": 2.0,
+		"spawn_z": -40.0,
+		"despawn_z": 12.0,
+		"melee_reach": 0.15
+	},
+	"squad": {
+		"unit": "assault",
+		"start_soldiers": 3,
+		"formation_columns": 16,
+		"formation_spacing": 0.5
+	},
+	"spawner": {
+		"enemy": "grunt",
+		"first_delay": 2.0,
+		"interval": 2.5,
+		"batch_size": 3,
+		"batch_growth_every": 4,
+		"batch_growth": 1,
+		"max_batch": 30,
+		"aim_spread": 2.0
+	},
+	"stress": {
+		"soldiers": 300,
+		"enemies": 500,
+		"projectiles": 1000,
+		"enemy_hp_scale": 10.0
+	}
+}

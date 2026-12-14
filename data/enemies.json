@@ -1,0 +1,14 @@
+{
+	"enemies": [
+		{
+			"id": "grunt",
+			"name": "普通",
+			"hp": 30,
+			"speed": 3.0,
+			"armor": 0,
+			"melee_dps": 20,
+			"coins": 1,
+			"radius": 0.35
+		}
+	]
+}
