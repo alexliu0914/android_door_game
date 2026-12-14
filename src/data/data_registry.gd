@@ -122,7 +122,8 @@ func _check_battle_rules() -> void:
 				% [row_width, b.lane_width]
 			)
 		)
-	if b.despawn_z <= (ceili(float(b.stress_soldiers) / b.formation_columns)) * b.formation_spacing:
+	var most_soldiers := maxi(b.start_soldiers, b.stress_soldiers)
+	if b.despawn_z <= (ceili(float(most_soldiers) / b.formation_columns)) * b.formation_spacing:
 		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
 
 
