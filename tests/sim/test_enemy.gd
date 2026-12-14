@@ -66,3 +66,28 @@ func test_spawner_releases_batches_on_its_fixed_rhythm() -> void:
 	# Batches at 1 s, 3 s, 5 s, 7 s with sizes 2, 2, 3, 3; stop at 7.1 s, before the next.
 	SimTestKit.run(w, SimTestKit.seconds(6.1))
 	assert_eq(w.enemies_spawned, 2 + 2 + 3 + 3)
+
+
+func test_fast_small_enemy_cannot_step_through_a_soldier() -> void:
+	# Each step moves (30 + 20) / 60 = 0.83 m, wider than the whole 0.1 m contact window, so
+	# checking only the end positions would let the enemy pass the soldier untouched.
+	var w := (
+		SimTestKit
+		. world(
+			{
+				"units.units.0.damage": 0,
+				"units.units.0.radius": 0.05,
+				"enemies.enemies.0.radius": 0.05,
+				"enemies.enemies.0.speed": 30.0,
+				"battle.arena.scroll_speed": 20.0,
+				"battle.arena.melee_reach": 0.0,
+				# Lands 0.4 m short of the soldier, then 0.43 m past it on the next step.
+				"battle.arena.spawn_z": -30.4,
+			}
+		)
+	)
+	w.step(SimTestKit.input(0.0, 1))
+	SimTestKit.run(w, SimTestKit.seconds(3.0))
+	assert_eq(w.enemies_escaped, 0, "enemy must not pass through the soldier")
+	assert_eq(w.enemy_count, 1)
+	assert_lt(w.soldier_hp[0], 100.0, "enemy should stop and fight")

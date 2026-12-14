@@ -3,7 +3,9 @@ extends RefCounted
 ## Step 3: enemies advance at speed + scroll, stop at the first soldier they touch and hit it,
 ## and leave once past despawn_z. Rebuilds the enemy grid for WeaponSim and ProjectileSim.
 ## Contact queries run in one inlined pass for speed (see ProjectileSim); soldiers do not move
-## during this step, so finding every contact before applying any is exact.
+## during this step, so finding every contact before applying any is exact. The query also
+## covers the step's movement: an enemy that would jump over a soldier's whole contact window
+## (fast and small) stops at its edge instead.
 
 
 static func run(s: SimState) -> void:
@@ -18,7 +20,10 @@ static func _find_contacts(s: SimState) -> void:
 	var ez := e.pos_z
 	var etype := e.type_id
 	var e_radius := s.enemy_radius
+	var e_speed := s.enemy_speed
+	var scroll := s.battle.scroll_speed
 	var out := s.enemy_target
+	var stop_out := s.enemy_stop_z
 	var grid := s.soldier_grid
 	var start := grid.cell_start
 	var items := grid.items
@@ -37,23 +42,31 @@ static func _find_contacts(s: SimState) -> void:
 		var x := ex[i]
 		var z := ez[i]
 		var er := e_radius[etype[i]]
+		var move := (e_speed[etype[i]] + scroll) * SimState.DT
 		var touch := er + max_sr
 		var c0 := clampi(int((x - touch - x0) / ColumnGrid.COLUMN_WIDTH), 0, last_col)
 		var c1 := clampi(int((x + touch - x0) / ColumnGrid.COLUMN_WIDTH), 0, last_col)
 		var b0 := clampi(int((z - touch - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
-		var b1 := clampi(int((z + touch + reach - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
+		var b1 := clampi(int((z + touch + reach + move - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
 		var target := -1
 		var best := INF
+		var stop := INF
 		for c in range(c0, c1 + 1):
 			var base := c * bands
 			for k in range(start[base + b0], start[base + b1 + 1]):
 				var j := items[k]
 				var rr := er + u_radius[stype[j]]
 				var dz := sz[j] - z
-				if dz < best and dz >= -rr and dz <= rr + reach and absf(sx[j] - x) <= rr:
-					best = dz
-					target = j
+				if absf(sx[j] - x) > rr:
+					continue
+				if dz >= -rr and dz <= rr + reach:
+					if dz < best:
+						best = dz
+						target = j
+				elif dz > rr + reach and dz - move < -rr:
+					stop = minf(stop, sz[j] - rr - reach)
 		out[i] = target
+		stop_out[i] = stop
 
 
 static func _advance(s: SimState) -> void:
@@ -62,6 +75,7 @@ static func _advance(s: SimState) -> void:
 	var etype := e.type_id
 	var estate := e.state
 	var targets := s.enemy_target
+	var stops := s.enemy_stop_z
 	var e_speed := s.enemy_speed
 	var e_dps := s.enemy_melee_dps
 	var shp := s.soldiers.hp
@@ -83,7 +97,7 @@ static func _advance(s: SimState) -> void:
 				shp[target] -= e_dps[type] * dt
 		else:
 			estate[i] = EnemyStore.State.ADVANCING
-			z += (e_speed[type] + scroll) * dt
+			z = minf(z + (e_speed[type] + scroll) * dt, stops[i])
 			ez[i] = z
 			if z > despawn:
 				e.remove(i)

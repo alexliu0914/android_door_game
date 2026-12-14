@@ -33,6 +33,9 @@ var filler_cursor: int = 0
 var column_front := PackedFloat32Array()
 ## Per enemy, the soldier it touches this step or -1 (EnemySim scratch).
 var enemy_target := PackedInt32Array()
+## Per enemy, the furthest z it may advance to this step without passing a soldier it would
+## otherwise step clean through, or INF (EnemySim scratch).
+var enemy_stop_z := PackedFloat32Array()
 ## Per projectile, the enemy its path hits this step or -1 (ProjectileSim scratch).
 var projectile_target := PackedInt32Array()
 
@@ -73,6 +76,7 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	enemy_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, EnemyStore.CAPACITY)
 	column_front.resize(enemy_grid.columns * enemy_grid.bands)
 	enemy_target.resize(EnemyStore.CAPACITY)
+	enemy_stop_z.resize(EnemyStore.CAPACITY)
 	projectile_target.resize(ProjectileStore.CAPACITY)
 	_cache_definitions()
 
