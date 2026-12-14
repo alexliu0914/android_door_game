@@ -1,0 +1,108 @@
+# CLAUDE.md — Battle Evolution 開發規範
+
+本檔是 Claude Code 在這個 repo 工作時必須遵守的規則，每個工作階段都會自動載入。
+與其他文件衝突時，優先順序為：使用者當下的指示 > 本檔 > `docs/` 其他文件。
+
+## 1. 專案是什麼
+
+Battle Evolution（戰力進化）是一款個人自用的 Android 直式離線遊戲：
+玩家左右拖曳一支自動射擊的軍團，穿過強化門成長，消滅敵人波次並擊敗 Boss。
+
+- 引擎：Godot 4.x 穩定版，版本釘選在 `.godot-version`。語言：靜態型別 GDScript。
+- 不上架、不商業化。唯一的目標是「在使用者自己的手機上好玩」。
+
+開工前必讀（依序）：
+
+1. `docs/ROADMAP.md`：目前在哪個階段、該階段的範圍與驗收條件。
+2. `docs/ARCHITECTURE.md`：分層規則與資料流。
+3. `docs/GAME_DESIGN.md`：玩法規格。
+4. `docs/GAME_BALANCE.md`：數值模型（改數值前必讀）。
+5. `docs/TEST_PLAN.md`：測試與驗收方式。
+6. `docs/DECISIONS.md`：已定案的決策，不要重新爭論。
+
+## 2. 不可違反的規則
+
+1. **不加入任何** 廣告 SDK、內購、帳號登入、分析追蹤、遠端設定、非必要的網路連線。
+   Android 匯出設定不得申請 `INTERNET` 權限。
+2. **模擬與呈現分離。** `sim/` 內的程式碼不得繼承 `Node`、不得存取場景樹、不得讀取輸入、
+   不得呼叫引擎的全域亂數。`view/` 與 `ui/` 不得修改模擬狀態。詳見 `ARCHITECTURE.md`。
+3. **數值不寫死在程式裡。** 兵種、敵人、強化門、關卡、科技樹的數值一律放在 `data/*.json`。
+   程式裡只允許出現結構性常數（例如陣列容量上限）。
+4. **所有玩法亂數走 `sim/rng.gd`，並由關卡 seed 決定。** 相同 seed 加相同輸入序列必須得到相同結果。
+5. **不用一個節點代表一個士兵、敵人或子彈。** 大量實體一律是模擬層的陣列資料，
+   由 `MultiMeshInstance3D` 批次繪製。
+6. **一律使用靜態型別。** 變數、參數、回傳值都要有型別標註。
+7. **不破壞既有功能。** 每次提交前，`tools/check.sh` 必須全部通過。
+8. **不得為了讓檢查通過而跳過、停用或刪除測試。** 測試錯了就修測試，並在提交訊息說明原因。
+9. **不自行擴大範圍。** 只做當前階段 `ROADMAP.md` 列出的項目。
+   發現值得做但不在範圍內的事，寫進 `docs/BACKLOG.md`，不要順手實作。
+10. **階段狀態只有使用者能標成 `DONE`。** Claude 完成後最多標成 `READY_FOR_ACCEPTANCE`，
+    因為最終驗收必須在實體手機上進行。
+
+## 3. 工作流程
+
+每一項工作依下列順序進行：
+
+1. 讀 `ROADMAP.md`，確認這項工作屬於當前階段。
+2. 若會新增或更改模擬層的資料結構，先在 `ARCHITECTURE.md` 更新對應段落，再寫程式。
+3. 模擬層的行為先寫測試（`tests/sim/`），再實作。
+4. 執行 `tools/check.sh`（格式、lint、資料驗證、單元測試、確定性測試）。
+5. 提交。一個提交只做一件事，訊息格式見第 5 節。
+6. 階段內所有項目完成後，照 `TEST_PLAN.md` 產出該階段的「手機驗收清單」，
+   把 `ROADMAP.md` 的狀態改成 `READY_FOR_ACCEPTANCE`，並回報。
+
+### 無法在手機上驗證時
+
+Claude 的雲端或本機工作階段沒有實體手機。因此：
+
+- 玩法正確性用無頭模擬測試與 bot 試玩證明（`TEST_PLAN.md` 第 3、4 節）。
+- 畫面與手感只能由使用者驗收。回報時明確區分「已自動驗證」與「需要手機驗收」，
+  不得把後者寫成已完成。
+
+## 4. 程式風格
+
+- 檔名 `snake_case.gd`，類別 `PascalCase`，常數 `UPPER_SNAKE`，訊號用過去式（`gate_passed`）。
+- 單一檔案超過 400 行就拆分。單一函式超過 50 行就拆分。
+- 模擬層的熱迴圈使用 `PackedFloat32Array`、`PackedInt32Array` 等緊湊陣列，
+  迴圈內不配置物件、不建立 `Dictionary`、不用字串比較。
+- 註解只寫「為什麼」，不寫「做了什麼」。
+- 格式化與 lint 使用 gdtoolkit（`gdformat`、`gdlint`），設定檔在 repo 根目錄。
+
+## 5. Git 規範
+
+- 分支：`main` 永遠可建置、可遊玩。開發在 `feat/p<階段>-<主題>` 分支，以 PR 合併。
+- 提交訊息：`<type>(<scope>): <摘要>`，type 為 `feat`、`fix`、`refactor`、`test`、`data`、`docs`、`ci`、`chore`。
+  純數值調整用 `data`，例如 `data(balance): 降低重機槍兵單發傷害 8 → 7`。
+- 不提交：`.godot/`、匯出產物、keystore、任何密鑰。
+- 版本號：`project.godot` 的 `config/version` 是唯一來源，遵循 `ROADMAP.md` 的里程碑版本。
+
+## 6. 回報格式
+
+每次工作結束時，用下列結構回報：
+
+```
+階段：P<n> <名稱>
+完成項目：<對應 ROADMAP 的項目編號>
+已自動驗證：<執行了哪些檢查、結果>
+需要手機驗收：<清單，或「無」>
+未完成／已知問題：<清單，或「無」>
+寫入 BACKLOG 的項目：<清單，或「無」>
+```
+
+檢查失敗就如實貼出失敗輸出，不要描述成「大致通過」。
+
+## 7. 常用指令
+
+各指令在標示的階段建立，之後維持可用。尚未建立的指令不要假設它存在。
+
+| 目的 | 指令 | 建立於 |
+| --- | --- | --- |
+| 安裝釘選版本的 Godot | `tools/install_godot.sh` | P0 |
+| 全部檢查 | `tools/check.sh` | P0 |
+| 只跑單元測試 | `tools/test.sh` | P0 |
+| 驗證資料檔 | `tools/validate_data.sh` | P0 |
+| 分層規則檢查 | `tools/check_layers.sh` | P0 |
+| 匯出 debug APK | `tools/export_android.sh` | P0 |
+| 模擬層效能基準 | `tools/bench.sh` | P1 |
+| 更新確定性基準 | `tools/update_golden.sh` | P1 |
+| 無頭 bot 試玩 | `tools/playtest.sh --level <id> --seeds <n>` | P3 |
