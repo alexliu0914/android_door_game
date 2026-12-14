@@ -75,7 +75,7 @@ static func measurement_text(m: PerfMonitor) -> String:
 		PerfMonitor.Stage.MEASURING:
 			return "量測中 %d / %d 秒，請勿操作" % [floori(m.stage_elapsed), PerfMonitor.MEASURE_SECONDS]
 	return (
-		"60 秒結果：平均 %.1f FPS、最低 %d FPS\n模擬每步 中位數 %.2f ms、P95 %.2f ms\n繪製每幀 %.2f ms"
+		"60 秒結果：平均 %.1f FPS  最低 %d FPS\n模擬每步 中位數 %.2f ms  P95 %.2f ms\n繪製每幀 %.2f ms"
 		% [
 			m.result_avg_fps,
 			floori(m.result_min_fps),
