@@ -46,8 +46,7 @@ static func hash_state(s: SimState) -> int:
 	_update_store(ctx, s.soldiers.arrays(), s.soldiers.count)
 	_update_store(ctx, s.enemies.arrays(), s.enemies.count)
 	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)
-	if s.config.mode == RunConfig.Mode.BATTLE:
-		_update_gates(ctx, s)
+	_update_gates(ctx, s)
 	# 63 bits, so the value is a non-negative GDScript int that survives a JSON round trip as text.
 	return ctx.finish().decode_s64(0) & 0x7FFFFFFFFFFFFFFF
 
