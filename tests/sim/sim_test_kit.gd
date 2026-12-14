@@ -5,82 +5,17 @@ extends RefCounted
 ## SimInput.spawn_enemies, and aim_spread 0 puts them exactly in front of the squad centre.
 
 const DT := 1.0 / 60.0
+const TEST_DATA_DIR := "res://tests/sim/fixtures/test_data"
 
 
+## The test definitions in tests/sim/fixtures/test_data/, parsed fresh on every call so tests
+## can change them freely.
 static func docs() -> Dictionary:
-	return {
-		"units":
-		{
-			"units":
-			[
-				{
-					"id": "rifle",
-					"name": "test rifle",
-					"hp": 100,
-					"damage": 10,
-					"shots": 1,
-					"fire_rate": 2.0,
-					"range": 10.0,
-					"power_cost": 1.0,
-					"radius": 0.2,
-					"projectile_speed": 20.0,
-					"projectile_radius": 0.1,
-				}
-			]
-		},
-		"enemies":
-		{
-			"enemies":
-			[
-				{
-					"id": "dummy",
-					"name": "test dummy",
-					"hp": 30,
-					"speed": 2.0,
-					"armor": 0,
-					"melee_dps": 10,
-					"coins": 1,
-					"radius": 0.3,
-				}
-			]
-		},
-		"battle":
-		{
-			"arena":
-			{
-				"lane_width": 9.0,
-				"scroll_speed": 0.0,
-				"spawn_z": -30.0,
-				"despawn_z": 30.0,
-				"melee_reach": 0.15,
-			},
-			"squad":
-			{
-				"unit": "rifle",
-				"start_soldiers": 1,
-				"formation_columns": 16,
-				"formation_spacing": 0.5,
-			},
-			"spawner":
-			{
-				"enemy": "dummy",
-				"first_delay": 60.0,
-				"interval": 60.0,
-				"batch_size": 1,
-				"batch_growth_every": 1,
-				"batch_growth": 0,
-				"max_batch": 1,
-				"aim_spread": 0.0,
-			},
-			"stress":
-			{
-				"soldiers": 40,
-				"enemies": 60,
-				"projectiles": 100,
-				"enemy_hp_scale": 10.0,
-			},
-		},
-	}
+	var d := {}
+	for file in DataRegistry.FILES:
+		var path := "%s/%s.json" % [TEST_DATA_DIR, file]
+		d[file] = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d
 
 
 ## overrides maps "file.path.to.field" to a value, e.g. {"units.units.0.damage": 0}.

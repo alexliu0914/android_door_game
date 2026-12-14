@@ -1,0 +1,105 @@
+class_name BattleApp
+extends Node3D
+## Root of scenes/battle.tscn. Owns the run: loads data, creates the SimWorld, steps it on a
+## fixed 1/60 s clock (ARCHITECTURE.md 4.1), and connects view, HUD, defeat screen and debug
+## menu. A new run, after defeat or when switching to the stress test, gets a fresh seed.
+
+const MAX_STEPS_PER_FRAME := 8
+const MAX_FRAME_DELTA := 0.25
+
+var game_speed: float = 1.0
+var invincible: bool = false
+
+var _registry: DataRegistry
+var _world: SimWorld
+var _sim_input := SimInput.new()
+var _events := SimEventBuffer.new()
+var _perf := PerfMonitor.new()
+var _seeds := RandomNumberGenerator.new()
+var _accumulator: float = 0.0
+var _queued_spawns: int = 0
+
+@onready var _view: BattleView = $BattleView
+@onready var _input: InputAdapter = $InputAdapter
+@onready var _hud: BattleHud = $BattleHud
+@onready var _fail: FailPanel = $FailPanel
+@onready var _debug: DebugMenu = $DebugMenu
+@onready var _overlay: DebugOverlay = $DebugOverlay
+
+
+func _ready() -> void:
+	_registry = DataRegistry.load_dir()
+	if not _registry.is_valid():
+		# Bad data must stop the game at startup with the reason, never mid-battle.
+		for error in _registry.errors:
+			push_error(error)
+		_overlay.show_error("data/ 驗證失敗：\n" + "\n".join(_registry.errors))
+		set_process(false)
+		return
+	_seeds.randomize()
+	_hud.stress_toggled.connect(_toggle_stress)
+	_fail.restart_requested.connect(func() -> void: start_run(RunConfig.Mode.BATTLE))
+	if is_instance_valid(_debug):
+		_debug.speed_selected.connect(func(s: float) -> void: game_speed = s)
+		_debug.invincible_toggled.connect(func(on: bool) -> void: invincible = on)
+		_debug.spawn_requested.connect(func(n: int) -> void: _queued_spawns += n)
+		_debug.stress_toggled.connect(_toggle_stress)
+	get_viewport().size_changed.connect(_update_drag_scale)
+	_update_drag_scale()
+	start_run(RunConfig.Mode.BATTLE)
+
+
+func start_run(mode: RunConfig.Mode) -> void:
+	_world = SimWorld.new(RunConfig.new(_seeds.randi(), mode), _registry)
+	_view.bind(_world)
+	_hud.bind(_world, _perf)
+	if is_instance_valid(_debug):
+		_debug.bind(_perf, _world)
+	_fail.visible = false
+	_accumulator = 0.0
+	_queued_spawns = 0
+	_events.clear()
+	_perf.reset()
+
+
+func world() -> SimWorld:
+	return _world
+
+
+func _process(delta: float) -> void:
+	_accumulator += minf(delta, MAX_FRAME_DELTA) * game_speed
+	var steps := 0
+	while _accumulator >= SimWorld.DT and steps < MAX_STEPS_PER_FRAME:
+		_sim_input.lateral = _input.consume_lateral_delta(SimWorld.DT)
+		_sim_input.spawn_enemies = _queued_spawns
+		_sim_input.invincible = invincible
+		_queued_spawns = 0
+		var t0 := Time.get_ticks_usec()
+		_world.step(_sim_input)
+		_perf.add_step(Time.get_ticks_usec() - t0)
+		_accumulator -= SimWorld.DT
+		steps += 1
+	if steps == MAX_STEPS_PER_FRAME:
+		# Falling behind: drop the backlog instead of spiralling into ever longer frames.
+		_accumulator = minf(_accumulator, SimWorld.DT)
+	var t1 := Time.get_ticks_usec()
+	_view.render(_accumulator / SimWorld.DT)
+	_events = _world.drain_events(_events)
+	_view.consume_events(_events, delta)
+	_perf.end_frame(delta, Time.get_ticks_usec() - t1)
+	_hud.refresh()
+	if is_instance_valid(_debug):
+		_debug.refresh(game_speed)
+	if _world.phase == SimWorld.Phase.LOST and not _fail.visible:
+		_fail.show_result(_world)
+
+
+func _toggle_stress() -> void:
+	var stress := _world.mode == RunConfig.Mode.STRESS
+	start_run(RunConfig.Mode.BATTLE if stress else RunConfig.Mode.STRESS)
+
+
+func _update_drag_scale() -> void:
+	var scale := _view.drag_scale()
+	if scale > 0.0:
+		_input.drag_scale = scale

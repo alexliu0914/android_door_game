@@ -1,0 +1,149 @@
+extends GutTest
+## The battle scene end to end, headless: input reaches the sim, the camera frames the fight,
+## entities are batched (no node per entity), defeat shows the restart screen, and the stress
+## switch works. Visual and audio quality are for the phone acceptance list.
+
+const BATTLE_SCENE := preload("res://scenes/battle.tscn")
+
+var _app: BattleApp
+
+
+func before_each() -> void:
+	_app = BATTLE_SCENE.instantiate() as BattleApp
+	add_child_autofree(_app)
+	await wait_process_frames(3)
+
+
+func test_drag_moves_the_squad_sideways() -> void:
+	var start := _app.world().squad_x
+	_drag(40.0)
+	await wait_process_frames(4)
+	assert_gt(_app.world().squad_x, start)
+
+
+func test_squad_stays_inside_lane_after_long_drags() -> void:
+	_drag(100000.0)
+	await wait_process_frames(4)
+	var w := _app.world()
+	for x in w.soldier_x:
+		assert_lte(x, w.lane_width * 0.5)
+	_drag(-200000.0)
+	await wait_process_frames(4)
+	for x in _app.world().soldier_x:
+		assert_gte(x, -_app.world().lane_width * 0.5)
+
+
+func test_camera_frames_squad_low_and_spawn_line_above_it() -> void:
+	var camera := _app.get_node("BattleView/Camera3D") as Camera3D
+	var screen := _app.get_viewport().get_visible_rect().size
+	var squad := camera.unproject_position(Vector3.ZERO)
+	var spawn := camera.unproject_position(Vector3(0.0, 0.0, -40.0))
+	assert_false(camera.is_position_behind(Vector3.ZERO))
+	assert_between(squad.y, screen.y * 0.55, screen.y * 0.8, "squad in the lower part")
+	assert_between(spawn.y, 0.0, squad.y, "enemies come from above the squad")
+	for side in [-4.5, 4.5]:
+		assert_between(camera.unproject_position(Vector3(side, 0.0, 0.0)).x, 0.0, screen.x)
+
+
+func test_full_width_drag_spans_more_than_the_lane() -> void:
+	var adapter := _app.get_node("InputAdapter") as InputAdapter
+	var width := _app.get_viewport().get_visible_rect().size.x
+	assert_gt(adapter.drag_scale * width, _app.world().lane_width)
+
+
+func test_hud_shows_project_version() -> void:
+	var label := _app.get_node("DebugOverlay/Margin/Label") as Label
+	await wait_seconds(0.3)
+	var version := str(ProjectSettings.get_setting("application/config/version"))
+	assert_string_starts_with(label.text, "v%s " % version)
+
+
+func test_entities_are_batched_not_nodes() -> void:
+	var nodes_before := _count_nodes(_app)
+	_app.game_speed = 4.0
+	_app.get_node("DebugMenu").spawn_requested.emit(200)
+	await wait_until(func() -> bool: return _app.world().kills > 3, 20.0)
+	assert_gt(_app.world().enemy_count, 50)
+	assert_eq(_count_nodes(_app), nodes_before, "spawning and killing must not add nodes")
+	var counts := []
+	for child in _app.get_node("BattleView").get_children():
+		if child is EntityRenderer:
+			counts.append((child as EntityRenderer).multimesh.visible_instance_count)
+	var w := _app.world()
+	assert_has(counts, w.enemy_count)
+	assert_has(counts, w.soldier_count)
+
+
+func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:
+	var fail := _app.get_node("FailPanel") as FailPanel
+	var first_seed := _app.world().run_seed
+	_app.game_speed = 4.0
+	_app.get_node("DebugMenu").spawn_requested.emit(300)
+	await wait_until(func() -> bool: return fail.visible, 30.0)
+	assert_eq(_app.world().phase, SimWorld.Phase.LOST)
+	assert_true(fail.visible)
+	fail.restart_requested.emit()
+	await wait_process_frames(2)
+	assert_false(fail.visible)
+	assert_eq(_app.world().phase, SimWorld.Phase.RUNNING)
+	assert_ne(_app.world().run_seed, first_seed)
+	assert_eq(_app.world().soldier_count, DataRegistry.load_dir().battle.start_soldiers)
+
+
+func test_stress_switch_enters_and_leaves_the_stress_scenario() -> void:
+	var hud := _app.get_node("BattleHud") as BattleHud
+	hud.stress_toggled.emit()
+	await wait_process_frames(3)
+	var w := _app.world()
+	assert_eq(w.mode, RunConfig.Mode.STRESS)
+	assert_eq(w.soldier_count, 300)
+	assert_eq(w.enemy_count, 500)
+	assert_gte(w.projectile_count, 1000)
+	hud.stress_toggled.emit()
+	await wait_process_frames(2)
+	assert_eq(_app.world().mode, RunConfig.Mode.BATTLE)
+
+
+func test_debug_menu_opens_with_three_fingers_in_debug_builds() -> void:
+	var menu := _app.get_node("DebugMenu") as DebugMenu
+	assert_false(menu.is_open())
+	for i in 3:
+		menu._input(_touch(i, true))
+	assert_true(menu.is_open())
+	for i in 3:
+		menu._input(_touch(i, false))
+	for i in 3:
+		menu._input(_touch(i, true))
+	assert_false(menu.is_open())
+
+
+func test_debug_invincibility_reaches_the_sim() -> void:
+	_app.get_node("DebugMenu").invincible_toggled.emit(true)
+	_app.game_speed = 4.0
+	_app.get_node("DebugMenu").spawn_requested.emit(300)
+	await wait_seconds(4.0)
+	assert_eq(_app.world().phase, SimWorld.Phase.RUNNING)
+	for hp in _app.world().soldier_hp:
+		assert_eq(hp, 100.0)
+
+
+func _drag(dx: float) -> void:
+	var adapter := _app.get_node("InputAdapter") as InputAdapter
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.relative = Vector2(dx, 0.0)
+	adapter.handle_event(drag)
+
+
+func _touch(index: int, pressed: bool) -> InputEventScreenTouch:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = pressed
+	return event
+
+
+func _count_nodes(node: Node) -> int:
+	var n := 1
+	for child in node.get_children():
+		n += _count_nodes(child)
+	return n

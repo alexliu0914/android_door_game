@@ -1,0 +1,14 @@
+{
+	"enemies": [
+		{
+			"id": "dummy",
+			"name": "test dummy",
+			"hp": 30,
+			"speed": 2.0,
+			"armor": 0,
+			"melee_dps": 10,
+			"coins": 1,
+			"radius": 0.3
+		}
+	]
+}

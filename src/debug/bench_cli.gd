@@ -44,7 +44,7 @@ func _run(registry: DataRegistry, steps: int, warmup: int) -> void:
 		totals[0] += world.soldier_count
 		totals[1] += world.enemy_count
 		totals[2] += world.projectile_count
-	var stats := BenchStats.summarize(times)
+	var stats := TimingStats.summarize(times)
 	print(
 		(
 			"bench: stress scenario, %d steps after %d warm-up, Godot %s, %s build, %s"

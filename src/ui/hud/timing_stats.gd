@@ -1,6 +1,6 @@
-class_name BenchStats
+class_name TimingStats
 extends RefCounted
-## Order statistics for timing samples, shared by bench_cli and the in-game perf panel.
+## Order statistics for timing samples, shared by tools/bench.sh and the in-game perf panel.
 
 
 static func summarize(samples: PackedFloat64Array) -> Dictionary:

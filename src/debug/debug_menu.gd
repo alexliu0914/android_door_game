@@ -1,0 +1,114 @@
+class_name DebugMenu
+extends CanvasLayer
+## Debug Menu v0 (P1-7). Debug builds only: a three-finger tap (F3 on desktop) opens it.
+## Shows the perf readout and sends commands through signals; BattleApp turns them into
+## SimInput, so the sim only ever sees inputs.
+
+signal speed_selected(speed: float)
+signal invincible_toggled(enabled: bool)
+signal spawn_requested(count: int)
+signal stress_toggled
+
+const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
+const SPAWN_AMOUNTS: Array[int] = [10, 50, 200]
+const OPEN_FINGERS := 3
+
+var _touches := {}
+var _panel: PanelContainer
+var _perf: PerfPanel
+var _speed_label: Label
+
+
+func _ready() -> void:
+	layer = 20
+	if not OS.is_debug_build():
+		queue_free()
+		return
+	_build()
+	_panel.visible = false
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			_touches[touch.index] = true
+			if _touches.size() == OPEN_FINGERS:
+				toggle()
+		else:
+			_touches.erase(touch.index)
+	elif event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo and key.physical_keycode == KEY_F3:
+			toggle()
+
+
+func toggle() -> void:
+	_panel.visible = not _panel.visible
+
+
+func is_open() -> bool:
+	return _panel != null and _panel.visible
+
+
+func bind(monitor: PerfMonitor, world: SimWorld) -> void:
+	if _perf != null:
+		_perf.bind(monitor, world)
+
+
+func refresh(speed: float) -> void:
+	if is_open():
+		_perf.refresh()
+		_speed_label.text = "遊戲速度 %s×" % speed
+
+
+func _build() -> void:
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_panel.offset_left = 32
+	_panel.offset_right = -32
+	_panel.offset_top = 220
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.1, 0.14, 0.92)
+	style.set_content_margin_all(24)
+	_panel.add_theme_stylebox_override("panel", style)
+	add_child(_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 16)
+	_panel.add_child(box)
+	box.add_child(UiKit.label("Debug Menu（三指點擊關閉）", 36))
+	_perf = PerfPanel.new()
+	box.add_child(_perf)
+	_speed_label = UiKit.label("", 32)
+	box.add_child(_speed_label)
+	box.add_child(_row(SPEEDS.map(func(s: float) -> Button: return _speed_button(s))))
+	var invincible := CheckButton.new()
+	invincible.text = "無敵"
+	invincible.add_theme_font_size_override("font_size", 36)
+	invincible.focus_mode = Control.FOCUS_NONE
+	invincible.toggled.connect(func(on: bool) -> void: invincible_toggled.emit(on))
+	box.add_child(invincible)
+	box.add_child(_row(SPAWN_AMOUNTS.map(func(n: int) -> Button: return _spawn_button(n))))
+	var stress := UiKit.button("切換壓力測試場景", 32)
+	stress.pressed.connect(func() -> void: stress_toggled.emit())
+	box.add_child(stress)
+
+
+func _row(buttons: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	for b: Button in buttons:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	return row
+
+
+func _speed_button(speed: float) -> Button:
+	var b := UiKit.button("%s×" % speed, 32)
+	b.pressed.connect(func() -> void: speed_selected.emit(speed))
+	return b
+
+
+func _spawn_button(count: int) -> Button:
+	var b := UiKit.button("+%d 敵" % count, 32)
+	b.pressed.connect(func() -> void: spawn_requested.emit(count))
+	return b

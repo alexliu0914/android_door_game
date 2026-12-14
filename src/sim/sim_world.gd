@@ -26,6 +26,10 @@ var lane_width: float:
 var scroll_speed: float:
 	get:
 		return _state.battle.scroll_speed
+## Metres the world has scrolled towards the squad; view moves the ground markings with it.
+var scroll_distance: float:
+	get:
+		return _state.scroll_distance
 var squad_x: float:
 	get:
 		return _state.squad_x
