@@ -44,6 +44,18 @@ static func _first_arrived(g: GateStore) -> int:
 ## The squad takes the gate of `row` it overlaps most; the whole row then disappears.
 static func _pass_row(s: SimState, row: int) -> void:
 	var g := s.gates
+	_apply(s, pick(s, row))
+	var i := g.count - 1
+	# Descending, so a swap-remove never moves a gate that is still to be checked.
+	while i >= 0:
+		if g.row[i] == row:
+			g.remove(i)
+		i -= 1
+
+
+## Index of the gate of `row` the squad would take where it stands now.
+static func pick(s: SimState, row: int) -> int:
+	var g := s.gates
 	var lo := s.squad_x - s.formation_extent
 	var hi := s.squad_x + s.formation_extent
 	var chosen := -1
@@ -55,13 +67,7 @@ static func _pass_row(s: SimState, row: int) -> void:
 		if chosen < 0 or _beats(g, s.squad_x, i, overlap, chosen, best_overlap):
 			chosen = i
 			best_overlap = overlap
-	_apply(s, chosen)
-	var i := g.count - 1
-	# Descending, so a swap-remove never moves a gate that is still to be checked.
-	while i >= 0:
-		if g.row[i] == row:
-			g.remove(i)
-		i -= 1
+	return chosen
 
 
 ## More overlap wins; on a tie the gate that contains the squad centre, then the one further

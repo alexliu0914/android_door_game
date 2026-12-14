@@ -50,6 +50,7 @@ static func spawn_row(s: SimState) -> void:
 	# A row never holds more gates than there are distinct effects left to draw (capped bonuses
 	# drop out), so no effect repeats. The draw comes first so the random sequence is unchanged.
 	var n := mini(s.rng.range_int(GATE, def.min_gates, def.max_gates), _drawable_count(def, army))
+	n = mini(n, reachable_gates(s))
 	var negative := -1
 	# A negative gate needs a non-negative neighbour to dodge to; a lone gate is never negative.
 	if s.rng.next_float(GATE) < def.negative_chance and n >= 2:
@@ -109,6 +110,22 @@ static func _draw_kind(
 		if roll < 0.0:
 			return kind
 	return last
+
+
+## Most gates a row may hold so the squad can still take each one. A gate is lane/n wide, and the
+## outermost gate beats its neighbour only while the formation's half-width is under that width.
+## The row arrives ~20 s after it spawns, so the width is that of the field grown by the largest
+## plain multiply (the army may pass a gate before then).
+static func reachable_gates(s: SimState) -> int:
+	var b := s.battle
+	var grown := mini(
+		ceili(s.soldiers.count * s.registry.gates.multiply_plain_max), SoldierStore.CAPACITY
+	)
+	var half_width := (b.columns_for(grown) - 1) * b.formation_spacing * 0.5 + s.max_unit_radius
+	var n := s.registry.gates.max_gates
+	while n > 1 and half_width >= b.lane_width / n:
+		n -= 1
+	return n
 
 
 static func _drawable_count(def: GatesDef, army: GateValues.Army) -> int:
