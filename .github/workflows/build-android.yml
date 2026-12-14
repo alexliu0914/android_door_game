@@ -1,0 +1,102 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# bash adds -o pipefail, so a failing command piped into tee still fails the step.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Export debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/battle-evolution/godot
+          key: godot-full-${{ hashFiles('.godot-version') }}
+
+      - name: Install Godot and export templates
+        run: tools/install_godot.sh
+
+      - name: Install Android SDK packages Godot requires
+        run: |
+          source tools/lib/common.sh
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "platforms;$ANDROID_PLATFORM" platform-tools
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          keystore="$RUNNER_TEMP/signing/debug.keystore"
+          mkdir -p "$(dirname "$keystore")"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
+            echo "KEYSTORE_SOURCE=secret ANDROID_DEBUG_KEYSTORE_B64" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Temporary CI Debug,O=Battle Evolution,C=US"
+            echo "KEYSTORE_SOURCE=temporary key generated for this run" >> "$GITHUB_ENV"
+            message="Secret ANDROID_DEBUG_KEYSTORE_B64 is not set, so this build was signed with a temporary key. 此 APK 無法覆蓋安裝既有版本：安裝前必須先解除安裝舊版，存檔會被清除。設定方式見 docs/prompts/P0_KICKOFF.md。"
+            echo "::warning title=Temporary signing key::$message"
+            {
+              echo "## ⚠️ 簽章警告"
+              echo
+              echo "**此 APK 無法覆蓋安裝既有版本。**"
+              echo
+              echo "$message"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "DEBUG_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+
+      - name: Export APK
+        id: export
+        run: |
+          source tools/lib/common.sh
+          name="battle-evolution-v$(project_version)-$(git rev-parse --short HEAD)"
+          tools/export_android.sh "build/android/$name.apk" | tee export.log
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.export.outputs.name }}
+          path: build/android/${{ steps.export.outputs.name }}.apk
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            echo "## APK"
+            echo
+            echo "- Artifact: \`${{ steps.export.outputs.name }}\`"
+            echo "- Signing key: $KEYSTORE_SOURCE"
+            echo
+            echo '```'
+            grep -E '^(Manifest|Signer|APK):' export.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
