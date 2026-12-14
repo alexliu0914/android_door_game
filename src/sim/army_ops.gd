@@ -93,12 +93,17 @@ static func reserve_by_type_totals(s: SimState) -> PackedInt32Array:
 	return totals
 
 
-## HUD power (GAME_BALANCE.md section 2): field soldiers only.
-static func power(s: SimState) -> float:
+## Damage per second of the soldiers on the field before any team bonus.
+static func base_dps(s: SimState) -> float:
 	var dps := 0.0
 	for i in s.soldiers.count:
 		dps += s.unit_dps[s.soldiers.type_id[i]]
-	return dps * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus)
+	return dps
+
+
+## HUD power (GAME_BALANCE.md section 2): field soldiers only.
+static func power(s: SimState) -> float:
+	return base_dps(s) * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus)
 
 
 ## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the
