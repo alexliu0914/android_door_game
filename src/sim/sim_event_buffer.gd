@@ -11,6 +11,7 @@ enum Kind {
 	SOLDIERS_ADDED,
 	GATE_PASSED,
 	GATE_GREW,
+	SHOT_FIRED,
 }
 
 const CAPACITY := 4096
@@ -21,10 +22,10 @@ var kind := PackedInt32Array()
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 ## ENEMY_HIT: damage dealt. SOLDIERS_ADDED: how many (field and reserve together).
-## GATE_PASSED: the applied value. GATE_GREW: the new value.
+## GATE_PASSED: the applied value. GATE_GREW: the new value. SHOT_FIRED: 1 (one soldier's volley).
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED: type_id. RUN_ENDED: final SimWorld.Phase.
-## GATE_PASSED, GATE_GREW: GateEffect.Kind.
+## GATE_PASSED, GATE_GREW: GateEffect.Kind. SHOT_FIRED: the firing unit's type_id.
 var ival := PackedInt32Array()
 
 

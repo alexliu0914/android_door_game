@@ -59,6 +59,14 @@ var projectile_gate := PackedInt32Array()
 var eating_gates := PackedInt32Array()
 var eating_count: int = 0
 
+## WeaponSim volley scratch, one entry per (unit type, enemy grid column) cell. A cell is live
+## for this step when its stamp equals volley_epoch, so nothing needs clearing between steps.
+## Shots fired into the cell so far, and the projectile index of its last bullet.
+var volley_stamp := PackedInt32Array()
+var volley_shots := PackedInt32Array()
+var volley_last := PackedInt32Array()
+var volley_epoch: int = 0
+
 # Counters (part of the state hash, shown by the debug menu).
 var kills: int = 0
 var shots_fired: int = 0
@@ -106,6 +114,10 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	projectile_gate.resize(ProjectileStore.CAPACITY)
 	eating_gates.resize(GateStore.CAPACITY)
 	reserve_by_type.resize(registry.units.size())
+	var volley_cells := registry.units.size() * enemy_grid.columns
+	volley_stamp.resize(volley_cells)
+	volley_shots.resize(volley_cells)
+	volley_last.resize(volley_cells)
 	_cache_definitions()
 
 
