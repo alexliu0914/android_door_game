@@ -6,16 +6,17 @@ extends RefCounted
 
 const DATA_DIR := "res://data"
 const SCHEMA_DIR := "res://data/schema"
-const FILES: PackedStringArray = ["units", "enemies", "battle"]
+const FILES: PackedStringArray = ["units", "enemies", "battle", "gates"]
 
 var units: Array[UnitDef] = []
 var enemies: Array[EnemyDef] = []
 var battle: BattleDef
+var gates: GatesDef
 ## Every problem found, as "<file>: <path>: <problem>". Empty means the data is usable.
 var errors := PackedStringArray()
 
 
-## Reads <data_dir>/{units,enemies,battle}.json.
+## Reads <data_dir>/{units,enemies,battle,gates}.json.
 static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
 	var docs := {}
 	var registry := DataRegistry.new()
@@ -29,7 +30,7 @@ static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
 	return registry
 
 
-## Builds from already-parsed documents keyed by file name ("units", "enemies", "battle").
+## Builds from already-parsed documents keyed by file name ("units", "enemies", "battle", "gates").
 ## Tests use this to run the sim on their own small definitions.
 static func from_dicts(docs: Dictionary) -> DataRegistry:
 	var registry := DataRegistry.new()
@@ -86,6 +87,8 @@ func _build(docs: Dictionary) -> void:
 	if errors.is_empty():
 		battle = BattleDef.from_dict(battle_doc, unit, enemy)
 		_check_battle_rules()
+	gates = GatesDef.from_dict(docs["gates"] as Dictionary)
+	_check_gates_rules()
 
 
 func _check_unique_ids() -> void:
@@ -125,6 +128,43 @@ func _check_battle_rules() -> void:
 	var most_soldiers := maxi(b.start_soldiers, b.stress_soldiers)
 	if b.despawn_z <= (ceili(float(most_soldiers) / b.formation_columns)) * b.formation_spacing:
 		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
+
+
+func _check_gates_rules() -> void:
+	var g := gates
+	_require(g.min_gates <= g.max_gates, "rows.min_gates", "must be <= rows.max_gates")
+	_require(g.best_min <= g.best_max, "budget.best_min", "must be <= budget.best_max")
+	_require(g.other_min <= g.other_max, "budget.other_min", "must be <= budget.other_max")
+	_require(
+		g.growth_start_ratio <= g.growth_full_ratio,
+		"growth.start_ratio",
+		"must be <= growth.full_ratio"
+	)
+	_require(
+		g.multiply_plain_max >= 1.0 + g.effect_round[GateEffect.Kind.MULTIPLY],
+		"effects.multiply.plain_max",
+		"must allow at least one rounding step above x1"
+	)
+	_require(
+		g.range_amount <= g.effect_cap[GateEffect.Kind.RANGE],
+		"effects.range.amount",
+		"must be <= effects.range.cap"
+	)
+	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
+		_require(
+			g.effect_round[kind] <= g.effect_cap[kind],
+			"effects.%s.round" % GateEffect.Kind.keys()[kind].to_lower(),
+			"must be <= its cap"
+		)
+	var total_weight := 0.0
+	for w in g.effect_weight:
+		total_weight += w
+	_require(total_weight > 0.0, "effects", "at least one effect needs a weight above 0")
+
+
+func _require(ok: bool, path: String, problem: String) -> void:
+	if not ok:
+		errors.append("gates.json: %s: %s" % [path, problem])
 
 
 static func _read_json(path: String, errors: PackedStringArray) -> Variant:

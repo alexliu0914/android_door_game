@@ -1,0 +1,87 @@
+{
+	"type": "object",
+	"fields": {
+		"rows": {
+			"type": "object",
+			"fields": {
+				"first_delay": { "type": "number", "min": 0, "max": 120 },
+				"interval": { "type": "number", "min": 1, "max": 120 },
+				"min_gates": { "type": "int", "min": 2, "max": 3 },
+				"max_gates": { "type": "int", "min": 2, "max": 3 },
+				"depth": { "type": "number", "min": 0.1, "max": 3 }
+			}
+		},
+		"budget": {
+			"type": "object",
+			"fields": {
+				"base": { "type": "number", "min": 0.01, "max": 10 },
+				"end": { "type": "number", "min": 0.01, "max": 10 },
+				"rows_to_end": { "type": "int", "min": 1, "max": 1000 },
+				"best_min": { "type": "number", "min": 0.1, "max": 5 },
+				"best_max": { "type": "number", "min": 0.1, "max": 5 },
+				"other_min": { "type": "number", "min": 0.1, "max": 5 },
+				"other_max": { "type": "number", "min": 0.1, "max": 5 },
+				"negative_chance": { "type": "number", "min": 0, "max": 1 },
+				"negative_neighbor": { "type": "number", "min": 1, "max": 5 },
+				"negative_value": { "type": "number", "min": -5, "max": -0.01 }
+			}
+		},
+		"growth": {
+			"type": "object",
+			"fields": {
+				"chance": { "type": "number", "min": 0, "max": 1 },
+				"steps": { "type": "int", "min": 2, "max": 9 },
+				"hp_per_step": { "type": "number", "min": 1, "max": 100000 },
+				"start_ratio": { "type": "number", "min": 0.01, "max": 5 },
+				"negative_start_chance": { "type": "number", "min": 0, "max": 1 },
+				"full_ratio": { "type": "number", "min": 0.1, "max": 10 }
+			}
+		},
+		"effects": {
+			"type": "object",
+			"fields": {
+				"count": {
+					"type": "object",
+					"fields": {
+						"weight": { "type": "number", "min": 0, "max": 100 },
+						"round": { "type": "int", "min": 1, "max": 100 }
+					}
+				},
+				"multiply": {
+					"type": "object",
+					"fields": {
+						"weight": { "type": "number", "min": 0, "max": 100 },
+						"round": { "type": "number", "min": 0.01, "max": 1 },
+						"plain_max": { "type": "number", "min": 1.1, "max": 10 }
+					}
+				},
+				"atk": {
+					"type": "object",
+					"fields": {
+						"weight": { "type": "number", "min": 0, "max": 100 },
+						"round": { "type": "number", "min": 0.01, "max": 1 },
+						"cap": { "type": "number", "min": 0.01, "max": 100 }
+					}
+				},
+				"spd": {
+					"type": "object",
+					"fields": {
+						"weight": { "type": "number", "min": 0, "max": 100 },
+						"round": { "type": "number", "min": 0.01, "max": 1 },
+						"cap": { "type": "number", "min": 0.01, "max": 100 }
+					}
+				},
+				"range": {
+					"type": "object",
+					"fields": {
+						"weight": { "type": "number", "min": 0, "max": 100 },
+						"round": { "type": "number", "min": 0.01, "max": 1 },
+						"cap": { "type": "number", "min": 0.01, "max": 100 },
+						"amount": { "type": "number", "min": 0.01, "max": 100 },
+						"v": { "type": "number", "min": 0.01, "max": 10 }
+					}
+				}
+			}
+		}
+	}
+}

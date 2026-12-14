@@ -1,0 +1,79 @@
+extends GutTest
+## data/gates.json: the real file matches GAME_BALANCE.md, and each kind of mistake is rejected
+## with a message naming the field.
+
+
+func test_real_gates_match_game_balance_tables() -> void:
+	var g := DataRegistry.load_dir().gates
+	assert_eq([g.min_gates, g.max_gates, g.rows_to_end], [2, 3, 15])
+	assert_eq([g.budget_base, g.budget_end], [0.35, 0.15])
+	assert_eq(g.bonus_cap(GateEffect.Kind.ATK), 4.0, "GAME_BALANCE 5.4: ATK +400%")
+	assert_eq(g.bonus_cap(GateEffect.Kind.SPD), 2.0, "GAME_BALANCE 5.4: SPD +200%")
+	assert_eq(g.bonus_cap(GateEffect.Kind.RANGE), 0.5, "GAME_BALANCE 5.4: RANGE +50%")
+	assert_eq(g.bonus_cap(GateEffect.Kind.COUNT), INF, "count gates are not bonuses")
+
+
+func test_gates_file_is_required() -> void:
+	var docs := _real_docs()
+	docs.erase("gates")
+	_assert_rejected(docs, "gates.json: file missing")
+
+
+func test_more_than_three_gates_per_row_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["rows"]["max_gates"] = 4
+	_assert_rejected(docs, "gates.json: rows.max_gates: must be <= 3")
+
+
+func test_min_gates_above_max_gates_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["rows"]["min_gates"] = 3
+	docs["gates"]["rows"]["max_gates"] = 2
+	_assert_rejected(docs, "gates.json: rows.min_gates: must be <= rows.max_gates")
+
+
+func test_inverted_value_band_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["budget"]["best_min"] = 1.2
+	_assert_rejected(docs, "gates.json: budget.best_min: must be <= budget.best_max")
+
+
+func test_positive_negative_gate_value_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["budget"]["negative_value"] = 0.3
+	_assert_rejected(docs, "gates.json: budget.negative_value: must be <= -0.01")
+
+
+func test_growth_start_above_full_value_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["growth"]["start_ratio"] = 2.0
+	_assert_rejected(docs, "gates.json: growth.start_ratio: must be <= growth.full_ratio")
+
+
+func test_bonus_step_above_its_cap_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["effects"]["spd"]["round"] = 3.0
+	_assert_rejected(docs, "gates.json: effects.spd.round")
+
+
+func test_gates_without_any_effect_weight_are_rejected() -> void:
+	var docs := _real_docs()
+	for key: String in docs["gates"]["effects"]:
+		docs["gates"]["effects"][key]["weight"] = 0
+	_assert_rejected(docs, "gates.json: effects: at least one effect needs a weight above 0")
+
+
+func _real_docs() -> Dictionary:
+	var docs := {}
+	for file in DataRegistry.FILES:
+		docs[file] = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % file))
+	return docs
+
+
+func _assert_rejected(docs: Dictionary, expected: String) -> void:
+	var registry := DataRegistry.from_dicts(docs)
+	assert_false(registry.is_valid(), "data with a mistake must be rejected")
+	var found := false
+	for error in registry.errors:
+		found = found or error.begins_with(expected)
+	assert_true(found, "expected an error starting with '%s', got %s" % [expected, registry.errors])
