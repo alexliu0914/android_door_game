@@ -453,6 +453,18 @@ P1 的實作：
 | HUD 與面板 | `src/ui/hud/`、`src/ui/result/fail_panel.gd` | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、失敗畫面 |
 | Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關 |
 
+P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改模擬狀態）：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| 門 | `src/view/gates/gate_view.gd`、`gate_slot.gd`、`gate_text.gd`、`assets/shaders/gate_panel.gdshader` | 固定 12 個 `GateSlot` 節點（`GateStore.CAPACITY`），每幀依 `gate_*` 唯讀屬性定位，z 在 `prev_z`、`z` 之間插值。一扇門是一個半透明 quad：shader 畫邊框與成長門的進度條，兩個 `Label3D` 顯示數值（`+12`、`−8`、`×1.5`、`+20%`）與說明（`ATK`、`Lv 2/5`）。藍色為有利、紅色為代價（只有負的人數門）；成長門有金色粗框與進度條。文字與顏色只在內容改變時更新。`GATE_GREW` 讓該門彈跳一下（縮放與提亮） |
+| 短效特效 | `src/view/vfx/pop_pool.gd`、`battle_vfx.gd` | `PopPool` 是一個 `MultiMeshInstance3D`，用環狀池放槍口閃光、命中火花、門碎片、新兵光柱與落地光環，池滿時蓋掉最舊的；每個特效自己位移、縮放、淡出。槍口閃光每幀最多 48 個、命中火花每幀最多 12 次命中，300 人齊射不會塞滿池。`GATE_PASSED` 時門已不在世界裡，所以 `GateView.remember()` 在每幀事件處理完後記下當時各門的左右邊界，碎片依此鋪滿門寬 |
+| 全隊閃光 | `src/view/battle_view.gd`、`assets/shaders/unit_flash.gdshader` | `GATE_PASSED` 後 0.22 秒內，士兵的 custom data `r` 由 1 線性降到 0；shader 的 `flash_color` 在有利門為白、代價門為紅 |
+| 加重子彈 | `src/view/entity_renderer.gd` | `projectile_visual_count` 大於 1 的子彈依 `sqrt(count)` 變粗、變長（上限 3 倍） |
+| 音效與震動 | `src/view/audio/`、`src/view/haptics.gd` | 穿門音（有利：上行三音；代價：低沉下行；倍率門升調）、成長刻度聲、新兵落地聲，皆由程式合成。`Haptics` 是唯一呼叫 `Input.vibrate_handheld` 的地方（有利 28 ms、代價 45 ms、倍率 90 ms 且全強度）；需要 `VIBRATE` 權限（D18），設定開關在 P3-5 |
+| 相機 | `src/view/battle_camera.gd` | 隊形很深時（300 人約 22 排、深 10.5 m）沿視線方向平滑後拉，剛好讓最後一排與最寬處留在畫面內（最後一排不低於畫面高度 90%，最寬處不超過半寬 92%）。沿視線後拉不改變俯角，且能看到更遠的敵人與門。小隊伍不後拉，原本的取景不變 |
+| 數字格式 | `src/ui/text_format.gd` | HUD 與門標示共用：最多一位小數、`−` 用減號字元 |
+
 ## 7. 永久成長與存檔
 
 - `Progression`：金幣、科技等級、已解鎖兵種、各關最佳紀錄、設定。
