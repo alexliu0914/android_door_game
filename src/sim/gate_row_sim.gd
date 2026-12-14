@@ -36,6 +36,7 @@ static func army_figures(s: SimState) -> GateValues.Army:
 	var army := GateValues.Army.new()
 	army.field_dps = ArmyOps.base_dps(s)
 	army.unit_dps = s.unit_dps[s.battle.squad_unit]
+	army.total_soldiers = ArmyOps.total_soldiers(s)
 	army.atk_bonus = s.atk_bonus
 	army.spd_bonus = s.spd_bonus
 	army.range_bonus = s.range_bonus

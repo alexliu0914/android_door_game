@@ -15,6 +15,8 @@ class Army:
 	var field_dps: float
 	## Base DPS of one soldier of the squad's basic unit.
 	var unit_dps: float
+	## Field plus reserve; a multiply gate must add at least one of them.
+	var total_soldiers: int
 	var atk_bonus: float
 	var spd_bonus: float
 	var range_bonus: float
@@ -35,9 +37,22 @@ static func remaining_cap(def: GatesDef, kind: GateEffect.Kind, army: Army) -> f
 	return def.effect_cap[kind] - army.bonus(kind)
 
 
-## An effect may be drawn unless it is a bonus with less room left than one rounding step.
+## An effect may be drawn unless it is a bonus with less room left than one rounding step, or a
+## multiply whose smallest useful factor is above plain_max.
 static func is_available(def: GatesDef, kind: GateEffect.Kind, army: Army) -> bool:
+	if kind == GateEffect.Kind.MULTIPLY:
+		return min_multiply(def, army) <= def.multiply_plain_max + EPSILON
 	return remaining_cap(def, kind, army) + EPSILON >= def.effect_round[kind]
+
+
+## Smallest factor, in rounding steps, that adds at least one soldier once the total is floored.
+## Without it a x1.2 gate on 3 soldiers does nothing.
+static func min_multiply(def: GatesDef, army: Army) -> float:
+	var step := def.effect_round[GateEffect.Kind.MULTIPLY]
+	if army.total_soldiers <= 0:
+		return INF
+	var needed := float(army.total_soldiers + 1) / float(army.total_soldiers)
+	return maxf(ceilf(needed / step - EPSILON) * step, 1.0 + step)
 
 
 ## Smallest step between two ladder levels and smallest magnitude of a positive gate.
@@ -69,7 +84,7 @@ static func plain_amount(def: GatesDef, kind: GateEffect.Kind, v: float, army: A
 		GateEffect.Kind.COUNT:
 			return minf(amount, -1.0) if v < 0.0 else maxf(amount, 1.0)
 		GateEffect.Kind.MULTIPLY:
-			return clampf(amount, 1.0 + step, def.multiply_plain_max)
+			return clampf(maxf(amount, min_multiply(def, army)), 1.0 + step, def.multiply_plain_max)
 		GateEffect.Kind.RANGE:
 			return minf(amount, remaining_cap(def, kind, army))
 		_:

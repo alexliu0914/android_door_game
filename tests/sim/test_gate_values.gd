@@ -15,9 +15,10 @@ func before_each() -> void:
 	_def = SimTestKit.registry().gates
 
 
-func _army(field_dps: float = 600.0, atk: float = 0.0) -> GateValues.Army:
+func _army(field_dps: float = 600.0, atk: float = 0.0, total: int = 100) -> GateValues.Army:
 	var army := GateValues.Army.new()
 	army.field_dps = field_dps
+	army.total_soldiers = total
 	army.unit_dps = 20.0
 	army.atk_bonus = atk
 	return army
@@ -42,6 +43,19 @@ func test_multiply_is_one_plus_v_rounded_to_a_tenth() -> void:
 	assert_almost_eq(
 		GateValues.plain_amount(_def, MULT, 0.01, _army()), 1.1, 1e-5, "at least 1+round"
 	)
+
+
+func test_plain_multiply_adds_at_least_one_soldier() -> void:
+	# x1.2 on 3 soldiers floors back to 3: the gate would do nothing.
+	var m := GateValues.plain_amount(_def, MULT, 0.2, _army(600.0, 0.0, 3))
+	assert_almost_eq(m, 1.4, 1e-5)
+	assert_gte(floori(3 * m + 1e-6), 4)
+
+
+func test_multiply_is_not_available_when_no_plain_factor_adds_a_soldier() -> void:
+	# One soldier needs x2 to gain anyone, above plain_max 1.9.
+	assert_false(GateValues.is_available(_def, MULT, _army(600.0, 0.0, 1)))
+	assert_true(GateValues.is_available(_def, MULT, _army(600.0, 0.0, 2)))
 
 
 func test_plain_multiply_never_reaches_two() -> void:
