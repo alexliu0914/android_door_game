@@ -1,0 +1,19 @@
+# Godot
+.godot/
+*.import.tmp
+/android/
+
+# Export output
+/build/
+*.apk
+*.aab
+*.idsig
+
+# Signing material: never commit
+*.keystore
+*.jks
+*.b64
+
+# Python tooling
+__pycache__/
+.venv/
