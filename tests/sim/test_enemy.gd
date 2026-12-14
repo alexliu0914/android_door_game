@@ -69,8 +69,18 @@ func test_spawner_releases_batches_on_its_fixed_rhythm() -> void:
 
 
 func test_fast_small_enemy_cannot_step_through_a_soldier() -> void:
-	# Each step moves (30 + 20) / 60 = 0.83 m, wider than the whole 0.1 m contact window, so
+	# Each step moves (30 + 20) / 60 = 0.83 m, wider than the whole 0.2 m contact window, so
 	# checking only the end positions would let the enemy pass the soldier untouched.
+	_assert_fast_small_enemy_fights(0.0)
+
+
+func test_fast_small_enemy_with_melee_reach_still_fights() -> void:
+	# With reach 0.1 the window's front edge does not survive float32 storage exactly; an
+	# enemy parked on that edge would never count as touching.
+	_assert_fast_small_enemy_fights(0.1)
+
+
+func _assert_fast_small_enemy_fights(reach: float) -> void:
 	var w := (
 		SimTestKit
 		. world(
@@ -80,7 +90,7 @@ func test_fast_small_enemy_cannot_step_through_a_soldier() -> void:
 				"enemies.enemies.0.radius": 0.05,
 				"enemies.enemies.0.speed": 30.0,
 				"battle.arena.scroll_speed": 20.0,
-				"battle.arena.melee_reach": 0.0,
+				"battle.arena.melee_reach": reach,
 				# Lands 0.4 m short of the soldier, then 0.43 m past it on the next step.
 				"battle.arena.spawn_z": -30.4,
 			}

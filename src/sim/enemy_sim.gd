@@ -5,7 +5,7 @@ extends RefCounted
 ## Contact queries run in one inlined pass for speed (see ProjectileSim); soldiers do not move
 ## during this step, so finding every contact before applying any is exact. The query also
 ## covers the step's movement: an enemy that would jump over a soldier's whole contact window
-## (fast and small) stops at its edge instead.
+## (fast and small) stops inside it instead.
 
 
 static func run(s: SimState) -> void:
@@ -64,7 +64,9 @@ static func _find_contacts(s: SimState) -> void:
 						best = dz
 						target = j
 				elif dz > rr + reach and dz - move < -rr:
-					stop = minf(stop, sz[j] - rr - reach)
+					# The window's middle, not its front edge: the edge does not survive the float32
+					# store exactly, and an enemy parked just outside it would never fight.
+					stop = minf(stop, sz[j] - 0.5 * reach)
 		out[i] = target
 		stop_out[i] = stop
 
