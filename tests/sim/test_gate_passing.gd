@@ -127,6 +127,19 @@ func test_a_multiply_gate_multiplies_the_army() -> void:
 	assert_eq(w.soldier_total, 15)
 
 
+func test_a_multiply_gate_survives_float32_storage_of_its_factor() -> void:
+	# The ladder is float32: x1.3 is stored as 1.2999999523, and 30 x that floors to 38.
+	# The fixture starts with 1 soldier, so 29 extra make 30.
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 29)
+	SimTestKit.put_gate(w, MULT, [1.3])
+	w.step(SimTestKit.input())
+	assert_eq(w.soldier_total, 39)
+	var w2 := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 44)
+	SimTestKit.put_gate(w2, MULT, [1.4])
+	w2.step(SimTestKit.input())
+	assert_eq(w2.soldier_total, 63)
+
+
 func test_bonus_gates_add_to_the_team_bonuses() -> void:
 	var w := SimTestKit.world()
 	SimTestKit.put_gate(w, ATK, [0.5], 0.0, Vector2(-4.5, 4.5), 0)
