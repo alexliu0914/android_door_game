@@ -92,7 +92,6 @@ var unit_row_priority := PackedInt32Array()
 var unit_projectile_speed := PackedFloat32Array()
 var unit_projectile_radius := PackedFloat32Array()
 var enemy_radius := PackedFloat32Array()
-var enemy_speed := PackedFloat32Array()
 ## Metres an enemy of each type advances in one step: (speed + scroll) x DT.
 var enemy_step := PackedFloat32Array()
 var enemy_melee_dps := PackedFloat32Array()
@@ -152,7 +151,6 @@ func _cache_definitions() -> void:
 		max_projectile_radius = maxf(max_projectile_radius, def.projectile_radius)
 	for def in registry.enemies:
 		enemy_radius.append(def.radius)
-		enemy_speed.append(def.speed)
 		enemy_step.append((def.speed + battle.scroll_speed) * DT)
 		enemy_melee_dps.append(def.melee_dps)
 		enemy_armor.append(def.armor)
