@@ -93,7 +93,8 @@ static func _reward_score(world: SimWorld, i: int) -> float:
 static func clear_of_spikes(world: SimWorld, x: float) -> float:
 	var h := world.hazards
 	var half := Bot.extent(world) + SPIKE_MARGIN
-	var limit := world.lane_width * 0.5
+	# Only centres the squad can reach (squeeze included); one past it is clamped back onto the trap.
+	var limit := world.squad_reach
 	var out := x
 	for i in h.count:
 		if h.z[i] < -LOOKAHEAD or h.z[i] > h.depth + 1.0:

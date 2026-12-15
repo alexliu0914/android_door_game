@@ -101,7 +101,8 @@ static func dodge_x(world: SimWorld) -> float:
 	if not boss.active or not coming:
 		return NAN
 	var e := extent(world)
-	var limit := maxf(world.lane_width * 0.5 - e, 0.0)
+	# Squeezing against the wall lets the centre go further out, as in squad_x_for_gate.
+	var limit := world.squad_reach
 	var clear := boss.strip_width * 0.5 + e + DODGE_MARGIN
 	var left := clampf(boss.target_x - clear, -limit, limit)
 	var right := clampf(boss.target_x + clear, -limit, limit)

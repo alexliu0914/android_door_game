@@ -121,3 +121,38 @@ func test_greedy_shoots_through_the_barrel_that_pays_most() -> void:
 	crates.add(3.0, 1.4, -5.0, 5.0, CrateReward.Kind.WEAPON, 1.0)
 	var bot := GreedyBot.new(SimTestKit.state(w).registry)
 	assert_almost_eq(bot.choose_x(w), 3.0, 1e-4, "the weapon upgrade")
+
+
+func test_a_squeezed_army_dodges_as_far_as_it_can_reach() -> void:
+	# Against the wall a squeezed formation lets the centre go past lane edge minus its extent
+	# (SquadSim.lane_limit): a wide army only clears a 3 m strip by going that far.
+	var w := (
+		SimTestKit
+		. world(
+			{
+				"units.units.0.damage": 0,
+				"battle.squad.shape": "circle",
+				"battle.squad.formation_spacing": 0.42,
+				"battle.squad.squeeze_ratio": 0.5,
+				"bosses.bosses.0.phases.0.strip_width": 3.0,
+			},
+			RunConfig.Mode.BATTLE,
+			1,
+			59
+		)
+	)
+	var skip := SimInput.new()
+	skip.skip_to_boss = true
+	w.step(skip)
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	var input := SimInput.new()
+	var start := w.soldier_total
+	var seen_charge := false
+	for k in 1200:
+		bot.decide(w, input)
+		w.step(input)
+		seen_charge = seen_charge or w.boss.state == BossSim.State.CHARGE
+		if seen_charge and w.boss.state == BossSim.State.RETURN:
+			break
+	assert_true(seen_charge)
+	assert_eq(w.soldier_total, start, "the whole army cleared the strip")
