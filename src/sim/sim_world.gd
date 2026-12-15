@@ -143,6 +143,10 @@ var projectile_prev_z: PackedFloat32Array:
 var gate_count: int:
 	get:
 		return _state.gates.count
+## Row of each gate; with its x_min it tells the view which gate a slot shows.
+var gate_row: PackedInt32Array:
+	get:
+		return _state.gates.row.slice(0, gate_count)
 var gate_x_min: PackedFloat32Array:
 	get:
 		return _state.gates.x_min.slice(0, gate_count)

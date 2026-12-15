@@ -25,6 +25,10 @@ var caption_label: Label3D
 var _panel: MeshInstance3D
 var _material: ShaderMaterial
 var _pop: float = 0.0
+# Which gate the slot shows (its row and left edge): slots follow store indices, so after a row is
+# passed the next row's gates move into them, and must not inherit a running pop.
+var _row: int = -1
+var _x_min: float = INF
 # What the panel and labels currently show; compared first so a scrolling gate does no work.
 var _kind: int = -1
 var _value: float = 0.0
@@ -50,6 +54,7 @@ func _init() -> void:
 
 ## level is the zero-based ladder position; progress is only used by growth gates.
 func show_gate(
+	row: int,
 	kind: int,
 	value: float,
 	growth: bool,
@@ -59,6 +64,10 @@ func show_gate(
 	z: float,
 	progress: float
 ) -> void:
+	if row != _row or span.x != _x_min:
+		_row = row
+		_x_min = span.x
+		_pop = 0.0
 	var width := maxf(span.y - span.x - 0.12, 0.5)
 	var look_changed := (
 		width != _width

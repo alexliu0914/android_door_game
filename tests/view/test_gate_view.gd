@@ -128,3 +128,17 @@ func _count_nodes(node: Node) -> int:
 	for child in node.get_children():
 		n += _count_nodes(child)
 	return n
+
+
+func test_a_slot_that_shows_another_gate_does_not_keep_the_old_pop() -> void:
+	# Slots follow store indices, and a passed row's slots are taken by the next row's gates.
+	var slot := GateSlot.new()
+	add_child_autofree(slot)
+	var span := Vector2(-4.5, 0.0)
+	slot.show_gate(1, GateEffect.Kind.COUNT, 5.0, true, 2, 5, span, -3.0, 0.5)
+	slot.pop()
+	slot.tick(0.0)
+	assert_gt(slot.scale.x, 1.0, "the grown gate pops")
+	slot.show_gate(2, GateEffect.Kind.COUNT, 3.0, false, 0, 1, span, -40.0, 1.0)
+	slot.tick(0.0)
+	assert_eq(slot.scale, Vector3.ONE, "the next row's gate starts without the pop")

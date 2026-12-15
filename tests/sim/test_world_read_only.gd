@@ -87,6 +87,7 @@ func test_gate_arrays_describe_every_gate_and_are_copies() -> void:
 	GateSim.feed(SimTestKit.state(w), 0, 45.0)
 	assert_eq(w.gate_count, 2)
 	assert_eq(w.gate_effect, PackedInt32Array([GateEffect.Kind.COUNT, GateEffect.Kind.ATK]))
+	assert_eq(w.gate_row, PackedInt32Array([0, 0]))
 	assert_eq(w.gate_x_min, PackedFloat32Array([-4.5, 0.0]))
 	assert_eq(w.gate_x_max, PackedFloat32Array([0.0, 4.5]))
 	assert_eq(w.gate_z, PackedFloat32Array([-4.0, -4.0]))
@@ -99,6 +100,7 @@ func test_gate_arrays_describe_every_gate_and_are_copies() -> void:
 	assert_eq(w.gate_progress[1], 1.0, "a plain gate has nothing left to grow")
 	var before := w.state_hash()
 	w.gate_z.fill(0.0)
+	w.gate_row[0] = 7
 	w.gate_value[0] = 99.0
 	w.gate_level[0] = 2
 	w.gate_progress[0] = 0.0

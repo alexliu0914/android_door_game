@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func render(w: SimWorld, alpha: float) -> void:
 	var n := mini(w.gate_count, _slots.size())
+	var rows := w.gate_row
 	var x_min := w.gate_x_min
 	var x_max := w.gate_x_max
 	var z := w.gate_z
@@ -32,6 +33,7 @@ func render(w: SimWorld, alpha: float) -> void:
 	var progress := w.gate_progress
 	for i in n:
 		_slots[i].show_gate(
+			rows[i],
 			kinds[i],
 			values[i],
 			growth[i],
