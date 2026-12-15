@@ -81,9 +81,12 @@ func gate_shatter(span: Vector2, z: float, positive: bool) -> void:
 		_shards.spawn(pos, v, SHARD_LIFE, Vector2(0.3, 0.3), 0.3, color)
 
 
-## New soldiers drop in: a pillar of light on each of the newest ones, and a ring on the squad.
-func soldiers_landed(xs: PackedFloat32Array, zs: PackedFloat32Array, squad_x: float) -> void:
-	var n := mini(xs.size(), PILLARS_PER_LANDING)
+## New soldiers drop in: a pillar of light on each of the `landed` newest ones (they are at the
+## end of the store), and a ring on the squad.
+func soldiers_landed(
+	xs: PackedFloat32Array, zs: PackedFloat32Array, squad_x: float, landed: int
+) -> void:
+	var n := mini(mini(landed, xs.size()), PILLARS_PER_LANDING)
 	for k in n:
 		var i := xs.size() - 1 - k
 		_pillars.spawn(

@@ -41,6 +41,17 @@ func test_adding_soldiers_reports_one_event_with_the_count_and_type() -> void:
 	assert_eq([events.z[0], events.value[0], events.ival[0]], [0.0, 4.0, HEAVY])
 
 
+func test_the_event_counts_only_the_soldiers_who_land_on_the_field() -> void:
+	# The view drops a pillar on each newcomer; soldiers sent to the reserve never appear.
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 297)
+	ArmyOps.add_soldiers(SimTestKit.state(w), RIFLE, 5)
+	var events := SimTestKit.drain(w)
+	assert_eq(events.count, 1)
+	assert_eq(events.value[0], 2.0, "2 of 5 fit on the field")
+	ArmyOps.add_soldiers(SimTestKit.state(w), RIFLE, 4)
+	assert_eq(SimTestKit.drain(w).count, 0, "all went to the reserve: nobody landed")
+
+
 func test_adding_nobody_changes_nothing() -> void:
 	var w := SimTestKit.world()
 	var before := w.state_hash()

@@ -21,7 +21,8 @@ var dropped: int = 0
 var kind := PackedInt32Array()
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
-## ENEMY_HIT: damage dealt. SOLDIERS_ADDED: how many (field and reserve together).
+## ENEMY_HIT: damage dealt. SOLDIERS_ADDED: how many landed on the field (none
+## to the reserve; no event when all went there).
 ## GATE_PASSED: the applied value. GATE_GREW: the new value. SHOT_FIRED: 1 (one soldier's volley).
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED: type_id. RUN_ENDED: final SimWorld.Phase.

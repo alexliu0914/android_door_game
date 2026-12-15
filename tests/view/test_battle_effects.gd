@@ -89,9 +89,10 @@ func test_soldiers_added_event_drops_in_pillars() -> void:
 	var view := _app.get_node("BattleView") as BattleView
 	var vfx := _app.get_node("BattleView/Vfx") as BattleVfx
 	var events := SimEventBuffer.new()
-	events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, 0.0, 0.0, 5.0, 0)
+	var before := vfx.live_count()
+	events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, 0.0, 0.0, 2.0, 0)
 	view.consume_events(events, 0.001)
-	assert_gte(vfx.live_count(), 1 + _app.world().soldier_count, "a pillar each and a ring")
+	assert_eq(vfx.live_count() - before, 2 + 1, "one pillar per landed soldier, and a ring")
 
 
 func test_merged_bullets_are_drawn_heavier_by_sqrt_of_their_count() -> void:

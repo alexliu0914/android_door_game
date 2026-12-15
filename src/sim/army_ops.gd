@@ -30,8 +30,9 @@ static func add_soldiers(s: SimState, type: int, n: int) -> void:
 	for i in placed:
 		s.soldiers.add(type, s.squad_x, 0.0, 0.0, 0.0, hp)
 	s.reserve_by_type[type] += n - placed
-	s.events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, s.squad_x, 0.0, float(n), type)
 	if placed > 0:
+		# Only soldiers who appear on the field: the view drops a pillar on each of them.
+		s.events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, s.squad_x, 0.0, float(placed), type)
 		Formation.relayout(s, first_new)
 
 
