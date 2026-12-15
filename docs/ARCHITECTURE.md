@@ -681,6 +681,18 @@ P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `
 | 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
 | 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |
 
+P3 手感重構（D22）新增的呈現元件（只讀唯讀屬性與事件；節點都在 `_ready` 建立，戰鬥中不新增、不釋放）：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| 子彈外觀 | `src/view/entity_renderer.gd`、`assets/shaders/unit_flash.gdshader` | 子彈 renderer 依 `projectile_look` 把顏色寫進 custom data 的 `gba`，並依外觀乘上粗細與長度：0 小橘彈、1 較亮較長的橘黃彈、2 青色光條、3 又長又寬的藍色光束（大量重疊成光束瀑布）。仍是一個 MultiMesh；shader 的 `custom_tint` 開啟時以 custom data 為顏色，士兵與敵人不受影響 |
+| 木桶 | `src/view/crates/crate_view.gd`、`crate_slot.gd` | 固定 32 個 `CrateSlot`（`CrateStore.CAPACITY`）：暖棕色桶身寬度 = `2 × half_width − 0.08`（相鄰木桶留細縫）、兩道鐵箍、血條。炸藥桶是紅色桶身、黃色危險箍、微發光。有獎勵的顯示獎勵（`+12`、`GUN UP`、`SPD +50%`），一般木桶顯示剩餘血量（無條件進位），只在數字改變時改字 |
+| 尖刺陷阱 | `src/view/hazards/hazard_view.gd`、`hazard_slot.gd`、`assets/shaders/spike.gdshader` | 固定 8 個 `HazardSlot`（`HazardStore.CAPACITY`）：深色金屬底板（`x_min..x_max` × `depth`）加一個 MultiMesh 的尖刺床（間距 0.3 m，最多 32 × 4 根），排列只在寬度改變時重算。`active` 時尖刺立起、紅色尖端發光、底板偏紅；收起時只把尖刺節點的 y 縮成 12% |
+| 爆炸 | `src/view/vfx/battle_vfx.gd`、`src/view/audio/` | `EXPLOSION`：火球、擴散到 `value`（爆炸半徑）的衝擊波光圈、四散的燃燒碎片，每幀最多 3 次；爆炸聲、輕微鏡頭震動（0.4）、短震動 |
+| 尖刺命中 | 同上 | `SPIKE_HIT`：紅色噴濺與小光圈（每幀最多 4 處）、金屬音效 |
+| 金色光圈 | `src/view/vfx/battle_vfx.gd`、`src/view/battle_view.gd` | `GATE_PASSED` 帶來增益（`BattleView.is_gain`：倍率大於 1、其他大於 0）時，在軍團中心放金色擴散光圈（獨立物件池），音效沿用有利門音；`is_big_gain`（倍率門，或至少讓人數翻倍、或達 20 人的人數門）再加一圈大光圈與金色光柱。成長門跨過 0 的同一幀就由紅轉藍（`GateSlot` 比較正負號，不等其他變化） |
+| 相機 | `src/view/battle_camera.gd` | 俯角 32 度。靜止位置依螢幕長寬比由 `rest_for()` 計算：軍團前緣在畫面高度 81%、該排畫面半寬 5.8 m（小隊伍貼牆不觸發後拉）。大陣型照舊沿視線後拉，最後一排下限 93%。地面與跑道加長到 200 m |
+
 **App 與場景流程（P3）**
 
 ```
