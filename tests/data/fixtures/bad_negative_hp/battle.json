@@ -10,10 +10,12 @@
 	"squad": {
 		"unit": "assault",
 		"start_soldiers": 3,
-		"formation_spacing": 0.5,
+		"formation_spacing": 0.42,
 		"formation_aspect": 2.0,
 		"formation_max_width_ratio": 0.8,
-		"formation_move_speed": 4.0
+		"formation_move_speed": 4.0,
+		"shape": "circle",
+		"squeeze_ratio": 0.5
 	},
 	"volley": {
 		"merge_threshold": 3

@@ -162,13 +162,15 @@ func _resolve(index: int, path: String, target: String) -> int:
 
 func _check_battle_rules() -> void:
 	var b := battle
+	if b.formation_shape < 0:
+		errors.append("battle.json: squad.shape: must be one of %s" % ", ".join(BattleDef.SHAPES))
 	# The squad is clamped by its widest row; a row wider than the lane cannot be clamped.
 	var row_width := (b.max_columns - 1) * b.formation_spacing + 2.0 * max_unit_radius()
-	if row_width > b.lane_width:
+	if b.formation_shape == BattleDef.SHAPE_ROWS and row_width > b.lane_width:
 		var problem := "a full row is %.2f m wide, lane is %.2f m" % [row_width, b.lane_width]
 		errors.append("battle.json: squad.formation_max_width_ratio: " + problem)
 	var most_soldiers := maxi(b.start_soldiers, b.stress_soldiers)
-	if b.despawn_z <= b.rows_for(most_soldiers) * b.formation_spacing:
+	if b.despawn_z <= b.formation_depth(most_soldiers):
 		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
 
 

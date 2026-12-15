@@ -13,7 +13,9 @@
 		"formation_spacing": 0.5,
 		"formation_aspect": 2.0,
 		"formation_max_width_ratio": 0.8,
-		"formation_move_speed": 4.0
+		"formation_move_speed": 4.0,
+		"shape": "rows",
+		"squeeze_ratio": 0.0
 	},
 	"volley": {
 		"merge_threshold": 3

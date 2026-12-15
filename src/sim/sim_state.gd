@@ -44,6 +44,8 @@ var range_bonus: float = 0.0
 var formation_dirty: bool = false
 ## Half-width of the formation by slots (outermost slot plus radius), the lane clamp.
 var formation_extent: float = 0.0
+## Round formation (D22): hexagonal grid points nearest the centre first, enough for a full field.
+var circle_slots := PackedVector2Array()
 var pending_spawns: int = 0
 ## Seconds of the level so far; stops when the boss arrives. LevelDirector's schedule reads it.
 var level_time: float = 0.0
@@ -201,6 +203,8 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	volley_shots.resize(volley_cells)
 	volley_last.resize(volley_cells)
 	_cache_definitions()
+	if battle.formation_shape == BattleDef.SHAPE_CIRCLE:
+		circle_slots = Formation.hex_points(battle.formation_spacing, SoldierStore.CAPACITY)
 
 
 func half_lane() -> float:

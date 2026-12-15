@@ -588,6 +588,9 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
   靠牆的外圍士兵因此往內擠成一團，離開牆邊時再隨走位散開。`squeeze_ratio` 在 `battle.json` 的 `squad`。
 - 門的選擇（`GateSim.pick`）改看士兵限制後的實際橫向範圍。
 
+- 陣型形狀是資料：`squad.shape` 為 `"circle"`（正式資料）或 `"rows"`（P2 的前後排，測試資料用它來排出單一縱列等固定幾何）。
+  六角格點在開局時算好一次（`Formation.hex_points`，依距離、z、x 排序）。正式資料的間距改為 0.42 m，300 人約 7.6 m 寬。
+
 **尖刺陷阱（P3-16，`HazardStore`，資料在 `obstacles.json` 的 `spikes`）**
 
 - `levels.json` 的 `spikes` 時間表放置尖刺：x 範圍隨機、寬 `width_min`～`width_max`、深 `depth`，隨捲動前進，越過底線移除。

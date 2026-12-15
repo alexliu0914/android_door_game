@@ -1,7 +1,8 @@
 class_name Formation
 extends RefCounted
-## Automatic formation (ARCHITECTURE.md 4.9). relayout() hands out slots when the army changed;
-## walk() moves every soldier towards its slot at a fixed speed, so nobody teleports.
+## Automatic formation (ARCHITECTURE.md 4.9, 4.11). relayout() hands out slots when the army
+## changed: rows (P2) or a dense round formation (D22), front on z = 0 either way, row_priority
+## front to back. walk() moves every soldier towards its slot at a fixed speed, so nobody teleports.
 
 
 ## Assigns every soldier a slot. Rows run front to back in row_priority order; inside a
@@ -16,15 +17,12 @@ static func relayout(s: SimState, first_new: int) -> void:
 	if n == 0:
 		return
 	var order := _slot_order(s, first_new)
-	var columns := s.battle.columns_for(n)
-	var spacing := s.battle.formation_spacing
+	var slots := _slots(s, n)
 	var extent := 0.0
 	for rank in n:
 		var i: int = order[rank]
-		var row := rank / columns
-		var in_row := mini(columns, n - row * columns)
-		var x := (rank - row * columns - (in_row - 1) * 0.5) * spacing
-		var z := row * spacing
+		var x := slots[rank].x
+		var z := slots[rank].y
 		so.slot_x[i] = x
 		so.slot_z[i] = z
 		extent = maxf(extent, absf(x) + s.unit_radius[so.type_id[i]])
@@ -36,6 +34,53 @@ static func relayout(s: SimState, first_new: int) -> void:
 			so.prev_x[i] = s.squad_x + x
 			so.prev_z[i] = z
 	s.formation_extent = extent
+
+
+## The first n slots, front to back and left to right, front row on z = 0.
+static func _slots(s: SimState, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(n)
+	if s.battle.formation_shape == BattleDef.SHAPE_CIRCLE:
+		var front := INF
+		for k in n:
+			out[k] = s.circle_slots[k]
+			front = minf(front, out[k].y)
+		for k in n:
+			out[k].y -= front
+		var sorted := Array(out)
+		sorted.sort_custom(
+			func(a: Vector2, b: Vector2) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x)
+		)
+		return PackedVector2Array(sorted)
+	var columns := s.battle.columns_for(n)
+	var spacing := s.battle.formation_spacing
+	for rank in n:
+		var row := rank / columns
+		var in_row := mini(columns, n - row * columns)
+		out[rank] = Vector2((rank - row * columns - (in_row - 1) * 0.5) * spacing, row * spacing)
+	return out
+
+
+## The `count` points of a hexagonal grid of `spacing` nearest the origin, nearest first (ties by
+## z, then x, so the order is fixed). Built once per run: the slots of a round formation.
+static func hex_points(spacing: float, count: int) -> PackedVector2Array:
+	var reach := ceili(sqrt(float(count))) + 2
+	var points := []
+	var row_step := spacing * sqrt(3.0) * 0.5
+	for j in range(-reach, reach + 1):
+		for i in range(-reach, reach + 1):
+			points.append(Vector2((i + 0.5 * posmod(j, 2)) * spacing, j * row_step))
+	points.sort_custom(
+		func(a: Vector2, b: Vector2) -> bool:
+			var da := snappedf(a.length_squared(), 1e-6)
+			var db := snappedf(b.length_squared(), 1e-6)
+			if da != db:
+				return da < db
+			if a.y != b.y:
+				return a.y < b.y
+			return a.x < b.x
+	)
+	return PackedVector2Array(points.slice(0, count))
 
 
 ## Moves offsets one step towards the slots.

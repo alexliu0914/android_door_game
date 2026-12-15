@@ -159,6 +159,8 @@ static func _shuffle(s: SimState, specs: Array) -> void:
 static func reachable_gates(s: SimState) -> int:
 	var b := s.battle
 	var half_width := (b.columns_for(s.soldiers.count) - 1) * b.formation_spacing * 0.5
+	if b.formation_shape == BattleDef.SHAPE_CIRCLE:
+		half_width = b.circle_radius(s.soldiers.count)
 	half_width += s.max_unit_radius
 	var n := MAX_GATES
 	while n > 1 and half_width >= b.lane_width / n:

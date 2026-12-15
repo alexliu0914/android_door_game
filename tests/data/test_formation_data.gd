@@ -22,7 +22,9 @@ func test_stress_formation_deeper_than_despawn_line_is_rejected() -> void:
 
 
 func test_formation_wider_than_lane_is_rejected() -> void:
+	# Only a row formation has full rows; D22 made the real data round, so this sets shape "rows".
 	var docs := _real_docs()
+	docs["battle"]["squad"]["shape"] = "rows"
 	docs["battle"]["squad"]["formation_max_width_ratio"] = 1.0
 	_assert_rejected(docs, "battle.json: squad.formation_max_width_ratio: a full row is")
 
@@ -51,10 +53,18 @@ func test_unit_without_row_priority_is_rejected() -> void:
 	_assert_rejected(docs, "units.json: units[0]: missing field 'row_priority'")
 
 
-func test_real_formation_has_fifteen_columns_at_full_width() -> void:
+func test_real_formation_is_round_and_fits_a_full_field_in_the_lane() -> void:
+	# D22: a dense round formation; 300 soldiers 0.42 m apart are about 7.6 m across.
 	var b := DataRegistry.load_dir().battle
-	assert_eq(b.max_columns, 15, "9 m lane x 0.8 = 7.2 m, 0.5 m apart")
+	assert_eq(b.formation_shape, BattleDef.SHAPE_CIRCLE)
+	assert_lt(2.0 * b.circle_radius(300), b.lane_width)
 	assert_eq(DataRegistry.load_dir().units[0].row_priority, 3, "assault sits in the middle")
+
+
+func test_an_unknown_shape_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["squad"]["shape"] = "triangle"
+	_assert_rejected(docs, "battle.json: squad.shape: must be one of rows, circle")
 
 
 func _real_docs() -> Dictionary:

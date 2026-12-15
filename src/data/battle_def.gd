@@ -3,6 +3,10 @@ extends RefCounted
 ## data/battle.json: the lane, the starting squad, volley merging, the stress scenario and the
 ## combo window. Waves come from levels.json (LevelDef). Ids are already indices.
 
+const SHAPE_ROWS := 0
+const SHAPE_CIRCLE := 1
+const SHAPES: PackedStringArray = ["rows", "circle"]
+
 # arena
 var lane_width: float
 var scroll_speed: float
@@ -19,6 +23,10 @@ var formation_aspect: float
 var formation_max_width_ratio: float
 ## Metres per second a soldier walks towards its formation slot.
 var formation_move_speed: float
+## SHAPE_ROWS: rows as wide as the aspect asks (P2); SHAPE_CIRCLE: a dense round formation (D22).
+var formation_shape: int
+## Share of the formation's half-width that may be squeezed against the lane edge (D22).
+var squeeze_ratio: float
 ## Widest row that still fits formation_max_width_ratio of the lane (derived).
 var max_columns: int
 # volley
@@ -55,6 +63,8 @@ static func from_dict(d: Dictionary, unit_index: int, stress_enemy_index: int) -
 	def.formation_aspect = squad["formation_aspect"]
 	def.formation_max_width_ratio = squad["formation_max_width_ratio"]
 	def.formation_move_speed = squad["formation_move_speed"]
+	def.formation_shape = SHAPES.find(squad["shape"])
+	def.squeeze_ratio = squad["squeeze_ratio"]
 	# The epsilon keeps 14.4 / 0.5-style quotients from losing a column to float error.
 	def.max_columns = (
 		floori(def.lane_width * def.formation_max_width_ratio / def.formation_spacing + 1e-6) + 1
@@ -81,3 +91,16 @@ func columns_for(n: int) -> int:
 
 func rows_for(n: int) -> int:
 	return ceili(float(n) / columns_for(n))
+
+
+## Radius of a round formation of n soldiers packed on a hexagonal grid, estimated from its area
+## (each soldier takes spacing^2 x sqrt(3) / 2). The sim lays out the exact grid points.
+func circle_radius(n: int) -> float:
+	return formation_spacing * sqrt(maxf(n, 1) * sqrt(3.0) * 0.5 / PI)
+
+
+## Depth of the formation of n soldiers, front to back.
+func formation_depth(n: int) -> float:
+	if formation_shape == SHAPE_CIRCLE:
+		return 2.0 * circle_radius(n)
+	return rows_for(n) * formation_spacing

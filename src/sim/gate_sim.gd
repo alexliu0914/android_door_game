@@ -85,7 +85,7 @@ static func pick(s: SimState, row: int) -> int:
 static func _pick_by_reach(s: SimState, row: int) -> int:
 	var g := s.gates
 	var half := s.half_lane()
-	var reach := half - s.formation_extent
+	var reach := SquadSim.lane_limit(s)
 	var x := 0.0 if reach <= 0.0 else clampf(s.squad_x / reach, -1.0, 1.0) * half
 	# The gate under x: the one starting furthest right but not right of x. The leftmost gate starts
 	# at the lane's edge, so there always is one.
@@ -98,8 +98,9 @@ static func _pick_by_reach(s: SimState, row: int) -> int:
 
 static func _pick_by_overlap(s: SimState, row: int) -> int:
 	var g := s.gates
-	var lo := s.squad_x - s.formation_extent
-	var hi := s.squad_x + s.formation_extent
+	# Squeezed against a wall the formation ends at the lane edge (D22).
+	var lo := maxf(s.squad_x - s.formation_extent, -s.half_lane())
+	var hi := minf(s.squad_x + s.formation_extent, s.half_lane())
 	var chosen := -1
 	var best_overlap := -1.0
 	for i in g.count:
