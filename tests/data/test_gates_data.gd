@@ -13,6 +13,31 @@ func test_real_gates_match_game_balance_tables() -> void:
 	assert_eq(g.bonus_cap(GateEffect.Kind.COUNT), INF, "count gates are not bonuses")
 
 
+func test_real_growth_numbers_match_game_balance_5_5() -> void:
+	var g := DataRegistry.load_dir().gates
+	assert_eq(
+		[g.growth_max_levels, g.growth_hp_per_level, g.growth_reference_power], [100, 10.0, 90.0]
+	)
+
+
+func test_a_growth_gate_with_one_level_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["growth"]["max_levels"] = 1
+	_assert_rejected(docs, "gates.json: growth.max_levels")
+
+
+func test_zero_damage_per_level_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["growth"]["hp_per_level"] = 0
+	_assert_rejected(docs, "gates.json: growth.hp_per_level")
+
+
+func test_zero_reference_power_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["gates"]["growth"]["reference_power"] = 0
+	_assert_rejected(docs, "gates.json: growth.reference_power")
+
+
 func test_gates_file_is_required() -> void:
 	var docs := _real_docs()
 	docs.erase("gates")

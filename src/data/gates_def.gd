@@ -25,6 +25,9 @@ var negative_value: float
 var growth_chance: float
 var growth_steps: int
 var growth_hp_per_step: float
+var growth_max_levels: int
+var growth_hp_per_level: float
+var growth_reference_power: float
 var growth_start_ratio: float
 var growth_negative_start_chance: float
 var growth_full_ratio: float
@@ -61,6 +64,9 @@ static func from_dict(d: Dictionary) -> GatesDef:
 	def.growth_chance = growth["chance"]
 	def.growth_steps = int(growth["steps"])
 	def.growth_hp_per_step = growth["hp_per_step"]
+	def.growth_max_levels = int(growth["max_levels"])
+	def.growth_hp_per_level = growth["hp_per_level"]
+	def.growth_reference_power = growth["reference_power"]
 	def.growth_start_ratio = growth["start_ratio"]
 	def.growth_negative_start_chance = growth["negative_start_chance"]
 	def.growth_full_ratio = growth["full_ratio"]
