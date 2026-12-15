@@ -30,8 +30,22 @@ func test_caption_names_bonuses_and_marks_growth_gates_by_how_to_grow_them() -> 
 	# big number and the bar show where it stands.
 	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, false), "")
 	assert_eq(GateText.caption_text(GateEffect.Kind.ATK, false), "ATK")
-	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, true), "射擊加碼")
-	assert_eq(GateText.caption_text(GateEffect.Kind.SPD, true), "SPD 射擊加碼")
+	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, true), "SHOOT UP")
+	assert_eq(GateText.caption_text(GateEffect.Kind.SPD, true), "SPD SHOOT UP")
+
+
+func test_gate_text_uses_no_cjk_glyphs() -> void:
+	# Gate labels are Label3D, which needs a font holding every glyph. The bundled default font has
+	# no CJK, and a machine without a CJK system font (CI) logs "Parameter fd is null" for each one.
+	var texts: PackedStringArray = []
+	for kind in GateEffect.KIND_COUNT:
+		for growth in [false, true]:
+			texts.append(GateText.caption_text(kind, growth))
+		for value in [-8.0, 0.0, 1.5, 0.2]:
+			texts.append(GateText.value_text(kind, value))
+	for text in texts:
+		for k in text.length():
+			assert_lt(text.unicode_at(k), 0x2E80, "CJK character in gate text %s" % text)
 
 
 func test_only_a_cost_is_red() -> void:

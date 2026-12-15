@@ -11,7 +11,8 @@ const BONUS_NAMES := {
 	GateEffect.Kind.RANGE: "RANGE",
 }
 
-const GROWTH_CAPTION := "射擊加碼"
+## English like the bonus names: Label3D cannot rely on a CJK system font (see the gate text test).
+const GROWTH_CAPTION := "SHOOT UP"
 
 
 static func value_text(kind: int, value: float) -> String:
