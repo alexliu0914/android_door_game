@@ -25,6 +25,7 @@ var _marks: MultiMeshInstance3D
 var _gates: GateView
 var _crates: CrateView
 var _boss: BossView
+var _numbers: DamageNumbers
 var _hitstop_left: float = 0.0
 var _vfx: BattleVfx
 var _particles: KillParticles
@@ -62,6 +63,9 @@ func _ready() -> void:
 	_vfx = BattleVfx.new()
 	_vfx.name = "Vfx"
 	add_child(_vfx)
+	_numbers = DamageNumbers.new()
+	_numbers.name = "DamageNumbers"
+	add_child(_numbers)
 	_particles = KillParticles.new()
 	add_child(_particles)
 	_sfx = SfxPlayer.new()
@@ -75,6 +79,7 @@ func bind(world: SimWorld) -> void:
 	_last_shots = world.shots_fired
 	_squad_flash_left = 0.0
 	_hitstop_left = 0.0
+	_numbers.clear()
 	_camera.reset()
 	_gates.remember(world)
 	(_lane.mesh as PlaneMesh).size.x = world.lane_width
@@ -123,12 +128,22 @@ func consume_events(events: SimEventBuffer, delta: float) -> void:
 	_squad_flash.fill(_squad_flash_left / SQUAD_FLASH_SECONDS if _squad_flash_left > 0.0 else 0.0)
 	_gates.tick(delta)
 	_boss.tick(delta)
+	_numbers.flush(delta)
 	_hitstop_left = maxf(_hitstop_left - delta, 0.0)
 	_vfx.update(delta)
 	if _world != null:
 		_gates.remember(_world)
 		_follow_camera(delta)
 	_sfx.flush(delta)
+
+
+## Settings switch for floating damage numbers (GAME_DESIGN.md 10).
+func set_damage_numbers(on: bool) -> void:
+	_numbers.enabled = on
+
+
+func damage_numbers_enabled() -> bool:
+	return _numbers.enabled
 
 
 ## True during the short pause of a boss phase change; the app does not advance the sim then.
@@ -159,6 +174,7 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_sfx.enemy_killed()
 		SimEventBuffer.Kind.ENEMY_HIT:
 			_vfx.hit(x, z)
+			_numbers.add_hit(x, z, events.value[i])
 		SimEventBuffer.Kind.SHOT_FIRED:
 			_vfx.muzzle(x, z)
 		SimEventBuffer.Kind.GATE_PASSED:
@@ -180,6 +196,7 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 	match kind:
 		SimEventBuffer.Kind.OBJECT_HIT:
 			_vfx.hit(x, z)
+			_numbers.add_hit(x, z, value)
 			_boss.hit_at(x, z, _world)
 		SimEventBuffer.Kind.SEAL_BROKEN:
 			_vfx.seal_shatter(_gates.span_of_passed(x, ival), z)
