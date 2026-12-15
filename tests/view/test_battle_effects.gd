@@ -93,7 +93,9 @@ func test_soldiers_added_event_drops_in_pillars() -> void:
 	events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, 0.0, 0.0, 2.0, 0)
 	events.push(SimEventBuffer.Kind.SOLDIER_LANDED, 1.0, 0.5, 0.0, 0)
 	events.push(SimEventBuffer.Kind.SOLDIER_LANDED, -1.0, 0.5, 0.0, 0)
-	view.consume_events(events, 0.001)
+	# No time passes, so no muzzle flash left from the running battle expires in the same call and
+	# offsets the count.
+	view.consume_events(events, 0.0)
 	assert_eq(vfx.live_count() - before, 2 + 1, "one pillar per landed soldier, and a ring")
 
 
