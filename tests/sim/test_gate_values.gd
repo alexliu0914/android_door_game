@@ -29,6 +29,15 @@ func test_count_converts_v_by_dps_ratio() -> void:
 	assert_eq(GateValues.plain_amount(_def, COUNT, 0.3, _army()), 9.0)
 
 
+func test_count_scales_by_head_count_when_the_basic_unit_deals_no_damage() -> void:
+	# A unit with damage 0 (allowed by the schema, used by tests that must not kill) has DPS 0;
+	# the DPS ratio would be 0 / 0.
+	var army := _army(0.0, 0.0, 20)
+	army.unit_dps = 0.0
+	assert_eq(GateValues.plain_amount(_def, COUNT, 0.5, army), 10.0)
+	assert_eq(GateValues.plain_amount(_def, COUNT, -0.25, army), -5.0)
+
+
 func test_a_positive_count_is_at_least_one_soldier() -> void:
 	assert_eq(GateValues.plain_amount(_def, COUNT, 0.01, _army()), 1.0)
 

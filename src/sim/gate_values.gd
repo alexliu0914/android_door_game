@@ -66,13 +66,21 @@ static func raw_amount(def: GatesDef, kind: GateEffect.Kind, v: float, army: Arm
 	var step := def.effect_round[kind]
 	match kind:
 		GateEffect.Kind.COUNT:
-			return float(roundi(v * army.field_dps / army.unit_dps))
+			return float(roundi(v * _count_ratio(army)))
 		GateEffect.Kind.MULTIPLY:
 			return snappedf(1.0 + v, step)
 		GateEffect.Kind.RANGE:
 			return def.range_amount
 		_:
 			return snappedf(v * (1.0 + army.bonus(kind)), step)
+
+
+## Soldiers per unit of v: the field's DPS in basic-unit soldiers. A basic unit without damage
+## has no DPS to divide by, so head count stands in for it.
+static func _count_ratio(army: Army) -> float:
+	if army.unit_dps <= 0.0:
+		return float(army.total_soldiers)
+	return army.field_dps / army.unit_dps
 
 
 ## The amount of a plain (single level) gate: at least one rounding step of effect, at least one
