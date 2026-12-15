@@ -23,6 +23,7 @@ static func spawn(s: SimState) -> void:
 	s.boss_prev_z = s.boss_z
 	s.boss_timer = 0.0
 	s.boss_target_x = 0.0
+	s.boss_attack_phase = 0
 	s.events.push(SimEventBuffer.Kind.BOSS_SPAWNED, s.boss_x, s.boss_z, s.boss_max_hp, 0)
 
 
@@ -84,6 +85,7 @@ static func _warn(s: SimState, def: BossDef) -> void:
 	var half := def.width * 0.5
 	var limit := maxf(s.half_lane() - half, 0.0)
 	s.boss_target_x = clampf(s.squad_x, -limit, limit)
+	s.boss_attack_phase = s.boss_phase
 	s.boss_state = State.TELEGRAPH
 	s.boss_timer = def.telegraph[s.boss_phase]
 	s.events.push(
@@ -95,7 +97,7 @@ static func _warn(s: SimState, def: BossDef) -> void:
 ## lands, then it runs on to charge_end_z and turns back.
 static func _charge(s: SimState, def: BossDef) -> void:
 	var front_before := s.boss_z + def.depth * 0.5
-	s.boss_z += def.charge_speed[s.boss_phase] * SimState.DT
+	s.boss_z += def.charge_speed[s.boss_attack_phase] * SimState.DT
 	if front_before < 0.0 and s.boss_z + def.depth * 0.5 >= 0.0:
 		_land(s, def)
 	if s.boss_z >= def.charge_end_z:
@@ -108,9 +110,10 @@ static func _charge(s: SimState, def: BossDef) -> void:
 ## hurt the boss would fight forever. CleanupSim removes them and refills from the reserve.
 static func _land(s: SimState, def: BossDef) -> void:
 	var so := s.soldiers
-	var cap := maxi(1, floori(so.count * def.hit_ratio[s.boss_phase] + 1e-6))
-	var half := def.strip_width[s.boss_phase] * 0.5
-	var hit := []
+	var phase := s.boss_attack_phase
+	var cap := maxi(1, floori(so.count * def.hit_ratio[phase] + 1e-6))
+	var half := def.strip_width[phase] * 0.5
+	var hit: Array[int] = []
 	if not s.invincible:
 		for i in so.count:
 			if (
@@ -127,7 +130,7 @@ static func _land(s: SimState, def: BossDef) -> void:
 	var knocked := mini(hit.size(), cap)
 	for k in knocked:
 		so.hp[hit[k]] = 0.0
-	s.events.push(SimEventBuffer.Kind.BOSS_CHARGE_HIT, s.boss_target_x, 0.0, knocked, s.boss_phase)
+	s.events.push(SimEventBuffer.Kind.BOSS_CHARGE_HIT, s.boss_target_x, 0.0, knocked, phase)
 
 
 ## Moves boss_z towards z by at most `step`; true once there.

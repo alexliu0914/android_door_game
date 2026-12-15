@@ -155,3 +155,22 @@ func _find(ev: SimEventBuffer, kind: SimEventBuffer.Kind) -> int:
 		if ev.kind[i] == kind:
 			return i
 	return -1
+
+
+func test_an_attack_under_way_keeps_the_phase_it_was_warned_in() -> void:
+	# ARCHITECTURE.md 4.10: the attack in progress finishes as warned; the new phase's numbers start
+	# with the next warning. Phase 1 here charges twice as fast with a wider strip.
+	var w := _boss_world(0, {"bosses.bosses.0.phases.1.charge_speed": 40.0})
+	var guarded := SimTestKit.input(0.0, 0, true)
+	_until_state(w, BOSS_STATE.TELEGRAPH, guarded)
+	BossSim.damage(SimTestKit.state(w), 500.0, 0.0, -10.0)
+	assert_eq(w.boss.phase, 1)
+	assert_eq(w.boss.strip_width, 2.0, "the warned strip does not change mid-warning")
+	_until_state(w, BOSS_STATE.CHARGE, guarded)
+	w.step(guarded)
+	var z0 := w.boss.z
+	w.step(guarded)
+	assert_almost_eq(w.boss.z - z0, 20.0 / 60.0, 1e-4, "still the warned phase's speed")
+	assert_eq(w.boss.strip_width, 2.0)
+	_until_state(w, BOSS_STATE.TELEGRAPH, guarded)
+	assert_eq(w.boss.strip_width, 3.0, "the next attack uses the new phase")

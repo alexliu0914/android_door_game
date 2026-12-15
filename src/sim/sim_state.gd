@@ -68,6 +68,9 @@ var boss_prev_z: float = 0.0
 var boss_timer: float = 0.0
 ## Where the telegraphed charge will run, chosen when the warning starts.
 var boss_target_x: float = 0.0
+## Phase whose numbers the attack under way uses: the phase it was warned in, so a phase change
+## mid-attack only takes effect from the next warning.
+var boss_attack_phase: int = 0
 ## Short boosts from supply crates (P3-9): the bonus and the seconds it has left. They add to the
 ## gate bonuses of the same kind and are not limited by their caps.
 var buff_atk: float = 0.0

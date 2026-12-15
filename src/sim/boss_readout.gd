@@ -45,13 +45,18 @@ var width: float:
 var depth: float:
 	get:
 		return _def().depth
-## Where the warned charge will run, and the warned strip's width in the current phase.
+## Where the warned charge will run, and the width of the strip the attack under way (or the
+## next one, between attacks) covers.
 var target_x: float:
 	get:
 		return _state.boss_target_x
 var strip_width: float:
 	get:
-		return _def().strip_width[_state.boss_phase]
+		var attacking := (
+			_state.boss_state == BossSim.State.TELEGRAPH
+			or _state.boss_state == BossSim.State.CHARGE
+		)
+		return _def().strip_width[_state.boss_attack_phase if attacking else _state.boss_phase]
 ## Seconds of warning left while the state is TELEGRAPH.
 var telegraph_left: float:
 	get:

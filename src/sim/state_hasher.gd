@@ -33,6 +33,7 @@ static func _ints(s: SimState) -> PackedInt64Array:
 			int(s.boss_active),
 			s.boss_phase,
 			s.boss_state,
+			s.boss_attack_phase,
 			int(s.boss_started),
 			s.combo,
 			s.best_combo,
