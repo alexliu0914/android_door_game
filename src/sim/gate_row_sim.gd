@@ -180,15 +180,23 @@ static func _try_growth(
 		return pick
 	var candidates := PackedInt32Array()
 	for i in kinds.size():
-		if i != negative and GateValues.can_grow(kinds[i] as GateEffect.Kind):
+		# A negative gate and its raised neighbours keep their values: a ladder starts low and
+		# would undo the raise that pays for standing next to the negative gate.
+		if negative >= 0 and absi(i - negative) <= 1:
+			continue
+		if GateValues.can_grow(kinds[i] as GateEffect.Kind):
 			candidates.append(i)
 	if candidates.is_empty():
 		return pick
 	var index := candidates[s.rng.range_int(GATE, 0, candidates.size() - 1)]
 	var kind := kinds[index] as GateEffect.Kind
 	var v_start := budget * def.growth_start_ratio
-	if kind == GateEffect.Kind.COUNT and s.rng.next_float(GATE) < def.growth_negative_start_chance:
-		v_start = budget * def.negative_value
+	if kind == GateEffect.Kind.COUNT:
+		# A lone gate cannot be avoided, so it never starts negative. The roll is drawn either way
+		# so the random sequence does not depend on the row size.
+		var negative_start := s.rng.next_float(GATE) < def.growth_negative_start_chance
+		if negative_start and kinds.size() >= 2:
+			v_start = budget * def.negative_value
 	var ladder := PackedFloat32Array()
 	if GateValues.build_ladder(def, kind, v_start, budget * def.growth_full_ratio, army, ladder):
 		pick.index = index

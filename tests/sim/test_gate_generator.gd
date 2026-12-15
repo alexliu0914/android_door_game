@@ -216,7 +216,9 @@ func test_growth_ladders_have_the_configured_steps_and_strictly_increase() -> vo
 				for k in range(1, ladder.size()):
 					assert_gt(ladder[k], ladder[k - 1], "ladder %s" % [ladder])
 			assert_lte(grown, 1, "at most one growth gate per row")
-	assert_gt(growth_gates, 250)
+	# Most rows grow one gate. Rows with a negative gate (about 15 percent) may have none: the
+	# negative gate and its raised neighbours never grow, and a big army gets two-gate rows.
+	assert_gt(growth_gates, 200)
 
 
 func test_a_capped_bonus_ladder_stays_strictly_increasing_under_the_cap() -> void:
