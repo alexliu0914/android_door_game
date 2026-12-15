@@ -49,6 +49,32 @@ func test_bullets_fired_at_a_higher_weapon_tier_are_drawn_in_its_look() -> void:
 		assert_almost_eq(b[o + 15], want.b, 1e-4, "bullet %d drawn in look %d" % [i, looks[i]])
 
 
+func test_barrels_are_as_wide_as_the_sim_says_and_explosive_ones_stand_out() -> void:
+	var w := SimTestKit.world({"units.units.0.damage": 0})
+	var crates := SimTestKit.state(w).crates
+	crates.add(-3.0, 0.75, -10.0, 12.0, CrateReward.Kind.NONE, 0.0)
+	crates.add(0.0, 1.5, -10.0, 40.0, CrateReward.Kind.WEAPON, 0.0)
+	var hot := crates.add(3.0, 0.75, -10.0, 9.0, CrateReward.Kind.NONE, 0.0)
+	crates.explosive[hot] = 1
+	var view := CrateView.new()
+	add_child_autofree(view)
+	view.render(w, 1.0)
+	var slots: Array[CrateSlot] = []
+	for child in view.get_children():
+		slots.append(child as CrateSlot)
+	var depth := w.crates.depth
+	assert_almost_eq(slots[0].body_size().x, 1.5 - CrateSlot.SEAM, 1e-5, "sized by half_width")
+	assert_almost_eq(slots[1].body_size().x, 3.0 - CrateSlot.SEAM, 1e-5, "a wider barrel")
+	assert_almost_eq(slots[0].body_size().z, depth, 1e-5)
+	assert_false(slots[0].is_explosive())
+	assert_true(slots[2].is_explosive(), "the explosive barrel is marked")
+	assert_eq(slots[0].label.text, "12", "a plain barrel shows its hit points")
+	assert_eq(slots[1].label.text, "GUN UP", "a reward barrel says what it gives")
+	crates.hp[0] = 7.4
+	view.render(w, 1.0)
+	assert_eq(slots[0].label.text, "8", "hit points count down as it is shot")
+
+
 func _renderers(app: BattleApp) -> Array[EntityRenderer]:
 	var out: Array[EntityRenderer] = []
 	for child in app.get_node("BattleView").get_children():
