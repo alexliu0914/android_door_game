@@ -12,6 +12,9 @@ const MAX_STEPS_PER_FRAME := 8
 const MAX_FRAME_DELTA := 0.25
 
 var game_speed: float = 1.0
+## The player's settings. MainApp hands its own in before adding the scene; on its own the scene
+## uses the defaults.
+var settings := GameSettings.new()
 var invincible: bool = false
 
 var _registry: DataRegistry
@@ -54,7 +57,8 @@ func _ready() -> void:
 		_debug.boss_requested.connect(func() -> void: _queued_boss = true)
 		_debug.stress_toggled.connect(_toggle_stress)
 	get_viewport().size_changed.connect(_update_drag_scale)
-	_update_drag_scale()
+	settings.changed.connect(_apply_settings)
+	_apply_settings()
 	start_run(RunConfig.Mode.BATTLE)
 
 
@@ -123,7 +127,18 @@ func _toggle_stress() -> void:
 	start_run(RunConfig.Mode.BATTLE if stress else RunConfig.Mode.STRESS)
 
 
+## Settings take effect at once, also in the middle of a run. Volume and vibration are global.
+func _apply_settings() -> void:
+	_update_drag_scale()
+	_view.set_damage_numbers(settings.damage_numbers)
+	Haptics.enabled = settings.vibration
+	var master := AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_mute(master, settings.master_volume <= 0.0)
+	AudioServer.set_bus_volume_db(master, linear_to_db(maxf(settings.master_volume, 0.001)))
+
+
+## The camera sets how far a pixel reaches at the squad; sensitivity scales that.
 func _update_drag_scale() -> void:
 	var scale := _view.drag_scale()
 	if scale > 0.0:
-		_input.drag_scale = scale
+		_input.drag_scale = scale * settings.sensitivity
