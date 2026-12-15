@@ -45,6 +45,7 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 	var path := "levels.json: levels[%d]." % i
 	if level.wave_count > 0 and level.wave_first_at >= level.duration:
 		errors.append(path + "waves.first_at: must be before duration")
+	_check_wave_size(r, level, path, errors)
 	# Gate rows must reach the squad before the boss stops the world: a row still on its way
 	# would be removed unseen.
 	var b := r.battle
@@ -62,3 +63,18 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 					)
 				)
 			)
+
+
+## reference_power x ttk / enemy hp is rounded to whole enemies; a quotient near .5 makes the
+## wave size jump by one enemy on the slightest change of any of the three, so it is refused.
+static func _check_wave_size(
+	r: DataRegistry, level: LevelDef, path: String, errors: PackedStringArray
+) -> void:
+	if level.wave_count <= 0 or level.wave_enemy < 0:
+		return
+	var raw := level.reference_power * level.wave_ttk / r.enemies[level.wave_enemy].hp
+	if absf(raw - floorf(raw) - 0.5) < 0.05:
+		var problem := (
+			"the wave size %.2f sits on a rounding edge; move it at least 0.05 away" % raw
+		)
+		errors.append(path + "waves.ttk: " + problem)

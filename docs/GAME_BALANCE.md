@@ -201,7 +201,7 @@ P3 的實作（`data/levels.json`）：
 | `reference_power` | 90 | `hp_scale` 的分母（頂層欄位，所有關卡共用） |
 | `waves.count`／`first_at` | 20／3 s | 波次從 3 秒起平均鋪到 Boss 前：間隔 `(duration − first_at) ÷ count` = 7.35 秒 |
 | `start_power` | 70（文件原定 90） | 開局 3 人的戰力是 90，曲線從 70 起，前期稍微寬鬆；`hp_scale(0)` = 70 ÷ 90 ≈ 0.78 |
-| `waves.enemy`／`ttk` | `grunt`／3.5 s（原定 4） | 一波的總血量 = `expected_power(p) × ttk`，所以一波 `round(90 × 3.5 ÷ 30)` = 10 隻，每隻血量 = 30 × `hp_scale(p)` |
+| `waves.enemy`／`ttk` | `grunt`／3.7 s（原定 4） | 一波的總血量 = `expected_power(p) × ttk`，所以一波 `round(90 × 3.7 ÷ 30)` = `round(11.1)` = 11 隻，每隻血量 = 30 × `hp_scale(p)`。資料驗證拒絕落在 .5 附近（±0.05）的值，否則任一數字微調就會跳一隻 |
 | `waves.spread` | 2 m | 生成在軍團中心左右 2 m 內（站著不動會被正面撞上） |
 | `crates.count`／`first_at`／`interval` | 4／13 s／32 s | 補給箱在 13、45、77、109 秒生成（約 33、65、97、129 秒抵達），錯開門排的抵達時間 |
 | `gate_rows.count`／`first_at`／`interval` | 8／6 s／16 s | 門排在 6、22、…、118 秒生成，約 20 秒後抵達軍團；最後一排在 138 秒抵達，早於 Boss（資料驗證會檢查） |
@@ -254,7 +254,7 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 | --- | --- |
 | `budget.base／end` 0.35／0.15 → 0.8／0.4 | 軍團成長太慢，追不上 20 倍的血量曲線 |
 | `arena.spawn_depth` 2 → 8 m | 一波 12 隻在 0.4 秒內同時撞上 3 人小隊，前期每波都折損一人 |
-| `start_power` 90 → 70、`waves.ttk` 4 → 3.5 | 前期仍常在第一扇門抵達前就崩盤 |
+| `start_power` 90 → 70、`waves.ttk` 4 → 3.5（實為 10.5 隻、進位成 11；之後改寫成 3.7，同樣是 11 隻） | 前期仍常在第一扇門抵達前就崩盤 |
 | 人數門權重 1 → 1.5、倍率門 0.6 → 0.8 | 軍團人數成長看得見（greedy 最高人數中位數 15 → 29） |
 | Boss 寬 2.4 → 3.0 m、預警帶 = 身體寬、`home_z` −14 → −9.5、`boss.ttk` 35 → 25 | 寬隊形只有中間幾欄打得到窄 Boss、霰彈兵打不到，Boss 戰平均拖到 95 秒，部分局永遠打不完 |
 

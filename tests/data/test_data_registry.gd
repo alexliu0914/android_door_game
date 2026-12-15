@@ -149,3 +149,16 @@ func _assert_rejected(docs: Dictionary, expected: String) -> void:
 	for error in registry.errors:
 		found = found or error.begins_with(expected)
 	assert_true(found, "expected an error starting with '%s', got %s" % [expected, registry.errors])
+
+
+func test_the_first_level_sends_waves_of_eleven() -> void:
+	var registry := DataRegistry.load_dir()
+	var level := registry.levels[0]
+	assert_eq(level.wave_size(registry.enemies[level.wave_enemy].hp), 11, "GAME_BALANCE 6")
+
+
+func test_a_wave_size_on_a_rounding_edge_is_rejected() -> void:
+	# 90 x 3.5 / 30 = 10.5: a tiny tweak of any of the three would jump a whole enemy.
+	var docs := _real_docs()
+	docs["levels"]["levels"][0]["waves"]["ttk"] = 3.5
+	_assert_rejected(docs, "levels.json: levels[0].waves.ttk: the wave size")
