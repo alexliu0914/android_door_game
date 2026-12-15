@@ -111,7 +111,8 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 - 每一格需要的傷害 = `growth.hp_per_level × max(1, 生成時的全隊戰力 ÷ growth.reference_power)`。
   `hp_per_level` 是普通步兵一發的傷害，`reference_power` 是開局 3 人的戰力，所以小隊一發跳一格，
   大軍一格要更多發，打滿的時間與軍團大小大致無關（D20）。P3 起再乘上生成當下的 `hp_scale(p)`，讓打門成本跟著敵人血量成長：
-  `level_hp = hp_per_level × max(1, 戰力 ÷ reference_power) × hp_scale(p)`。
+  `level_hp = hp_per_level × max(1, 戰力 ÷ reference_power) × hp_scale(p)`。這裡的戰力不含補給箱的短時加成：
+  加成只有 6 秒，門卻約 20 秒後才抵達。
 - 打滿的成長門價值為 `budget × 1.6`；未打的初始價值為 `budget × 0.3`（或負值）。
 
 ### 5.4 加成上限

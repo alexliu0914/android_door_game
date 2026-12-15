@@ -125,6 +125,12 @@ static func power(s: SimState) -> float:
 	return base_dps(s) * atk_factor(s) * spd_factor(s)
 
 
+## Power from gate bonuses only, without crate boosts: what lasting figures such as a growth
+## gate's cost are based on, since a boost ends long before the gate arrives.
+static func lasting_power(s: SimState) -> float:
+	return base_dps(s) * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus)
+
+
 ## Damage multiplier of every bullet: gate bonus plus crate boost.
 static func atk_factor(s: SimState) -> float:
 	return 1.0 + s.atk_bonus + s.buff_atk

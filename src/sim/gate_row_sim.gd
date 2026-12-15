@@ -115,10 +115,11 @@ static func _aim_army_at(s: SimState, army: GateValues.Army, unit: int) -> void:
 
 ## Damage a growth gate made now needs per level: the base damage of one ordinary soldier's
 ## bullet, more for a stronger army so that a big army does not max a gate in an instant, and
-## scaled by hp_scale(p) like enemy hit points (GAME_BALANCE.md 5.3).
+## scaled by hp_scale(p) like enemy hit points (GAME_BALANCE.md 5.3). Crate boosts do not count:
+## they end long before the gate arrives.
 static func level_hp(s: SimState) -> float:
 	var g := s.registry.gates
-	var army := maxf(1.0, ArmyOps.power(s) / g.growth_reference_power)
+	var army := maxf(1.0, ArmyOps.lasting_power(s) / g.growth_reference_power)
 	return g.growth_hp_per_level * army * s.hp_scale()
 
 
