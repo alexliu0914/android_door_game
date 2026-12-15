@@ -86,3 +86,18 @@ func test_perf_panel_button_is_harmless_before_bind() -> void:
 	assert_eq(buttons.size(), 1)
 	(buttons[0] as Button).pressed.emit()
 	assert_null(panel.get("_monitor"))
+
+
+func test_the_gate_tick_is_spaced_even_when_a_gate_grows_every_frame() -> void:
+	var sfx := SfxPlayer.new()
+	add_child_autofree(sfx)
+	var plays := 0
+	for frame in 30:
+		sfx.gate_grew()
+		sfx.flush(1.0 / 60.0)
+		for player in sfx._tick_players:
+			if player.playing:
+				plays += 1
+				player.stop()
+	# Half a second of growth at 0.07 s apart: 7 or 8 ticks, not 30.
+	assert_between(plays, 6, 9)

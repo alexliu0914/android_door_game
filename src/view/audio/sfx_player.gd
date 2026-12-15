@@ -7,6 +7,9 @@ extends Node
 const POOL_SIZE := 4
 const GATE_POOL_SIZE := 2
 const GUNSHOT_INTERVAL := 0.07
+## A gate that is being shot up grows every few frames; the tick is spaced like the gunshot so it
+## is a rattle, not a buzz.
+const TICK_INTERVAL := 0.07
 const MAX_PITCH_STEPS := 5
 
 var _gun_players: Array[AudioStreamPlayer] = []
@@ -24,6 +27,7 @@ var _land_next: int = 0
 var _grew_this_frame: bool = false
 var _landed_this_frame: bool = false
 var _since_gunshot: float = GUNSHOT_INTERVAL
+var _since_tick: float = TICK_INTERVAL
 var _kills_this_frame: int = 0
 var _shot_this_frame: bool = false
 
@@ -64,7 +68,8 @@ func gate_passed(positive: bool, big: bool) -> void:
 		_bad_next = (_bad_next + 1) % GATE_POOL_SIZE
 
 
-## A growth gate rose a level. Several in one frame play one tick.
+## A growth gate rose a level. Several in one frame play one tick, and ticks are TICK_INTERVAL
+## apart however fast the gate grows.
 func gate_grew() -> void:
 	_grew_this_frame = true
 
@@ -76,6 +81,7 @@ func soldiers_landed() -> void:
 ## Called once per frame after the frame's events were reported.
 func flush(delta: float) -> void:
 	_since_gunshot += delta
+	_since_tick += delta
 	if _shot_this_frame and _since_gunshot >= GUNSHOT_INTERVAL:
 		_since_gunshot = 0.0
 		var gun := _gun_players[_gun_next]
@@ -87,7 +93,8 @@ func flush(delta: float) -> void:
 		_kill_next = (_kill_next + 1) % POOL_SIZE
 		player.pitch_scale = 1.0 + 0.08 * mini(_kills_this_frame - 1, MAX_PITCH_STEPS)
 		player.play()
-	if _grew_this_frame:
+	if _grew_this_frame and _since_tick >= TICK_INTERVAL:
+		_since_tick = 0.0
 		_tick_players[_tick_next].play()
 		_tick_next = (_tick_next + 1) % GATE_POOL_SIZE
 	if _landed_this_frame:
