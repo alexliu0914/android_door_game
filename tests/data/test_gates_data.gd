@@ -64,6 +64,16 @@ func test_gates_without_a_count_weight_are_rejected() -> void:
 	_assert_rejected(docs, "gates.json: effects.count.weight: must be above 0")
 
 
+func test_a_range_amount_off_its_rounding_step_is_rejected() -> void:
+	# The amount is shown as is but applied snapped to the step: 0.01 on a 0.05 step shows +1%
+	# and gives nothing.
+	var docs := _real_docs()
+	docs["gates"]["effects"]["range"]["amount"] = 0.01
+	_assert_rejected(
+		docs, "gates.json: effects.range.amount: must be a whole number of round steps"
+	)
+
+
 func _real_docs() -> Dictionary:
 	var docs := {}
 	for file in DataRegistry.FILES:

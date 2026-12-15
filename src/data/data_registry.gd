@@ -151,6 +151,14 @@ func _check_gates_rules() -> void:
 		"effects.range.amount",
 		"must be <= effects.range.cap"
 	)
+	# Gates apply bonuses snapped to their step, so an amount between steps would show one value
+	# and give another.
+	var steps := g.range_amount / g.effect_round[GateEffect.Kind.RANGE]
+	_require(
+		absf(steps - roundf(steps)) < 1e-4,
+		"effects.range.amount",
+		"must be a whole number of round steps"
+	)
 	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
 		_require(
 			g.effect_round[kind] <= g.effect_cap[kind],
