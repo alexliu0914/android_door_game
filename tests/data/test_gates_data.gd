@@ -74,6 +74,14 @@ func test_a_range_amount_off_its_rounding_step_is_rejected() -> void:
 	)
 
 
+func test_a_bonus_cap_off_its_rounding_step_is_rejected() -> void:
+	# The last gate before the cap is sized to the room left: with a cap of 0.52 on a 0.05 step
+	# it shows +7% and, applied snapped to the step, gives +5%.
+	var docs := _real_docs()
+	docs["gates"]["effects"]["atk"]["cap"] = 0.52
+	_assert_rejected(docs, "gates.json: effects.atk.cap: must be a whole number of round steps")
+
+
 func _real_docs() -> Dictionary:
 	var docs := {}
 	for file in DataRegistry.FILES:

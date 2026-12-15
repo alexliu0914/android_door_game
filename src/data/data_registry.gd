@@ -153,22 +153,34 @@ func _check_gates_rules() -> void:
 	)
 	# Gates apply bonuses snapped to their step, so an amount between steps would show one value
 	# and give another.
-	var steps := g.range_amount / g.effect_round[GateEffect.Kind.RANGE]
 	_require(
-		absf(steps - roundf(steps)) < 1e-4,
+		_is_whole_steps(g.range_amount, g.effect_round[GateEffect.Kind.RANGE]),
 		"effects.range.amount",
 		"must be a whole number of round steps"
 	)
 	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
+		var key: String = GateEffect.Kind.keys()[kind].to_lower()
 		_require(
 			g.effect_round[kind] <= g.effect_cap[kind],
-			"effects.%s.round" % GateEffect.Kind.keys()[kind].to_lower(),
+			"effects.%s.round" % key,
 			"must be <= its cap"
+		)
+		# The last gate before the cap is sized to the room left, which is a whole number of
+		# steps only if the cap is.
+		_require(
+			_is_whole_steps(g.effect_cap[kind], g.effect_round[kind]),
+			"effects.%s.cap" % key,
+			"must be a whole number of round steps"
 		)
 	# COUNT has no cap, so as long as it can be drawn a row never runs out of effects.
 	_require(
 		g.effect_weight[GateEffect.Kind.COUNT] > 0.0, "effects.count.weight", "must be above 0"
 	)
+
+
+static func _is_whole_steps(value: float, step: float) -> bool:
+	var steps := value / step
+	return absf(steps - roundf(steps)) < 1e-4
 
 
 func _require(ok: bool, path: String, problem: String) -> void:
