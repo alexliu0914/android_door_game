@@ -17,6 +17,9 @@ class Army:
 	var unit_dps: float
 	## Field plus reserve; a multiply gate must add at least one of them.
 	var total_soldiers: int
+	## Field plus reserve per unit type. ArmyOps.multiply floors each type on its own, so the
+	## smallest useful multiplier depends on them; empty means one type of total_soldiers.
+	var type_totals := PackedInt32Array()
 	var atk_bonus: float
 	var spd_bonus: float
 	var range_bonus: float
@@ -51,14 +54,33 @@ static func is_available(def: GatesDef, kind: GateEffect.Kind, army: Army) -> bo
 	return remaining_cap(def, kind, army) + EPSILON >= def.effect_round[kind]
 
 
-## Smallest factor, in rounding steps, that adds at least one soldier once the total is floored.
-## Without it a x1.2 gate on 3 soldiers does nothing.
+## Smallest factor, in rounding steps, that adds at least one soldier once each unit type's
+## total is floored, as ArmyOps.multiply does. Without it a x1.2 gate on 3 soldiers does nothing,
+## and neither does x1.2 on 3 riflemen and 3 shotgunners (3.6 floors to 3 for both).
 static func min_multiply(def: GatesDef, army: Army) -> float:
 	var step := def.effect_round[GateEffect.Kind.MULTIPLY]
-	if army.total_soldiers <= 0:
+	var totals := army.type_totals
+	if totals.is_empty():
+		totals = PackedInt32Array([army.total_soldiers])
+	var largest := 0
+	for n in totals:
+		largest = maxi(largest, n)
+	if largest <= 0:
 		return INF
-	var needed := float(army.total_soldiers + 1) / float(army.total_soldiers)
-	return maxf(ceilf(needed / step - EPSILON) * step, 1.0 + step)
+	# The largest group alone gains a soldier at (largest + 1) / largest, so the search ends there.
+	var limit := ceilf(float(largest + 1) / float(largest) / step - EPSILON) * step
+	var m := 1.0 + step
+	while m < limit - EPSILON and _multiply_gain(totals, m) < 1:
+		m += step
+	return snappedf(m, step)
+
+
+## Soldiers ArmyOps.multiply would add with factor m.
+static func _multiply_gain(totals: PackedInt32Array, m: float) -> int:
+	var gain := 0
+	for n in totals:
+		gain += floori(n * m + ArmyOps.MULTIPLY_EPSILON) - n
+	return gain
 
 
 ## Smallest step between two ladder levels and smallest magnitude of a positive gate.

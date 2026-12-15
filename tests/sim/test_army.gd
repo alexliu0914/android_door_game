@@ -201,3 +201,17 @@ func test_the_run_is_lost_only_when_field_and_reserve_are_both_empty() -> void:
 	_kill(w, 0)
 	assert_eq(w.soldier_count, 0)
 	assert_eq(w.phase, SimWorld.Phase.LOST)
+
+
+func test_a_mixed_army_gets_a_multiplier_that_adds_a_soldier() -> void:
+	# PR #3 review: 3 riflemen and 3 scatter gunners total 6, and 7 / 6 rounds up to x1.2, but
+	# ArmyOps.multiply floors each type on its own: 3 x 1.2 = 3.6 -> 3 for both, nobody joins.
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 2)
+	var st := SimTestKit.state(w)
+	ArmyOps.add_soldiers(st, 3, 3)
+	var army := GateRowSim.army_figures(st)
+	var m := GateValues.min_multiply(st.registry.gates, army)
+	var before := ArmyOps.total_soldiers(st)
+	ArmyOps.multiply(st, m)
+	assert_gt(ArmyOps.total_soldiers(st), before, "x%s must add someone" % m)
+	assert_almost_eq(m, 1.4, 1e-5, "the smallest step that does: 3 x 1.4 = 4.2")
