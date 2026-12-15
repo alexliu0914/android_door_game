@@ -34,13 +34,19 @@ func test_squad_stays_inside_lane_after_long_drags() -> void:
 
 
 func test_camera_frames_squad_low_and_spawn_line_above_it() -> void:
+	# P3-12 (D22): the squad sits 15-20% above the bottom edge and the camera looks far up the
+	# lane, so the enemies' spawn line is in the upper third.
 	var camera := _app.get_node("BattleView/Camera3D") as Camera3D
 	var screen := _app.get_viewport().get_visible_rect().size
-	var squad := camera.unproject_position(Vector3.ZERO)
+	var w := _app.world()
+	var centre := Vector3.ZERO
+	for i in w.soldier_count:
+		centre += Vector3(w.soldier_x[i], 0.0, w.soldier_z[i]) / w.soldier_count
+	var squad := camera.unproject_position(centre)
 	var spawn := camera.unproject_position(Vector3(0.0, 0.0, -40.0))
-	assert_false(camera.is_position_behind(Vector3.ZERO))
-	assert_between(squad.y, screen.y * 0.55, screen.y * 0.8, "squad in the lower part")
-	assert_between(spawn.y, 0.0, squad.y, "enemies come from above the squad")
+	assert_false(camera.is_position_behind(centre))
+	assert_between(squad.y, screen.y * 0.8, screen.y * 0.85, "squad in the lowest 15-20%")
+	assert_between(spawn.y, 0.0, screen.y * 0.34, "enemies come from far up the lane")
 	for side in [-4.5, 4.5]:
 		assert_between(camera.unproject_position(Vector3(side, 0.0, 0.0)).x, 0.0, screen.x)
 
