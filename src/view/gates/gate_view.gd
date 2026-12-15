@@ -28,8 +28,6 @@ func render(w: SimWorld, alpha: float) -> void:
 	var kinds := w.gate_effect
 	var values := w.gate_value
 	var growth := w.gate_is_growth
-	var level := w.gate_level
-	var levels := w.gate_levels
 	var progress := w.gate_progress
 	for i in n:
 		_slots[i].show_gate(
@@ -37,8 +35,6 @@ func render(w: SimWorld, alpha: float) -> void:
 			kinds[i],
 			values[i],
 			growth[i],
-			level[i],
-			levels[i],
 			Vector2(x_min[i], x_max[i]),
 			lerpf(prev_z[i], z[i], alpha),
 			progress[i]

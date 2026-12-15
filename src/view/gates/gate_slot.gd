@@ -33,8 +33,6 @@ var _x_min: float = INF
 var _kind: int = -1
 var _value: float = 0.0
 var _growth: bool = false
-var _level: int = -1
-var _levels: int = 0
 var _width: float = 0.0
 var _progress: float = -2.0
 
@@ -52,17 +50,9 @@ func _init() -> void:
 	visible = false
 
 
-## level is the zero-based ladder position; progress is only used by growth gates.
+## progress, how far up its ladder the gate stands, is only used by growth gates.
 func show_gate(
-	row: int,
-	kind: int,
-	value: float,
-	growth: bool,
-	level: int,
-	levels: int,
-	span: Vector2,
-	z: float,
-	progress: float
+	row: int, kind: int, value: float, growth: bool, span: Vector2, z: float, progress: float
 ) -> void:
 	if row != _row or span.x != _x_min:
 		_row = row
@@ -75,19 +65,10 @@ func show_gate(
 		or GateText.is_positive(kind, value) != GateText.is_positive(_kind, _value)
 		or (growth and progress != _progress)
 	)
-	var text_changed := (
-		kind != _kind
-		or value != _value
-		or growth != _growth
-		or level != _level
-		or levels != _levels
-		or width != _width
-	)
+	var text_changed := kind != _kind or value != _value or growth != _growth or width != _width
 	_kind = kind
 	_value = value
 	_growth = growth
-	_level = level
-	_levels = levels
 	_width = width
 	_progress = progress
 	if look_changed:
@@ -124,7 +105,7 @@ func _apply_text() -> void:
 	var value := GateText.value_text(_kind, _value)
 	value_label.text = value
 	value_label.pixel_size = _pixel_size(value.length(), MAX_EM)
-	var caption := GateText.caption_text(_kind, _growth, _level, _levels)
+	var caption := GateText.caption_text(_kind, _growth)
 	caption_label.text = caption
 	caption_label.visible = not caption.is_empty()
 	caption_label.pixel_size = _pixel_size(caption.length(), MAX_EM * 0.6)

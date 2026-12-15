@@ -25,11 +25,13 @@ func test_value_text_for_every_effect_and_sign() -> void:
 	assert_eq(GateText.value_text(GateEffect.Kind.ATK, 0.125), "+12.5%")
 
 
-func test_caption_names_bonuses_and_counts_growth_levels_from_one() -> void:
-	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, false, 0, 1), "")
-	assert_eq(GateText.caption_text(GateEffect.Kind.ATK, false, 0, 1), "ATK")
-	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, true, 0, 5), "Lv 1/5")
-	assert_eq(GateText.caption_text(GateEffect.Kind.SPD, true, 3, 5), "SPD Lv 4/5")
+func test_caption_names_bonuses_and_marks_growth_gates_by_how_to_grow_them() -> void:
+	# D20: a growth gate has up to 100 levels, so the caption tells the player to shoot it and the
+	# big number and the bar show where it stands.
+	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, false), "")
+	assert_eq(GateText.caption_text(GateEffect.Kind.ATK, false), "ATK")
+	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, true), "射擊加碼")
+	assert_eq(GateText.caption_text(GateEffect.Kind.SPD, true), "SPD 射擊加碼")
 
 
 func test_only_a_cost_is_red() -> void:
@@ -74,9 +76,7 @@ func test_every_gate_is_drawn_with_its_text() -> void:
 		shown += 1
 		var kind := w.gate_effect[i]
 		assert_eq(slots[i].value_label.text, GateText.value_text(kind, w.gate_value[i]))
-		var caption := GateText.caption_text(
-			kind, w.gate_is_growth[i], w.gate_level[i], w.gate_levels[i]
-		)
+		var caption := GateText.caption_text(kind, w.gate_is_growth[i])
 		assert_eq(slots[i].caption_label.text, caption)
 		assert_eq(slots[i].caption_label.visible, not caption.is_empty())
 		var centre := (w.gate_x_min[i] + w.gate_x_max[i]) * 0.5
@@ -135,10 +135,10 @@ func test_a_slot_that_shows_another_gate_does_not_keep_the_old_pop() -> void:
 	var slot := GateSlot.new()
 	add_child_autofree(slot)
 	var span := Vector2(-4.5, 0.0)
-	slot.show_gate(1, GateEffect.Kind.COUNT, 5.0, true, 2, 5, span, -3.0, 0.5)
+	slot.show_gate(1, GateEffect.Kind.COUNT, 5.0, true, span, -3.0, 0.5)
 	slot.pop()
 	slot.tick(0.0)
 	assert_gt(slot.scale.x, 1.0, "the grown gate pops")
-	slot.show_gate(2, GateEffect.Kind.COUNT, 3.0, false, 0, 1, span, -40.0, 1.0)
+	slot.show_gate(2, GateEffect.Kind.COUNT, 3.0, false, span, -40.0, 1.0)
 	slot.tick(0.0)
 	assert_eq(slot.scale, Vector3.ONE, "the next row's gate starts without the pop")
