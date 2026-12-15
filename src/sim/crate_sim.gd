@@ -167,16 +167,29 @@ static func _amount(s: SimState, o: ObstaclesDef, kind: int) -> float:
 
 
 static func _draw_reward(s: SimState, o: ObstaclesDef) -> int:
+	var skipped := -1 if _weapon_can_rise(s) else CrateReward.Kind.WEAPON
 	var total := 0.0
-	for w in o.reward_weight:
-		total += w
+	for kind in CrateReward.KIND_COUNT:
+		if kind != skipped:
+			total += o.reward_weight[kind]
 	var roll := s.rng.next_float(GATE) * total
 	var last := CrateReward.Kind.NONE
 	for kind in CrateReward.KIND_COUNT:
-		if o.reward_weight[kind] <= 0.0:
+		if kind == skipped or o.reward_weight[kind] <= 0.0:
 			continue
 		last = kind
 		roll -= o.reward_weight[kind]
 		if roll < 0.0:
 			return kind
 	return last
+
+
+## Whether one more weapon barrel would still raise the weapon when broken: the tiers left, less
+## the weapon barrels already on the lane. Without this a barrel shows an upgrade and gives nothing.
+static func _weapon_can_rise(s: SimState) -> bool:
+	var c := s.crates
+	var left := s.battle.weapon_look.size() - 1 - s.weapon_tier
+	for i in c.count:
+		if c.reward[i] == CrateReward.Kind.WEAPON and c.hp[i] > 0.0:
+			left -= 1
+	return left > 0

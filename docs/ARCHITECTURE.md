@@ -568,6 +568,7 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
 - 血量 = `hp_base × hp_scale(p) × U(1 − hp_spread, 1 + hp_spread)`；前期約 3～15，後期隨 `hp_scale` 到數百。
 - 獎勵：每個木桶依 `reward_chance` 帶獎勵（前 `early_rows` 排必帶），種類依權重：`count`（增援 `ratio × N` 人）、`weapon`（武器升一級）、
   `spd`、`atk`（沿用 P3-9 的短時加成）。打破立刻生效（`CRATE_BROKEN`）。
+  武器剩餘可升的級數扣掉場上還沒打破的武器桶後若為 0，就不再抽 `weapon`（權重視為 0），所以每個武器桶打破時都升得了級。
 - `explosive_chance` 的木桶是炸藥桶（P3-17）：打破時以 `explosion.radius` 範圍、`explosion.damage_seconds × 戰力` 的傷害
   打附近的木桶與敵人，被炸破的炸藥桶在同一步連鎖爆炸（佇列處理，每個木桶最多爆一次）。事件 `EXPLOSION`（x, z, value = 半徑）。
 - **碰撞**：未打破的木桶與士兵重疊（x 方向與 z 方向都重疊）時，該士兵血量歸零（`CleanupSim` 照常補位）。木桶不消失，
