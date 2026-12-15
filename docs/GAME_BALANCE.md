@@ -99,8 +99,11 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 
 ### 5.3 成長門
 
-- 每一級需要的傷害 = `gate_hp_per_step × hp_scale(p)`，所以打門的成本跟著敵人血量同步成長。
-- 初始值：打滿一扇成長門所需的火力，約等於同時段清掉 1.5 波敵人的火力。
+- 階梯是等差數列：從起始值到頂端，每格差一個取整單位（人數 1、倍率 0.1、能力 0.05）。
+  格數超過 `growth.max_levels` 時，每格改跨 `(頂端 − 起始) ÷ (max_levels − 1)` 再向上取到取整單位。
+- 每一格需要的傷害 = `growth.hp_per_level × max(1, 生成時的全隊戰力 ÷ growth.reference_power)`。
+  `hp_per_level` 是普通步兵一發的傷害，`reference_power` 是開局 3 人的戰力，所以小隊一發跳一格，
+  大軍一格要更多發，打滿的時間與軍團大小大致無關（D20）。P3 有 `hp_scale(p)` 後再乘上它，讓打門成本跟著敵人血量成長。
 - 打滿的成長門價值為 `budget × 1.6`；未打的初始價值為 `budget × 0.3`（或負值）。
 
 ### 5.4 加成上限
@@ -122,7 +125,8 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 | `budget.base`／`end`／`rows_to_end` | 0.35／0.15／15 | 預算從第 0 排線性降到第 15 排（P2 沒有關卡進度，以排數代替） |
 | `budget.best_*`／`other_*` | 0.9～1.1／0.6～1.0 | 最好的門與其他門的價值帶 |
 | `budget.negative_chance`／`negative_neighbor`／`negative_value` | 0.15／1.3／−0.3 | 負面門與其鄰門的提高倍數 |
-| `growth.chance`／`steps`／`hp_per_step` | 0.3／5／80 | 成長門機率、階數、每階所需傷害（P2 無 `hp_scale`，先用固定值） |
+| `growth.chance`／`max_levels` | 0.3／100 | 成長門機率；一扇門最多幾格（範圍太大時每格跨大一點） |
+| `growth.hp_per_level`／`reference_power` | 10／90 | 每格的基本傷害（普通步兵一發）；戰力超過 90 時依比例加大（5.3） |
 | `growth.start_ratio`／`full_ratio`／`negative_start_chance` | 0.3／1.6／0.5 | 起始與打滿的價值倍數；起始為負的機率 |
 | `effects.*.weight` | 人數 1、倍率 0.6、ATK 1、SPD 1、RANGE 0.5 | 抽效果的權重 |
 | `effects.*.round` | 1、0.1、0.05、0.05、0.05 | 取整單位 |
