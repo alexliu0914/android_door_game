@@ -1,7 +1,7 @@
 class_name BattleCamera
 extends Camera3D
 ## The battle camera. At rest it frames a small squad low on the screen. A big formation reaches
-## far behind the squad's front (GameDesign 4.2: up to 22 rows of 14), so the camera eases back
+## far behind the squad's front (300 soldiers are 20 rows of up to 15), so the camera eases back
 ## along its own view axis just far enough to keep the whole formation on screen. Pulling back
 ## along the axis keeps the tilt, and shows more of the approaching enemies and gates, not less.
 
