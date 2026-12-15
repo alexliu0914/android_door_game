@@ -30,9 +30,10 @@ func _press(root: Node, text: String) -> void:
 	fail_test("no visible button %s" % text)
 
 
-func _slider(index: int) -> HSlider:
-	var panel := _main.get_node("SettingsPanel")
-	return panel.find_children("*", "HSlider", true, false)[index] as HSlider
+func _step(button_name: String, times: int) -> void:
+	var b := _main.get_node("SettingsPanel").find_child(button_name, true, false) as Button
+	for k in times:
+		b.pressed.emit()
 
 
 func _toggle(text: String) -> CheckButton:
@@ -84,8 +85,8 @@ func test_settings_open_from_the_menu_and_close_again() -> void:
 
 func test_settings_reach_the_battle() -> void:
 	_press(_main.get_node("MainMenu"), "設定")
-	_slider(0).value = 2.0
-	_slider(1).value = 0.5
+	_step("SensitivityUp", 10)
+	_step("VolumeDown", 5)
 	_toggle("震動").button_pressed = false
 	_toggle("傷害數字").button_pressed = false
 	assert_eq(_main.settings.sensitivity, 2.0)
@@ -136,3 +137,32 @@ func test_settings_clamp_and_report_only_real_changes() -> void:
 func test_settings_labels() -> void:
 	assert_eq(SettingsPanel.sensitivity_text(1.5), "靈敏度 1.5×")
 	assert_eq(SettingsPanel.volume_text(0.85), "音量 85%")
+
+
+func test_plus_and_minus_buttons_step_sensitivity_and_volume() -> void:
+	# Phone acceptance: the sliders could not be dragged (with mouse emulation from touch off, a
+	# slider never sees the finger). Plain buttons, like Start and Back that work on the phone,
+	# step each value instead.
+	_press(_main, "設定")
+	await wait_process_frames(2)
+	var panel := _main.get_node("SettingsPanel") as SettingsPanel
+	assert_eq(panel.find_children("*", "HSlider", true, false).size(), 0, "no slider left")
+	_main.settings.sensitivity = 1.0
+	_main.settings.master_volume = 0.5
+	(panel.find_child("SensitivityUp", true, false) as Button).pressed.emit()
+	(panel.find_child("VolumeDown", true, false) as Button).pressed.emit()
+	assert_almost_eq(_main.settings.sensitivity, 1.1, 1e-5)
+	assert_almost_eq(_main.settings.master_volume, 0.4, 1e-5)
+	assert_eq(
+		(
+			panel
+			. find_children("*", "Label", true, false)
+			. filter(func(l: Label) -> bool: return l.text == "靈敏度 1.1×")
+			. size()
+		),
+		1,
+		"the label follows"
+	)
+	for k in 30:
+		(panel.find_child("VolumeDown", true, false) as Button).pressed.emit()
+	assert_eq(_main.settings.master_volume, 0.0, "stops at 0")

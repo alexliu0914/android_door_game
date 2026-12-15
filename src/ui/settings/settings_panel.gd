@@ -2,15 +2,18 @@ class_name SettingsPanel
 extends CanvasLayer
 ## Settings screen (P3-5): drag sensitivity, volume, vibration and damage numbers. Writes
 ## straight into the GameSettings it was opened with; whoever owns them applies the change.
+## Numbers step with − and + buttons, not sliders: project.godot turns mouse emulation from
+## touch off (the battle drag would count twice), and a slider only listens to the mouse, so on
+## the phone it could not be moved. Buttons take the finger.
 
 signal closed
 
 const ROW_FONT := 40
+const SENSITIVITY_STEP := 0.1
+const VOLUME_STEP := 0.1
 
 var _settings: GameSettings
-var _sensitivity: HSlider
 var _sensitivity_label: Label
-var _volume: HSlider
 var _volume_label: Label
 var _vibration: CheckButton
 var _numbers: CheckButton
@@ -33,15 +36,9 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	_sensitivity_label = UiKit.label("", ROW_FONT)
-	box.add_child(_sensitivity_label)
-	_sensitivity = _slider(GameSettings.SENSITIVITY_MIN, GameSettings.SENSITIVITY_MAX, 0.1)
-	_sensitivity.value_changed.connect(_on_sensitivity)
-	box.add_child(_sensitivity)
+	box.add_child(_stepper(_sensitivity_label, "Sensitivity", _step_sensitivity))
 	_volume_label = UiKit.label("", ROW_FONT)
-	box.add_child(_volume_label)
-	_volume = _slider(0.0, 1.0, 0.05)
-	_volume.value_changed.connect(_on_volume)
-	box.add_child(_volume)
+	box.add_child(_stepper(_volume_label, "Volume", _step_volume))
 	_vibration = _toggle("震動", func(on: bool) -> void: _settings.vibration = on)
 	box.add_child(_vibration)
 	_numbers = _toggle("傷害數字", func(on: bool) -> void: _settings.damage_numbers = on)
@@ -54,8 +51,6 @@ func _ready() -> void:
 
 func open(settings: GameSettings) -> void:
 	_settings = settings
-	_sensitivity.set_value_no_signal(settings.sensitivity)
-	_volume.set_value_no_signal(settings.master_volume)
 	_vibration.set_pressed_no_signal(settings.vibration)
 	_numbers.set_pressed_no_signal(settings.damage_numbers)
 	_refresh_labels()
@@ -75,13 +70,14 @@ static func volume_text(v: float) -> String:
 	return "音量 %d%%" % roundi(v * 100.0)
 
 
-func _on_sensitivity(v: float) -> void:
-	_settings.sensitivity = v
+## GameSettings clamps both values to their range.
+func _step_sensitivity(direction: int) -> void:
+	_settings.sensitivity = snappedf(_settings.sensitivity + direction * SENSITIVITY_STEP, 0.01)
 	_refresh_labels()
 
 
-func _on_volume(v: float) -> void:
-	_settings.master_volume = v
+func _step_volume(direction: int) -> void:
+	_settings.master_volume = snappedf(_settings.master_volume + direction * VOLUME_STEP, 0.01)
 	_refresh_labels()
 
 
@@ -90,14 +86,20 @@ func _refresh_labels() -> void:
 	_volume_label.text = volume_text(_settings.master_volume)
 
 
-func _slider(min_value: float, max_value: float, step: float) -> HSlider:
-	var s := HSlider.new()
-	s.min_value = min_value
-	s.max_value = max_value
-	s.step = step
-	s.custom_minimum_size = Vector2(0, 72)
-	s.focus_mode = Control.FOCUS_NONE
-	return s
+## One row: the value's label, then − and + buttons named <prefix>Down and <prefix>Up.
+func _stepper(label: Label, prefix: String, on_step: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	for entry: Array in [["Down", "−", -1], ["Up", "+", 1]]:
+		var b := UiKit.button(entry[1], 56)
+		b.name = prefix + entry[0]
+		b.custom_minimum_size = Vector2(140, 112)
+		var direction: int = entry[2]
+		b.pressed.connect(func() -> void: on_step.call(direction))
+		row.add_child(b)
+	return row
 
 
 func _toggle(text: String, on_toggled: Callable) -> CheckButton:
