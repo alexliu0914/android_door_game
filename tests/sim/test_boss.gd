@@ -72,6 +72,13 @@ func test_a_charge_takes_at_most_a_quarter_of_the_field_front_first() -> void:
 	assert_eq(w.soldier_total, 9)
 
 
+func test_a_charge_takes_at_least_one_soldier_from_a_small_army() -> void:
+	# Otherwise a squad too small to lose a quarter and too weak to hurt the boss fights forever.
+	var w := _boss_world(1)
+	_until_state(w, BOSS_STATE.RETURN)
+	assert_eq(w.soldier_total, 1)
+
+
 func test_leaving_the_warned_strip_avoids_the_charge() -> void:
 	var w := _boss_world(3)
 	_until_state(w, BOSS_STATE.TELEGRAPH)
@@ -90,8 +97,9 @@ func test_invincible_soldiers_shrug_off_a_charge() -> void:
 
 func test_after_a_charge_it_returns_home_and_rests_again() -> void:
 	var w := _boss_world()
-	_until_state(w, BOSS_STATE.RETURN)
-	_until_state(w, BOSS_STATE.IDLE)
+	var guarded := SimTestKit.input(0.0, 0, true)
+	_until_state(w, BOSS_STATE.RETURN, guarded)
+	_until_state(w, BOSS_STATE.IDLE, guarded)
 	assert_almost_eq(w.boss.z, -10.0, 1e-4)
 
 

@@ -103,11 +103,12 @@ static func _charge(s: SimState, def: BossDef) -> void:
 		s.boss_state = State.RETURN
 
 
-## Knocks out soldiers in the warned strip, front rows first, at most hit_ratio of the field
-## (GAME_BALANCE 7). CleanupSim removes them and refills from the reserve as for any death.
+## Knocks out soldiers in the warned strip, front rows first, at most hit_ratio of the field but
+## at least one (GAME_BALANCE 7): without that a squad too small to lose a quarter and too weak to
+## hurt the boss would fight forever. CleanupSim removes them and refills from the reserve.
 static func _land(s: SimState, def: BossDef) -> void:
 	var so := s.soldiers
-	var cap := floori(so.count * def.hit_ratio[s.boss_phase] + 1e-6)
+	var cap := maxi(1, floori(so.count * def.hit_ratio[s.boss_phase] + 1e-6))
 	var half := def.strip_width[s.boss_phase] * 0.5
 	var hit := []
 	if not s.invincible:
