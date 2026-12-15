@@ -149,7 +149,7 @@ P1 實際呼叫的子系統（依上表順序，檔案在 `src/sim/`）：
 | 1 | `SpawnerSim` | `LevelDirector` 的暫代品：依 `data/battle.json` 的 `spawner` 以固定節奏生成普通敵人。P3-2 由 `LevelDirector` 取代 |
 | 2 | `SquadSim` | 套用 `SimInput.lateral`、把軍團限制在跑道內、依固定方陣更新士兵位置；之後重建士兵的分桶 |
 | 3 | `EnemySim` | 敵人推進；接觸士兵就停下近戰；越過底線就移除。之後重建敵人的分桶 |
-| 5 | `WeaponSim` | 士兵開火計時；射程內（子彈路徑上的欄）有敵人才開火 |
+| 5 | `WeaponSim` | 士兵開火計時；冷卻好就開火，不看前方有沒有敵人（D19） |
 | 6 | `ProjectileSim` | 投射物移動、分桶命中判定、扣血 |
 | 8 | `CleanupSim` | 移除血量歸零的敵人與士兵並產生事件；士兵與預備隊都歸零時判定 `LOST` |
 | 8′ | `StressSim` | 只在 `STRESS` 模式：把敵人與投射物補到 `data/battle.json` 的 `stress` 目標數量 |

@@ -33,6 +33,7 @@ func test_added_soldiers_fill_the_field_then_the_reserve() -> void:
 func test_adding_soldiers_reports_one_event_with_the_count_and_type() -> void:
 	var w := SimTestKit.world()
 	w.step(SimTestKit.input(1.5))
+	SimTestKit.drain(w)  # the step's own events (soldiers fire at once, D19)
 	ArmyOps.add_soldiers(SimTestKit.state(w), HEAVY, 4)
 	var events := SimTestKit.drain(w)
 	# One summary event first; SOLDIER_LANDED events (one per newcomer) follow it.

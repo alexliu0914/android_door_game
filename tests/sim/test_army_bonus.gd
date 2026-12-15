@@ -75,11 +75,20 @@ func test_spd_shortens_the_time_between_shots() -> void:
 
 
 func test_range_lets_soldiers_shoot_further() -> void:
+	# Soldiers fire with or without a target (D19), so range shows in what the bullets reach.
 	var far := DUMMY.duplicate()
 	far["battle.arena.spawn_z"] = -12.0
-	assert_eq(_shots_in(far, ATK, 0.0, 2.0), 0, "12 m is beyond the 10 m range")
-	assert_eq(_shots_in(far, RANGE, 0.1, 2.0), 0, "+10% is 11 m, still short")
-	assert_gt(_shots_in(far, RANGE, 0.5, 2.0), 0, "+50% is 15 m")
+	assert_eq(_damage_in(far, 0.0, 2.0), 0.0, "12 m is beyond the 10 m range")
+	assert_eq(_damage_in(far, 0.1, 2.0), 0.0, "+10% is 11 m, still short")
+	assert_gt(_damage_in(far, 0.5, 2.0), 0.0, "+50% is 15 m")
+
+
+func _damage_in(overrides: Dictionary, range_bonus: float, seconds: float) -> float:
+	var w := SimTestKit.world(overrides)
+	_bonus(w, RANGE, range_bonus)
+	w.step(SimTestKit.input(0.0, 1))
+	SimTestKit.run(w, SimTestKit.seconds(seconds))
+	return 100000.0 - w.enemy_hp[0]
 
 
 func test_range_also_carries_the_bullet_that_far() -> void:

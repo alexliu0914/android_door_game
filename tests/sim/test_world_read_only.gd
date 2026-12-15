@@ -72,7 +72,10 @@ func test_drained_events_belong_to_the_caller() -> void:
 	mine.clear()
 	SimTestKit.run(w, 10)
 	assert_eq(w.kills, 1)
-	assert_eq(SimTestKit.drain(w).count, 0, "the world kept its own, empty, buffer")
+	# The world goes on reporting shots (D19) into its own buffer, never into the one it gave away.
+	assert_eq(mine.count, 0, "the drained buffer is the caller's")
+	var later := SimTestKit.drain(w)
+	assert_eq(later.count_of(SimEventBuffer.Kind.ENEMY_KILLED), 0, "the kill was reported once")
 
 
 func _world_with_a_growth_gate() -> SimWorld:

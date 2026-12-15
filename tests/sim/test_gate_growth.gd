@@ -133,8 +133,9 @@ func test_a_negative_growth_gate_shot_up_gives_the_army_its_full_value() -> void
 	shot_up.step(SimTestKit.input())
 	assert_eq(shot_up.gate_count, 0)
 	assert_eq(shot_up.soldier_total, before + 3)
-	# The same gate passed untouched costs three soldiers.
-	var untouched := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 9)
+	# The same gate passed untouched costs three soldiers. Damage 0, because the squad fires in the
+	# same step it reaches the gate (D19) and would otherwise raise it.
+	var untouched := SimTestKit.world({"units.units.0.damage": 0}, RunConfig.Mode.BATTLE, 1, 9)
 	SimTestKit.put_gate(untouched, COUNT, [-3.0, -1.0, 1.0, 3.0], 0.0)
 	untouched.step(SimTestKit.input())
 	assert_eq(untouched.soldier_total, 7)

@@ -43,9 +43,6 @@ var gate_timer: float = 0.0
 var gate_rows_spawned: int = 0
 var pending_gate_rows: int = 0
 var filler_cursor: int = 0
-## Per enemy grid cell, the largest z of a living enemy in that cell or an earlier band of its
-## column (WeaponSim scratch, rebuilt each step).
-var column_front := PackedFloat32Array()
 ## Per enemy, the soldier it touches this step or -1 (EnemySim scratch).
 var enemy_target := PackedInt32Array()
 ## Per enemy, the furthest z it may advance to this step without passing a soldier it would
@@ -120,7 +117,6 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	var z_to := battle.despawn_z + 1.0
 	soldier_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, SoldierStore.CAPACITY)
 	enemy_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, EnemyStore.CAPACITY)
-	column_front.resize(enemy_grid.columns * enemy_grid.bands)
 	enemy_target.resize(EnemyStore.CAPACITY)
 	enemy_stop_z.resize(EnemyStore.CAPACITY)
 	projectile_target.resize(ProjectileStore.CAPACITY)
