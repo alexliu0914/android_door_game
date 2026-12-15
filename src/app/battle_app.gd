@@ -19,6 +19,7 @@ var _seeds := RandomNumberGenerator.new()
 var _accumulator: float = 0.0
 var _queued_spawns: int = 0
 var _queued_gate_row: bool = false
+var _queued_boss: bool = false
 
 @onready var _view: BattleView = $BattleView
 @onready var _input: InputAdapter = $InputAdapter
@@ -45,6 +46,7 @@ func _ready() -> void:
 		_debug.invincible_toggled.connect(func(on: bool) -> void: invincible = on)
 		_debug.spawn_requested.connect(func(n: int) -> void: _queued_spawns += n)
 		_debug.gate_row_requested.connect(func() -> void: _queued_gate_row = true)
+		_debug.boss_requested.connect(func() -> void: _queued_boss = true)
 		_debug.stress_toggled.connect(_toggle_stress)
 	get_viewport().size_changed.connect(_update_drag_scale)
 	_update_drag_scale()
@@ -61,6 +63,7 @@ func start_run(mode: RunConfig.Mode) -> void:
 	_accumulator = 0.0
 	_queued_spawns = 0
 	_queued_gate_row = false
+	_queued_boss = false
 	_events.clear()
 	_perf.reset()
 
@@ -76,9 +79,11 @@ func _process(delta: float) -> void:
 		_sim_input.lateral = _input.consume_lateral_delta(SimWorld.DT)
 		_sim_input.spawn_enemies = _queued_spawns
 		_sim_input.spawn_gate_row = _queued_gate_row
+		_sim_input.skip_to_boss = _queued_boss
 		_sim_input.invincible = invincible
 		_queued_spawns = 0
 		_queued_gate_row = false
+		_queued_boss = false
 		var t0 := Time.get_ticks_usec()
 		_world.step(_sim_input)
 		_perf.add_step(Time.get_ticks_usec() - t0)

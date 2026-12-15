@@ -147,6 +147,15 @@ func test_debug_invincibility_reaches_the_sim() -> void:
 		assert_eq(hp, 100.0)
 
 
+func test_debug_button_skips_to_the_boss() -> void:
+	assert_false(_app.world().boss.active)
+	_app.get_node("DebugMenu").boss_requested.emit()
+	await wait_process_frames(3)
+	assert_eq(_app.world().phase, SimWorld.Phase.BOSS)
+	assert_true(_app.world().boss.active)
+	assert_eq(_app.world().scroll_speed, 0.0)
+
+
 func _drag(dx: float) -> void:
 	var adapter := _app.get_node("InputAdapter") as InputAdapter
 	var drag := InputEventScreenDrag.new()
