@@ -75,7 +75,7 @@ func test_entities_are_batched_not_nodes() -> void:
 
 
 func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:
-	var fail := _app.get_node("FailPanel") as FailPanel
+	var fail := _app.get_node("ResultPanel") as ResultPanel
 	var first_seed := _app.world().run_seed
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
@@ -91,7 +91,7 @@ func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:
 
 
 func test_battlefield_stands_still_after_defeat() -> void:
-	var fail := _app.get_node("FailPanel") as FailPanel
+	var fail := _app.get_node("ResultPanel") as ResultPanel
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
 	await wait_until(func() -> bool: return fail.visible, 30.0)

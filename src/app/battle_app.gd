@@ -1,8 +1,12 @@
 class_name BattleApp
 extends Node3D
 ## Root of scenes/battle.tscn. Owns the run: loads data, creates the SimWorld, steps it on a
-## fixed 1/60 s clock (ARCHITECTURE.md 4.1), and connects view, HUD, defeat screen and debug
-## menu. A new run, after defeat or when switching to the stress test, gets a fresh seed.
+## fixed 1/60 s clock (ARCHITECTURE.md 4.1), and connects view, HUD, result screen and debug
+## menu. A new run, after the result screen or when switching to the stress test, gets a fresh
+## seed. Runs on its own or under MainApp, which listens to menu_requested.
+
+## The result screen's main-menu button was pressed.
+signal menu_requested
 
 const MAX_STEPS_PER_FRAME := 8
 const MAX_FRAME_DELTA := 0.25
@@ -24,7 +28,7 @@ var _queued_boss: bool = false
 @onready var _view: BattleView = $BattleView
 @onready var _input: InputAdapter = $InputAdapter
 @onready var _hud: BattleHud = $BattleHud
-@onready var _fail: FailPanel = $FailPanel
+@onready var _result: ResultPanel = $ResultPanel
 @onready var _debug: DebugMenu = $DebugMenu
 @onready var _overlay: DebugOverlay = $DebugOverlay
 
@@ -40,7 +44,8 @@ func _ready() -> void:
 		return
 	_seeds.randomize()
 	_hud.stress_toggled.connect(_toggle_stress)
-	_fail.restart_requested.connect(func() -> void: start_run(RunConfig.Mode.BATTLE))
+	_result.restart_requested.connect(func() -> void: start_run(RunConfig.Mode.BATTLE))
+	_result.menu_requested.connect(func() -> void: menu_requested.emit())
 	if is_instance_valid(_debug):
 		_debug.speed_selected.connect(func(s: float) -> void: game_speed = s)
 		_debug.invincible_toggled.connect(func(on: bool) -> void: invincible = on)
@@ -53,13 +58,15 @@ func _ready() -> void:
 	start_run(RunConfig.Mode.BATTLE)
 
 
+## A new run with a new seed, on the level of the run before (the first level at startup).
 func start_run(mode: RunConfig.Mode) -> void:
-	_world = SimWorld.new(RunConfig.new(_seeds.randi(), mode), _registry)
+	var level_id := _world.level.level_id if _world != null else ""
+	_world = SimWorld.new(RunConfig.new(_seeds.randi(), mode, 0, level_id), _registry)
 	_view.bind(_world)
 	_hud.bind(_world, _perf)
 	if is_instance_valid(_debug):
 		_debug.bind(_perf, _world)
-	_fail.visible = false
+	_result.visible = false
 	_accumulator = 0.0
 	_queued_spawns = 0
 	_queued_gate_row = false
@@ -104,8 +111,9 @@ func _process(delta: float) -> void:
 	_hud.refresh()
 	if is_instance_valid(_debug):
 		_debug.refresh(game_speed)
-	if _world.phase == SimWorld.Phase.LOST and not _fail.visible:
-		_fail.show_result(_world)
+	var over := _world.phase == SimWorld.Phase.LOST or _world.phase == SimWorld.Phase.WON
+	if over and not _result.visible:
+		_result.show_result(_world, menu_requested.get_connections().size() > 0)
 
 
 func _toggle_stress() -> void:

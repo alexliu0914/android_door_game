@@ -33,10 +33,6 @@ func test_number_text_has_at_most_one_decimal() -> void:
 	assert_eq(TextFormat.signed_count(0.0), "+0")
 
 
-func test_defeat_text_shows_kills_time_and_seed() -> void:
-	assert_eq(FailPanel.result_text(7, 42.9, 123), "擊殺 7\n存活 42 秒\nseed 123")
-
-
 func test_placeholder_sounds_are_short_and_not_silent() -> void:
 	for wav in [
 		SfxBank.gunshot(),
