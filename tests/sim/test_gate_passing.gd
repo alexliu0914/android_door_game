@@ -140,6 +140,14 @@ func test_a_multiply_gate_survives_float32_storage_of_its_factor() -> void:
 	assert_eq(w2.soldier_total, 63)
 
 
+func test_a_count_gate_applies_the_number_it_shows_whatever_the_rounding_step() -> void:
+	# COUNT is generated as whole soldiers; with count.round 10, snapping +1 to the step gave 0.
+	var w := SimTestKit.world({"gates.effects.count.round": 10}, RunConfig.Mode.BATTLE, 1, 4)
+	SimTestKit.put_gate(w, COUNT, [1.0])
+	w.step(SimTestKit.input())
+	assert_eq(w.soldier_total, 6)
+
+
 func test_bonus_gates_add_to_the_team_bonuses() -> void:
 	var w := SimTestKit.world()
 	SimTestKit.put_gate(w, ATK, [0.5], 0.0, Vector2(-4.5, 4.5), 0)

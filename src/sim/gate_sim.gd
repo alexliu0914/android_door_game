@@ -86,9 +86,14 @@ static func _beats(
 
 static func _apply(s: SimState, i: int) -> void:
 	var g := s.gates
-	# Gate values are whole rounding steps; the float32 ladder stores x1.3 as 1.2999999523, and
-	# 30 soldiers x that floors to 38. Snapping restores the step before it is applied.
-	var value := snappedf(g.value(i), s.registry.gates.effect_round[g.effect[i]])
+	# The float32 ladder stores x1.3 as 1.2999999523, and 30 soldiers x that floors to 38, so
+	# fractional values are snapped back to their step. COUNT is generated as whole soldiers, not
+	# in steps, so it is only rounded to the nearest soldier.
+	var value := g.value(i)
+	if g.effect[i] == GateEffect.Kind.COUNT:
+		value = roundf(value)
+	else:
+		value = snappedf(value, s.registry.gates.effect_round[g.effect[i]])
 	match g.effect[i]:
 		GateEffect.Kind.COUNT:
 			if value > 0.0:
