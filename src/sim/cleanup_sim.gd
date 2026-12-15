@@ -29,6 +29,12 @@ static func run(s: SimState) -> void:
 			_replace_or_remove(s, i)
 		i -= 1
 	s.peak_soldiers = maxi(s.peak_soldiers, ArmyOps.total_soldiers(s))
+	# A boss that died this step wins the run even if the army fell in the same step.
+	if s.boss_active and s.boss_hp <= 0.0:
+		s.boss_active = false
+		s.phase = SimWorld.Phase.WON
+		s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.boss_x, s.boss_z, 0.0, SimWorld.Phase.WON)
+		return
 	if so.count == 0 and ArmyOps.reserve_total(s) == 0:
 		s.phase = SimWorld.Phase.LOST
 		s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.squad_x, 0.0, 0.0, SimWorld.Phase.LOST)

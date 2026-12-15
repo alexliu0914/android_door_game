@@ -91,6 +91,10 @@ var level: LevelReadout:
 var crates: CrateReadout:
 	get:
 		return _crates
+## The boss of the level's final fight.
+var boss: BossReadout:
+	get:
+		return _boss
 var pending_spawns: int:
 	get:
 		return _state.pending_spawns
@@ -240,6 +244,7 @@ var gate_progress: PackedFloat32Array:
 var _state: SimState
 var _level: LevelReadout
 var _crates: CrateReadout
+var _boss: BossReadout
 
 
 func _init(config: RunConfig, registry: DataRegistry) -> void:
@@ -247,6 +252,7 @@ func _init(config: RunConfig, registry: DataRegistry) -> void:
 	_state = SimState.new(config, registry)
 	_level = LevelReadout.new(_state)
 	_crates = CrateReadout.new(_state)
+	_boss = BossReadout.new(_state)
 	var b := registry.battle
 	var start := b.stress_soldiers
 	if config.mode == RunConfig.Mode.BATTLE:
@@ -268,6 +274,7 @@ func step(input: SimInput) -> void:
 	LevelDirector.run(s, input)
 	SquadSim.run(s, input)
 	EnemySim.run(s)
+	BossSim.run(s)
 	WeaponSim.run(s)
 	ProjectileSim.run(s)
 	GateSim.run(s)

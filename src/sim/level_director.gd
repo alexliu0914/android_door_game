@@ -53,3 +53,4 @@ static func start_boss(s: SimState) -> void:
 	var c := s.crates
 	while c.count > 0:
 		c.remove(c.count - 1)
+	BossSim.spawn(s)

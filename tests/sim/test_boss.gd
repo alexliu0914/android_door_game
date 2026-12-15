@@ -1,0 +1,149 @@
+extends GutTest
+## The simplified boss (P3-3, GAME_DESIGN 7, GAME_BALANCE 7, ARCHITECTURE.md 4.10): it walks in,
+## warns before every charge (at least 0.8 s), the charge only hurts soldiers in the warned strip
+## and takes at most a quarter of the field, it changes phase at its threshold and its death wins.
+## Test boss: 2 x 1 m, home z -10, 10 m/s in and out, phase 0 warns 1.0 s then charges at 20 m/s
+## after 2 s of rest, phase 1 (below 50%) warns 0.8 s with a 3 m strip. Hit points 90 x 10 = 900.
+
+const BOSS_STATE := BossSim.State
+
+
+func _boss_world(extra_soldiers: int = 0, overrides: Dictionary = {}) -> SimWorld:
+	var o := {"units.units.0.damage": 0}
+	o.merge(overrides, true)
+	var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 1, extra_soldiers)
+	var input := SimInput.new()
+	input.skip_to_boss = true
+	w.step(input)
+	return w
+
+
+func _until_state(w: SimWorld, state: int, input: SimInput = null, limit: int = 2000) -> int:
+	var each := SimInput.new() if input == null else input
+	for k in limit:
+		if w.boss.state == state:
+			return k
+		w.step(each)
+	return -1
+
+
+func test_the_boss_appears_with_the_fight() -> void:
+	var w := _boss_world()
+	assert_true(w.boss.active)
+	assert_eq(w.boss.max_hp, 900.0, "end_power x ttk")
+	assert_eq(w.boss.hp, 900.0)
+	assert_eq(w.boss.phase, 0)
+	assert_eq(w.boss.phase_count, 2)
+	assert_eq(w.boss.state, BOSS_STATE.ENTER)
+	assert_almost_eq(w.boss.z, -30.0, 0.2, "enters from the spawn line")
+	assert_eq(SimTestKit.drain(w).count_of(SimEventBuffer.Kind.BOSS_SPAWNED), 1)
+
+
+func test_it_walks_to_its_home_and_rests() -> void:
+	var w := _boss_world()
+	var steps := _until_state(w, BOSS_STATE.IDLE)
+	# 20 m at 10 m/s.
+	assert_almost_eq(steps / 60.0, 2.0, 0.1)
+	assert_almost_eq(w.boss.z, -10.0, 1e-4)
+
+
+func test_every_charge_is_warned_at_the_squad_for_long_enough() -> void:
+	var w := _boss_world()
+	var input := SimTestKit.input(0.01)
+	_until_state(w, BOSS_STATE.TELEGRAPH, input)
+	var ev := SimTestKit.drain(w)
+	var i := _find(ev, SimEventBuffer.Kind.BOSS_TELEGRAPH)
+	assert_gte(i, 0)
+	assert_gte(ev.value[i], 0.8, "GAME_DESIGN 7: warning of 0.8 s or more")
+	assert_almost_eq(ev.x[i], w.squad_x, 0.02, "aimed where the squad stood")
+	assert_almost_eq(w.boss.target_x, ev.x[i], 1e-5)
+	var warned := _until_state(w, BOSS_STATE.CHARGE)
+	assert_almost_eq(warned / 60.0, 1.0, 0.05)
+	assert_almost_eq(w.boss.x, w.boss.target_x, 1e-4, "slid onto the line it warned")
+
+
+func test_a_charge_takes_at_most_a_quarter_of_the_field_front_first() -> void:
+	var w := _boss_world(11)
+	_until_state(w, BOSS_STATE.RETURN)
+	var ev := SimTestKit.drain(w)
+	var i := _find(ev, SimEventBuffer.Kind.BOSS_CHARGE_HIT)
+	assert_gte(i, 0)
+	assert_eq(ev.value[i], 3.0, "floor(12 x 0.25)")
+	assert_eq(w.soldier_total, 9)
+
+
+func test_leaving_the_warned_strip_avoids_the_charge() -> void:
+	var w := _boss_world(3)
+	_until_state(w, BOSS_STATE.TELEGRAPH)
+	# The strip is 2 m wide around the squad; step 4 m aside within the warning.
+	var dodge := SimTestKit.input(4.0 / 30.0)
+	SimTestKit.run(w, 30, dodge)
+	_until_state(w, BOSS_STATE.RETURN)
+	assert_eq(w.soldier_total, 4)
+
+
+func test_invincible_soldiers_shrug_off_a_charge() -> void:
+	var w := _boss_world(11)
+	_until_state(w, BOSS_STATE.RETURN, SimTestKit.input(0.0, 0, true))
+	assert_eq(w.soldier_total, 12)
+
+
+func test_after_a_charge_it_returns_home_and_rests_again() -> void:
+	var w := _boss_world()
+	_until_state(w, BOSS_STATE.RETURN)
+	_until_state(w, BOSS_STATE.IDLE)
+	assert_almost_eq(w.boss.z, -10.0, 1e-4)
+
+
+func test_bullets_hit_the_boss() -> void:
+	var w := _boss_world(0, {"units.units.0.damage": 10, "units.units.0.range": 30.0})
+	_until_state(w, BOSS_STATE.IDLE)
+	var hp := w.boss.hp
+	SimTestKit.run(w, SimTestKit.seconds(1.0))
+	assert_lt(w.boss.hp, hp)
+	assert_gt(SimTestKit.drain(w).count_of(SimEventBuffer.Kind.OBJECT_HIT), 0)
+
+
+func test_below_its_threshold_it_moves_to_the_next_phase() -> void:
+	var w := _boss_world()
+	var st := SimTestKit.state(w)
+	BossSim.damage(st, 449.0, 0.0, -10.0)
+	assert_eq(w.boss.phase, 0)
+	BossSim.damage(st, 2.0, 0.0, -10.0)
+	assert_eq(w.boss.phase, 1)
+	var ev := SimTestKit.drain(w)
+	var i := _find(ev, SimEventBuffer.Kind.BOSS_PHASE_CHANGED)
+	assert_eq(ev.ival[i], 1)
+	_until_state(w, BOSS_STATE.TELEGRAPH)
+	ev = SimTestKit.drain(w)
+	i = _find(ev, SimEventBuffer.Kind.BOSS_TELEGRAPH)
+	assert_almost_eq(ev.value[i], 0.8, 1e-5, "phase 1 warns 0.8 s")
+	assert_eq(w.boss.strip_width, 3.0)
+
+
+func test_killing_the_boss_wins_the_run() -> void:
+	var w := _boss_world()
+	BossSim.damage(SimTestKit.state(w), 900.0, 0.0, -10.0)
+	w.step(SimInput.new())
+	assert_eq(w.phase, SimWorld.Phase.WON)
+	assert_false(w.boss.active)
+	var ev := SimTestKit.drain(w)
+	var i := _find(ev, SimEventBuffer.Kind.RUN_ENDED)
+	assert_eq(ev.ival[i], SimWorld.Phase.WON)
+	var steps := w.step_index
+	w.step(SimInput.new())
+	assert_eq(w.step_index, steps, "a won run does not change")
+
+
+func test_the_army_can_still_lose_during_the_boss_fight() -> void:
+	var w := _boss_world(0, {"enemies.enemies.0.melee_dps": 1000.0})
+	w.step(SimTestKit.input(0.0, 3))
+	SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.phase == SimWorld.Phase.LOST)
+	assert_eq(w.phase, SimWorld.Phase.LOST)
+
+
+func _find(ev: SimEventBuffer, kind: SimEventBuffer.Kind) -> int:
+	for i in ev.count:
+		if ev.kind[i] == kind:
+			return i
+	return -1

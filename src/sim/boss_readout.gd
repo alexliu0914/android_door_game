@@ -1,0 +1,74 @@
+class_name BossReadout
+extends RefCounted
+## Read-only view of the boss (SimWorld.boss). Getters only.
+
+## On the field: from the boss fight's start until it dies.
+var active: bool:
+	get:
+		return _state.boss_active
+var hp: float:
+	get:
+		return _state.boss_hp
+var max_hp: float:
+	get:
+		return _state.boss_max_hp
+## 0-based; phase k + 1 starts below phase_thresholds[k] of max_hp.
+var phase: int:
+	get:
+		return _state.boss_phase
+var phase_count: int:
+	get:
+		return _def().phase_count()
+## Fractions of max_hp where the phases change, for the health bar's marks.
+var phase_thresholds: PackedFloat32Array:
+	get:
+		return _def().phase_thresholds.duplicate()
+## BossSim.State.
+var state: int:
+	get:
+		return _state.boss_state
+var x: float:
+	get:
+		return _state.boss_x
+var z: float:
+	get:
+		return _state.boss_z
+var prev_x: float:
+	get:
+		return _state.boss_prev_x
+var prev_z: float:
+	get:
+		return _state.boss_prev_z
+var width: float:
+	get:
+		return _def().width
+var depth: float:
+	get:
+		return _def().depth
+## Where the warned charge will run, and the warned strip's width in the current phase.
+var target_x: float:
+	get:
+		return _state.boss_target_x
+var strip_width: float:
+	get:
+		return _def().strip_width[_state.boss_phase]
+## Seconds of warning left while the state is TELEGRAPH.
+var telegraph_left: float:
+	get:
+		return _state.boss_timer if _state.boss_state == BossSim.State.TELEGRAPH else 0.0
+var display_name: String:
+	get:
+		return _def().display_name
+var label: String:
+	get:
+		return _def().label
+
+var _state: SimState
+
+
+func _init(state: SimState) -> void:
+	_state = state
+
+
+func _def() -> BossDef:
+	return _state.boss_def()

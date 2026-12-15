@@ -472,12 +472,14 @@ Boss 只有一隻，不放進 `EnemyStore`：它的半徑遠大於一般敵人�
 | `CHARGE` | 以 `charge_speed` 往 +z 衝；Boss 前緣越過 `z = 0`（軍團前緣）的那一步結算命中，衝到 `charge_end_z` 後進 `RETURN` |
 | `RETURN` | 以 `return_speed` 退回 `home_z`，回到 `IDLE` |
 
-- 衝撞命中：場上 `|士兵 x − boss_target_x| ≤ strip_width ÷ 2 + 士兵半徑` 的士兵，由前排往後最多 `ceil(場上人數 × hit_ratio)` 名
+- 衝撞命中：場上 `|士兵 x − boss_target_x| ≤ strip_width ÷ 2 + 士兵半徑` 的士兵，由前排往後最多 `floor(場上人數 × hit_ratio)` 名
   血量歸零（`hit_ratio` 資料上限 0.25，`GAME_BALANCE.md` 第 7 節），由 `CleanupSim` 照常補位。無敵時不命中。
   命中只看橫向，所以在預警時間內把軍團移出預警帶就完全不受傷。
 - 階段：`boss_hp ≤ boss_max_hp × phase_thresholds[k]` 時 `boss_phase` 變成 `k + 1`；每個階段有自己的 `telegraph`、`cooldown`、
   `charge_speed`、`strip_width`、`hit_ratio`。正在進行的攻擊照舊做完，下一次攻擊用新階段的數值。
-- 血量 = `end_power × boss.ttk`（`levels.json` 的關卡欄位）。血量歸零時 `phase = WON`。
+- 血量 = `end_power × boss.ttk`（`levels.json` 的關卡欄位）。血量歸零時 `CleanupSim` 把 `phase` 設成 `WON`
+  （同一步軍團也全滅時算勝利），產生 `RUN_ENDED`（x, z = Boss 位置）。
+- Boss 從 `min(spawn_z, home_z − depth)` 進場；預警期間以「剩餘時間內剛好抵達」的比例橫移到 `boss_target_x`。
 - Boss 是吃子彈的物件之一（見下），範圍為 `boss_x ± width ÷ 2`、`boss_z ± depth ÷ 2`。
 
 **吃子彈的物件（`ProjectileSim`）**
