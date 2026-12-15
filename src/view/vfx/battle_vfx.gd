@@ -1,9 +1,10 @@
 class_name BattleVfx
 extends Node3D
 ## The short effects of a battle (GAME_DESIGN.md 10): muzzle flashes, hit sparks, gate shards,
-## landing pillars and rings. Each kind is one PopPool, created once in _ready. A per-frame cap
-## on muzzle flashes and sparks keeps a 300-soldier volley from flooding the pools; past it the
-## extra ones add nothing a player can see. Colours and sizes here are placeholders for P7.
+## landing pillars and rings, and explosions. Each kind is one PopPool, created once in _ready.
+## A per-frame cap on muzzle flashes, sparks and blasts keeps a 300-soldier volley or a chain of
+## barrels from flooding the pools; past it the extra ones add nothing a player can see. Colours
+## and sizes here are placeholders for P7.
 
 const MUZZLE_CAPACITY := 256
 const MUZZLE_PER_FRAME := 48
@@ -12,12 +13,18 @@ const SPARK_CAPACITY := 384
 const SPARK_HITS_PER_FRAME := 12
 const SPARKS_PER_HIT := 2
 const SPARK_LIFE := 0.2
-const SHARD_CAPACITY := 128
+const SHARD_CAPACITY := 192
 const SHARD_COUNT := 16
 const SHARD_LIFE := 0.7
 const PILLAR_CAPACITY := 24
 const PILLARS_PER_FRAME := 10
-const RING_CAPACITY := 8
+const RING_CAPACITY := 16
+const FIREBALL_CAPACITY := 8
+## A chain of explosive barrels can go off in one step; past this many in one frame the extra
+## blasts add nothing a player can see.
+const EXPLOSIONS_PER_FRAME := 3
+const EXPLOSION_SHARDS := 18
+const EXPLOSION_LIFE := 0.45
 const MUZZLE_COLOR := Color(1.0, 0.88, 0.4, 1.0)
 const SPARK_COLOR := Color(1.0, 0.95, 0.6, 1.0)
 const GOOD_COLOR := Color(0.35, 0.65, 1.0, 0.9)
@@ -29,15 +36,19 @@ const DUD_SHARDS := 5
 const CRATE_SHARDS := 12
 const BOSS_SHARDS := 48
 const BOSS_COLOR := Color(1.0, 0.8, 0.3, 1.0)
+const FIRE_COLOR := Color(1.0, 0.55, 0.15, 1.0)
+const BLAST_COLOR := Color(1.0, 0.85, 0.5, 0.9)
 
 var _muzzle: PopPool
 var _sparks: PopPool
 var _shards: PopPool
 var _pillars: PopPool
 var _rings: PopPool
+var _fireballs: PopPool
 var _muzzles_this_frame: int = 0
 var _hits_this_frame: int = 0
 var _pillars_this_frame: int = 0
+var _explosions_this_frame: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -55,6 +66,10 @@ func _ready() -> void:
 	torus.rings = 20
 	torus.ring_segments = 6
 	_rings = _pool(torus, add, RING_CAPACITY, 0.0)
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	_fireballs = _pool(sphere, add, FIREBALL_CAPACITY, 0.0)
 
 
 ## Pass the soldier's position; the flash sits at the muzzle, in front of the body.
@@ -108,6 +123,29 @@ func boss_burst(x: float, z: float, width: float) -> void:
 		_rings.spawn(Vector3(x, 0.5 + k, z), Vector3.ZERO, 0.7, size, 3.5, BOSS_COLOR)
 
 
+## An explosive barrel went off: a fireball, a shockwave ring that ends at the blast radius, and
+## burning debris.
+func explosion(x: float, z: float, radius: float) -> void:
+	if _explosions_this_frame >= EXPLOSIONS_PER_FRAME:
+		return
+	_explosions_this_frame += 1
+	var r := maxf(radius, 0.5)
+	var pos := Vector3(x, 0.4, z)
+	_fireballs.spawn(pos, Vector3.ZERO, 0.3, Vector2(r * 0.8, r * 0.8), 1.6, FIRE_COLOR)
+	# The torus is 1 m across at scale 1: start at a quarter of the blast, end at its edge.
+	var ring := Vector2(r * 0.5, 2.0)
+	_rings.spawn(Vector3(x, 0.15, z), Vector3.ZERO, EXPLOSION_LIFE, ring, 4.0, BLAST_COLOR)
+	_radial(pos, EXPLOSION_SHARDS, r * 2.5, FIRE_COLOR, 0.28)
+
+
+func _radial(pos: Vector3, count: int, speed: float, color: Color, size: float) -> void:
+	for k in count:
+		var a := _rng.randf() * TAU
+		var sp := _rng.randf_range(0.4, 1.0) * speed
+		var v := Vector3(cos(a) * sp, _rng.randf_range(3.0, 7.0), sin(a) * sp)
+		_shards.spawn(pos, v, SHARD_LIFE, Vector2(size, size), 0.3, color)
+
+
 func _shatter(span: Vector2, z: float, color: Color, count: int, size: float) -> void:
 	var centre := (span.x + span.y) * 0.5
 	for k in count:
@@ -143,12 +181,13 @@ func update(delta: float) -> void:
 	_muzzles_this_frame = 0
 	_hits_this_frame = 0
 	_pillars_this_frame = 0
+	_explosions_this_frame = 0
 	for pool: PopPool in _all_pools():
 		pool.update(delta)
 
 
 func _all_pools() -> Array[PopPool]:
-	return [_muzzle, _sparks, _shards, _pillars, _rings]
+	return [_muzzle, _sparks, _shards, _pillars, _rings, _fireballs]
 
 
 func _pool(mesh: Mesh, material: Material, capacity: int, gravity: float) -> PopPool:

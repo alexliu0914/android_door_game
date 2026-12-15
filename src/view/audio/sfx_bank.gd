@@ -151,6 +151,23 @@ static func boom() -> AudioStreamWAV:
 	return _to_wav(samples)
 
 
+## Long low blast with a noisy crack on top: an explosive barrel went off (P3-17).
+static func explosion() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 43
+	var samples := _blank(0.5)
+	var phase := 0.0
+	var noise := 0.0
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		phase += TAU * lerpf(90.0, 30.0, t / 0.5) / MIX_RATE
+		# Low-passed noise for the rumble, so it booms rather than hisses.
+		noise = lerpf(noise, rng.randf_range(-1.0, 1.0), 0.15)
+		var crack := rng.randf_range(-1.0, 1.0) * exp(-t * 60.0)
+		samples[i] = (0.6 * sin(phase) + 1.2 * noise) * exp(-t * 5.0) + 0.5 * crack
+	return _to_wav(samples)
+
+
 ## Rising four-note fanfare: the boss is down.
 static func victory() -> AudioStreamWAV:
 	var samples := _blank(0.3)

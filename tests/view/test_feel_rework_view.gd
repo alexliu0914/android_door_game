@@ -75,6 +75,28 @@ func test_barrels_are_as_wide_as_the_sim_says_and_explosive_ones_stand_out() -> 
 	assert_eq(slots[0].label.text, "8", "hit points count down as it is shot")
 
 
+func test_an_explosion_bursts_at_its_radius_without_adding_nodes() -> void:
+	var app := BATTLE_SCENE.instantiate() as BattleApp
+	add_child_autofree(app)
+	await wait_process_frames(3)
+	var view := app.get_node("BattleView") as BattleView
+	var vfx := app.get_node("BattleView/Vfx") as BattleVfx
+	var nodes_before := _count_nodes(app)
+	vfx.update(5.0)
+	var events := SimEventBuffer.new()
+	events.push(SimEventBuffer.Kind.EXPLOSION, 1.0, -8.0, 2.5, 0)
+	view.consume_events(events, 0.001)
+	assert_gte(vfx.live_count(), BattleVfx.EXPLOSION_SHARDS, "a fireball, a ring and debris")
+	events.clear()
+	for k in BattleVfx.EXPLOSIONS_PER_FRAME + 4:
+		events.push(SimEventBuffer.Kind.EXPLOSION, 0.5 * k, -8.0, 2.5, 0)
+	vfx.update(5.0)
+	view.consume_events(events, 0.001)
+	var most := BattleVfx.EXPLOSIONS_PER_FRAME * (BattleVfx.EXPLOSION_SHARDS + 2)
+	assert_lte(vfx.live_count(), most, "a chain reaction is capped per frame")
+	assert_eq(_count_nodes(app), nodes_before, "explosions come from the pools")
+
+
 func _renderers(app: BattleApp) -> Array[EntityRenderer]:
 	var out: Array[EntityRenderer] = []
 	for child in app.get_node("BattleView").get_children():

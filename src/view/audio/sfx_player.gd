@@ -6,7 +6,7 @@ extends Node
 
 ## Sounds of rare events (P3), one player each. Repeats of one closer than ONE_SHOT_INTERVAL
 ## are dropped, so a burst of events plays one sound.
-enum OneShot { CRATE, SEAL, DULL, WARNING, BOOM, VICTORY }
+enum OneShot { CRATE, SEAL, DULL, WARNING, BOOM, VICTORY, EXPLOSION }
 
 const POOL_SIZE := 4
 const GATE_POOL_SIZE := 2
@@ -62,6 +62,7 @@ func _ready() -> void:
 		SfxBank.warning(),
 		SfxBank.boom(),
 		SfxBank.victory(),
+		SfxBank.explosion(),
 	]
 	for stream in streams:
 		_one_shots.append(_make_player(stream, -5.0))

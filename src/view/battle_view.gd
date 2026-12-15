@@ -16,6 +16,8 @@ const MARK_MARGIN := 0.2
 ## The short pause when the boss changes phase (GAME_DESIGN.md 10). Presentation only: the app
 ## holds the sim clock, so the same inputs still give the same run.
 const HITSTOP_SECONDS := 0.1
+## A barrel blast jolts the camera lightly; the boss's charge is the heavy one.
+const EXPLOSION_SHAKE := 0.4
 
 var _world: SimWorld
 var _soldiers: EntityRenderer
@@ -232,6 +234,18 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 				_camera.shake(1.0)
 				_sfx.play(SfxPlayer.OneShot.VICTORY)
 				Haptics.vibrate(Haptics.BOSS_DEFEATED)
+		_:
+			_on_hazard_event(kind, x, z, value)
+
+
+## Events of the D22 lane hazards: explosive barrels and spike traps.
+func _on_hazard_event(kind: int, x: float, z: float, value: float) -> void:
+	match kind:
+		SimEventBuffer.Kind.EXPLOSION:
+			_vfx.explosion(x, z, value)
+			_sfx.play(SfxPlayer.OneShot.EXPLOSION)
+			_camera.shake(EXPLOSION_SHAKE)
+			Haptics.vibrate(Haptics.BREAK)
 
 
 func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
