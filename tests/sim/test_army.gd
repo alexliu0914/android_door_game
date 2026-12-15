@@ -35,7 +35,8 @@ func test_adding_soldiers_reports_one_event_with_the_count_and_type() -> void:
 	w.step(SimTestKit.input(1.5))
 	ArmyOps.add_soldiers(SimTestKit.state(w), HEAVY, 4)
 	var events := SimTestKit.drain(w)
-	assert_eq(events.count, 1)
+	# One summary event first; SOLDIER_LANDED events (one per newcomer) follow it.
+	assert_eq(events.count_of(SimEventBuffer.Kind.SOLDIERS_ADDED), 1)
 	assert_eq(events.kind[0], SimEventBuffer.Kind.SOLDIERS_ADDED)
 	assert_almost_eq(events.x[0], w.squad_x, 0.0001)
 	assert_eq([events.z[0], events.value[0], events.ival[0]], [0.0, 4.0, HEAVY])
@@ -46,10 +47,26 @@ func test_the_event_counts_only_the_soldiers_who_land_on_the_field() -> void:
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 297)
 	ArmyOps.add_soldiers(SimTestKit.state(w), RIFLE, 5)
 	var events := SimTestKit.drain(w)
-	assert_eq(events.count, 1)
+	assert_eq(events.count_of(SimEventBuffer.Kind.SOLDIERS_ADDED), 1)
 	assert_eq(events.value[0], 2.0, "2 of 5 fit on the field")
 	ArmyOps.add_soldiers(SimTestKit.state(w), RIFLE, 4)
 	assert_eq(SimTestKit.drain(w).count, 0, "all went to the reserve: nobody landed")
+
+
+func test_each_soldier_who_lands_reports_where_it_stands() -> void:
+	# The view drops a pillar on each newcomer; guessing "the end of the store" picks old soldiers
+	# once a death swap-removes a newcomer before the frame's events are read.
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 297)
+	var st := SimTestKit.state(w)
+	ArmyOps.add_soldiers(st, RIFLE, 5)
+	var events := SimTestKit.drain(w)
+	var landed := []
+	for k in events.count:
+		if events.kind[k] == SimEventBuffer.Kind.SOLDIER_LANDED:
+			landed.append(Vector2(events.x[k], events.z[k]))
+	assert_eq(landed.size(), 2, "2 of 5 fit on the field")
+	for i in range(298, 300):
+		assert_has(landed, Vector2(st.soldiers.pos_x[i], st.soldiers.pos_z[i]))
 
 
 func test_adding_nobody_changes_nothing() -> void:

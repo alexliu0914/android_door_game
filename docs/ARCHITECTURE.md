@@ -356,7 +356,8 @@ HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
   解決 `BACKLOG.md` 記錄的相對移動穿越問題。
 
 **事件（新增）**：`SHOT_FIRED`（x, z, value = 1, ival = 兵種；每個開火的士兵每次齊射一個，合併與否都一樣）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
-`GATE_GREW`（x, z, value = 新數值, ival = 效果）、`SOLDIERS_ADDED`（x, z, value = 放上場的人數, ival = 兵種；全進預備隊時不產生）。
+`GATE_GREW`（x, z, value = 新數值, ival = 效果）、`SOLDIERS_ADDED`（x, z, value = 放上場的人數, ival = 兵種；全進預備隊時不產生）、
+`SOLDIER_LANDED`（每個上場的新兵一筆，x, z = 它站的位置，ival = 兵種）。
 view 用它們做槍口閃光、穿門閃光與音效、手機震動、新兵落地效果；命中火花沿用 `ENEMY_HIT`。
 
 **門排生成器 v1（`GateRowSim`，用 `GATE` 亂數串流）**

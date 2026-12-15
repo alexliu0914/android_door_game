@@ -16,7 +16,7 @@ const SHARD_CAPACITY := 96
 const SHARD_COUNT := 16
 const SHARD_LIFE := 0.7
 const PILLAR_CAPACITY := 24
-const PILLARS_PER_LANDING := 10
+const PILLARS_PER_FRAME := 10
 const RING_CAPACITY := 4
 const MUZZLE_COLOR := Color(1.0, 0.88, 0.4, 1.0)
 const SPARK_COLOR := Color(1.0, 0.95, 0.6, 1.0)
@@ -31,6 +31,7 @@ var _pillars: PopPool
 var _rings: PopPool
 var _muzzles_this_frame: int = 0
 var _hits_this_frame: int = 0
+var _pillars_this_frame: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -81,18 +82,17 @@ func gate_shatter(span: Vector2, z: float, positive: bool) -> void:
 		_shards.spawn(pos, v, SHARD_LIFE, Vector2(0.3, 0.3), 0.3, color)
 
 
-## New soldiers drop in: a pillar of light on each of the `landed` newest ones (they are at the
-## end of the store), and a ring on the squad.
-func soldiers_landed(
-	xs: PackedFloat32Array, zs: PackedFloat32Array, squad_x: float, landed: int
-) -> void:
-	var n := mini(mini(landed, xs.size()), PILLARS_PER_LANDING)
-	for k in n:
-		var i := xs.size() - 1 - k
-		_pillars.spawn(
-			Vector3(xs[i], 3.0, zs[i]), Vector3.ZERO, 0.5, Vector2(0.7, 6.0), 0.0, LAND_COLOR
-		)
+## New soldiers drop in: a ring on the squad for the batch...
+func soldiers_added(squad_x: float) -> void:
 	_rings.spawn(Vector3(squad_x, 0.08, 0.0), Vector3.ZERO, 0.5, Vector2(2.5, 1.0), 3.0, LAND_COLOR)
+
+
+## ...and a pillar of light where each newcomer landed, a few per frame.
+func soldier_landed(x: float, z: float) -> void:
+	if _pillars_this_frame >= PILLARS_PER_FRAME:
+		return
+	_pillars_this_frame += 1
+	_pillars.spawn(Vector3(x, 3.0, z), Vector3.ZERO, 0.5, Vector2(0.7, 6.0), 0.0, LAND_COLOR)
 
 
 ## Effects alive right now, all kinds together.
@@ -107,6 +107,7 @@ func live_count() -> int:
 func update(delta: float) -> void:
 	_muzzles_this_frame = 0
 	_hits_this_frame = 0
+	_pillars_this_frame = 0
 	for pool: PopPool in _all_pools():
 		pool.update(delta)
 

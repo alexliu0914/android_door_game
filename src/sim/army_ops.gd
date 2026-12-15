@@ -31,9 +31,18 @@ static func add_soldiers(s: SimState, type: int, n: int) -> void:
 		s.soldiers.add(type, s.squad_x, 0.0, 0.0, 0.0, hp)
 	s.reserve_by_type[type] += n - placed
 	if placed > 0:
-		# Only soldiers who appear on the field: the view drops a pillar on each of them.
 		s.events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, s.squad_x, 0.0, float(placed), type)
 		Formation.relayout(s, first_new)
+		# Where each newcomer stands, so the view need not guess them from store order (a death
+		# later in the frame swap-removes them before the events are read).
+		for i in range(first_new, s.soldiers.count):
+			s.events.push(
+				SimEventBuffer.Kind.SOLDIER_LANDED,
+				s.soldiers.pos_x[i],
+				s.soldiers.pos_z[i],
+				0.0,
+				type
+			)
 
 
 ## The reserve pays first (type order), then the rearmost soldiers of the formation, so a

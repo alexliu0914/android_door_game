@@ -145,8 +145,10 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_gates.pop_gate_at(x, z)
 			_sfx.gate_grew()
 		SimEventBuffer.Kind.SOLDIERS_ADDED:
-			_vfx.soldiers_landed(_world.soldier_x, _world.soldier_z, x, int(events.value[i]))
+			_vfx.soldiers_added(x)
 			_sfx.soldiers_landed()
+		SimEventBuffer.Kind.SOLDIER_LANDED:
+			_vfx.soldier_landed(x, z)
 
 
 func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
