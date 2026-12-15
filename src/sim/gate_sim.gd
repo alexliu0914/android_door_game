@@ -37,6 +37,17 @@ static func feed(s: SimState, i: int, damage: float) -> void:
 		g.damage[i] = 0.0
 
 
+## A sealed gate takes bullet damage; at 0 it breaks and from then on is an ordinary gate.
+static func damage_seal(s: SimState, i: int, amount: float, x: float, z: float) -> void:
+	var g := s.gates
+	g.seal_hp[i] = maxf(g.seal_hp[i] - amount, 0.0)
+	s.events.push(SimEventBuffer.Kind.OBJECT_HIT, x, z, amount, -1)
+	if g.seal_hp[i] <= 0.0:
+		s.events.push(
+			SimEventBuffer.Kind.SEAL_BROKEN, _centre(g, i), g.z[i], g.value(i), g.effect[i]
+		)
+
+
 static func _first_arrived(g: GateStore) -> int:
 	for i in g.count:
 		if g.z[i] >= 0.0:
@@ -117,11 +128,16 @@ static func _beats(
 
 static func _apply(s: SimState, i: int) -> void:
 	var g := s.gates
+	if g.is_sealed(i):
+		s.events.push(
+			SimEventBuffer.Kind.GATE_SEALED_PASSED, _centre(g, i), g.z[i], g.value(i), g.effect[i]
+		)
+		return
 	# The float32 ladder stores x1.3 as 1.2999999523, and 30 soldiers x that floors to 38, so
 	# fractional values are snapped back to their step. COUNT is generated as whole soldiers, not
 	# in steps, so it is only rounded to the nearest soldier.
 	var value := g.value(i)
-	if g.effect[i] == GateEffect.Kind.COUNT or g.effect[i] == GateEffect.Kind.UNIT:
+	if g.effect[i] in [GateEffect.Kind.COUNT, GateEffect.Kind.UNIT, GateEffect.Kind.DIVIDE]:
 		value = roundf(value)
 	else:
 		value = snappedf(value, s.registry.gates.effect_round[g.effect[i]])
@@ -133,6 +149,11 @@ static func _apply(s: SimState, i: int) -> void:
 				ArmyOps.remove_soldiers(s, roundi(-value))
 		GateEffect.Kind.UNIT:
 			ArmyOps.add_soldiers(s, g.unit[i], roundi(value))
+		GateEffect.Kind.DIVIDE:
+			if value < 0.0:
+				ArmyOps.divide(s, 1 - roundi(value))
+			else:
+				ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(value))
 		GateEffect.Kind.MULTIPLY:
 			ArmyOps.multiply(s, value)
 		var kind:

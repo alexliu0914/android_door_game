@@ -46,6 +46,8 @@ static func is_available(def: GatesDef, kind: GateEffect.Kind, army: Army) -> bo
 		return min_multiply(def, army) <= def.multiply_plain_max + EPSILON
 	if kind == GateEffect.Kind.UNIT:
 		return not def.unit_gate_types.is_empty()
+	if kind == GateEffect.Kind.DIVIDE:
+		return false
 	return remaining_cap(def, kind, army) + EPSILON >= def.effect_round[kind]
 
 
@@ -114,9 +116,10 @@ static func plain_amount(def: GatesDef, kind: GateEffect.Kind, v: float, army: A
 			return clampf(amount, step, maxf(remaining_cap(def, kind, army), step))
 
 
-## Whether the effect can have a growth ladder: RANGE has one fixed amount, so no.
+## Whether the effect can have a growth ladder: RANGE has one fixed amount, so no. A DIVIDE
+## ladder is only made from a COUNT gate (build_divide_ladder).
 static func can_grow(kind: GateEffect.Kind) -> bool:
-	return kind != GateEffect.Kind.RANGE
+	return kind != GateEffect.Kind.RANGE and kind != GateEffect.Kind.DIVIDE
 
 
 ## A growth gate's value ladder (D20): level k applies base + k x step, k = 0 .. levels - 1.
@@ -145,6 +148,19 @@ static func build_ladder(
 		if top > remaining_cap(def, kind, army) + EPSILON:
 			top -= unit
 		end = minf(end, top)
+	return _fill_ladder(def, unit, start, end, out)
+
+
+## A divide growth gate (P3-10): from ÷divisor (value 1 - divisor) up to the COUNT top of v_full,
+## one soldier per level, so it reads ÷2, +0, +1, ... as it is shot up.
+static func build_divide_ladder(
+	def: GatesDef, divisor: int, v_full: float, army: Army, out: Ladder
+) -> bool:
+	var end := maxf(_ladder_level(def, GateEffect.Kind.COUNT, v_full, army), 1.0)
+	return _fill_ladder(def, 1.0, float(1 - divisor), end, out)
+
+
+static func _fill_ladder(def: GatesDef, unit: float, start: float, end: float, out: Ladder) -> bool:
 	var span := end - start
 	if span + EPSILON < unit:
 		return false

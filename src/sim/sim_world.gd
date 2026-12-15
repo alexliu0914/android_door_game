@@ -59,6 +59,19 @@ var spd_bonus: float:
 var range_bonus: float:
 	get:
 		return _state.range_bonus
+## Short boosts from supply crates and the seconds they have left (P3-9).
+var buff_atk: float:
+	get:
+		return _state.buff_atk
+var buff_atk_left: float:
+	get:
+		return _state.buff_atk_left
+var buff_spd: float:
+	get:
+		return _state.buff_spd
+var buff_spd_left: float:
+	get:
+		return _state.buff_spd_left
 ## Most soldiers (field plus reserve) the army has had.
 var peak_soldiers: int:
 	get:
@@ -74,6 +87,10 @@ var best_combo: int:
 var level: LevelReadout:
 	get:
 		return _level
+## Supply crates on the lane.
+var crates: CrateReadout:
+	get:
+		return _crates
 var pending_spawns: int:
 	get:
 		return _state.pending_spawns
@@ -191,6 +208,13 @@ var gate_value: PackedFloat32Array:
 var gate_unit: PackedInt32Array:
 	get:
 		return _state.gates.unit.slice(0, gate_count)
+## A sealed gate's hit points left and at the start; 0 for gates that never were sealed.
+var gate_seal_hp: PackedFloat32Array:
+	get:
+		return _state.gates.seal_hp.slice(0, gate_count)
+var gate_seal_max: PackedFloat32Array:
+	get:
+		return _state.gates.seal_max.slice(0, gate_count)
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []
@@ -215,12 +239,14 @@ var gate_progress: PackedFloat32Array:
 
 var _state: SimState
 var _level: LevelReadout
+var _crates: CrateReadout
 
 
 func _init(config: RunConfig, registry: DataRegistry) -> void:
 	assert(registry.is_valid(), "SimWorld needs a registry without errors")
 	_state = SimState.new(config, registry)
 	_level = LevelReadout.new(_state)
+	_crates = CrateReadout.new(_state)
 	var b := registry.battle
 	var start := b.stress_soldiers
 	if config.mode == RunConfig.Mode.BATTLE:
@@ -245,6 +271,7 @@ func step(input: SimInput) -> void:
 	WeaponSim.run(s)
 	ProjectileSim.run(s)
 	GateSim.run(s)
+	CrateSim.run(s)
 	CleanupSim.run(s)
 	if s.config.mode == RunConfig.Mode.STRESS:
 		StressSim.run(s)

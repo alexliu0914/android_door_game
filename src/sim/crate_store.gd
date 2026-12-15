@@ -1,0 +1,50 @@
+class_name CrateStore
+extends RefCounted
+## Supply crates on the lane, structure of arrays (P3-9, ARCHITECTURE.md 4.10). A crate whose hp
+## reached 0 is broken: it stops eating bullets and CrateSim removes it in the same step.
+
+const CAPACITY := 8
+
+var count: int = 0
+var x := PackedFloat32Array()
+var z := PackedFloat32Array()
+var prev_z := PackedFloat32Array()
+var hp := PackedFloat32Array()
+var max_hp := PackedFloat32Array()
+## CrateReward.Kind.
+var reward := PackedInt32Array()
+## Soldiers for COUNT, the bonus (0.5 = +50%) for SPD and ATK.
+var amount := PackedFloat32Array()
+
+
+func _init() -> void:
+	for array: Variant in arrays():
+		array.resize(CAPACITY)
+
+
+## Returns the new index, or -1 when the store is full.
+func add(px: float, pz: float, p_hp: float, p_reward: int, p_amount: float) -> int:
+	if count >= CAPACITY:
+		return -1
+	var i := count
+	x[i] = px
+	z[i] = pz
+	prev_z[i] = pz
+	hp[i] = p_hp
+	max_hp[i] = p_hp
+	reward[i] = p_reward
+	amount[i] = p_amount
+	count += 1
+	return i
+
+
+func remove(i: int) -> void:
+	var last := count - 1
+	if i != last:
+		for array: Variant in arrays():
+			array[i] = array[last]
+	count = last
+
+
+func arrays() -> Array:
+	return [x, z, prev_z, hp, max_hp, reward, amount]

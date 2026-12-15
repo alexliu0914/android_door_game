@@ -7,10 +7,13 @@ extends RefCounted
 const MINUS := "−"
 
 
-## At most one decimal, never a trailing ".0": 1.5 -> "1.5", 2.0 -> "2".
-static func trim(v: float) -> String:
-	var snapped := snappedf(absf(v), 0.1)
-	var text := String.num(snapped, 1).trim_suffix(".0")
+## At most `decimals` decimals, never trailing zeros: 1.5 -> "1.5", 2.0 -> "2", and with two
+## decimals 1.25 -> "1.25".
+static func trim(v: float, decimals: int = 1) -> String:
+	var snapped := snappedf(absf(v), pow(10.0, -decimals))
+	var text := String.num(snapped, decimals)
+	if text.contains("."):
+		text = text.rstrip("0").trim_suffix(".")
 	return (MINUS if v < 0.0 and snapped > 0.0 else "") + text
 
 

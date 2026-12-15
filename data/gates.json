@@ -31,5 +31,23 @@
 		"spd": { "weight": 1.0, "round": 0.05, "cap": 2.0 },
 		"range": { "weight": 0.5, "round": 0.05, "cap": 0.5, "amount": 0.2, "v": 0.2 },
 		"unit": { "weight": 0.8, "round": 1, "units": ["shotgun"] }
+	},
+	"seal": {
+		"chance": 0.25,
+		"value_ratio": 3.0,
+		"hp_seconds": 3.0
+	},
+	"divide": {
+		"chance": 0.3,
+		"divisor": 2
+	},
+	"crate": {
+		"width": 1.2,
+		"depth": 0.8,
+		"hp_seconds": 2.0,
+		"count_ratio": 1.0,
+		"buff_amount": 0.5,
+		"buff_seconds": 6.0,
+		"weights": { "count": 1.0, "spd": 1.0, "atk": 1.0 }
 	}
 }

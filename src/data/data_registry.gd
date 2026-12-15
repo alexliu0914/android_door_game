@@ -204,6 +204,11 @@ func _check_gates_rules() -> void:
 		g.effect_weight[GateEffect.Kind.COUNT] > 0.0, "effects.count.weight", "must be above 0"
 	)
 	_check_gate_steps()
+	var crate_total := 0.0
+	for w in g.crate_weight:
+		crate_total += w
+	_require(crate_total > 0.0, "crate.weights", "at least one reward must have a weight above 0")
+	_require(g.crate_width <= battle_width(), "crate.width", "must fit the lane")
 
 
 ## Gates apply values snapped to their effect's round step, so any configured value a gate can
@@ -229,6 +234,10 @@ func _check_gate_steps() -> void:
 			"effects.%s.cap" % key,
 			problem
 		)
+
+
+func battle_width() -> float:
+	return battle.lane_width if battle != null else INF
 
 
 static func _is_whole_steps(value: float, step: float) -> bool:

@@ -19,8 +19,13 @@ static func value_text(kind: int, value: float) -> String:
 	match kind:
 		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
 			return TextFormat.signed_count(value)
+		GateEffect.Kind.DIVIDE:
+			if roundi(value) <= -1:
+				return "÷%d" % (1 - roundi(value))
+			return TextFormat.signed_count(value)
 		GateEffect.Kind.MULTIPLY:
-			return "×" + TextFormat.trim(value)
+			# multiply.round is at least 0.01 (gates.schema.json), so two decimals show any step.
+			return "×" + TextFormat.trim(value, 2)
 	return "+" + TextFormat.percent(value)
 
 

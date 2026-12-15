@@ -23,6 +23,20 @@ func test_value_text_for_every_effect_and_sign() -> void:
 	assert_eq(GateText.value_text(GateEffect.Kind.SPD, 0.15), "+15%")
 	assert_eq(GateText.value_text(GateEffect.Kind.RANGE, 0.2), "+20%")
 	assert_eq(GateText.value_text(GateEffect.Kind.ATK, 0.125), "+12.5%")
+	assert_eq(GateText.value_text(GateEffect.Kind.UNIT, 4.0), "+4")
+	assert_eq(GateText.value_text(GateEffect.Kind.DIVIDE, -1.0), "÷2")
+	assert_eq(GateText.value_text(GateEffect.Kind.DIVIDE, -2.0), "÷3")
+	assert_eq(GateText.value_text(GateEffect.Kind.DIVIDE, 0.0), "+0", "a divide shot up adds")
+	assert_eq(GateText.value_text(GateEffect.Kind.DIVIDE, 3.0), "+3")
+
+
+func test_a_multiplier_shows_every_decimal_of_its_rounding_step() -> void:
+	# BACKLOG (PR #2): with multiply.round 0.05 a x1.25 gate used to read x1.3.
+	assert_eq(GateText.value_text(GateEffect.Kind.MULTIPLY, 1.25), "×1.25")
+	assert_eq(GateText.value_text(GateEffect.Kind.MULTIPLY, 1.05), "×1.05")
+	# float32 storage of x1.3 is 1.2999999523.
+	assert_eq(GateText.value_text(GateEffect.Kind.MULTIPLY, 1.2999999523), "×1.3")
+	assert_eq(GateText.value_text(GateEffect.Kind.MULTIPLY, 2.0), "×2")
 
 
 func test_caption_names_bonuses_and_marks_growth_gates_by_how_to_grow_them() -> void:
@@ -50,6 +64,8 @@ func test_gate_text_uses_no_cjk_glyphs() -> void:
 
 func test_only_a_cost_is_red() -> void:
 	assert_false(GateText.is_positive(GateEffect.Kind.COUNT, -5.0))
+	assert_false(GateText.is_positive(GateEffect.Kind.DIVIDE, -1.0))
+	assert_true(GateText.is_positive(GateEffect.Kind.DIVIDE, 0.0))
 	assert_true(GateText.is_positive(GateEffect.Kind.COUNT, 0.0), "a ladder at +0 no longer costs")
 	assert_true(GateText.is_positive(GateEffect.Kind.COUNT, 7.0))
 	assert_true(GateText.is_positive(GateEffect.Kind.MULTIPLY, 1.3))
@@ -90,7 +106,9 @@ func test_every_gate_is_drawn_with_its_text() -> void:
 		shown += 1
 		var kind := w.gate_effect[i]
 		assert_eq(slots[i].value_label.text, GateText.value_text(kind, w.gate_value[i]))
-		var caption := GateText.caption_text(kind, w.gate_is_growth[i])
+		var unit := w.gate_unit[i]
+		var unit_label := w.unit_label(unit) if unit >= 0 else ""
+		var caption := GateText.caption_text(kind, w.gate_is_growth[i], unit_label)
 		assert_eq(slots[i].caption_label.text, caption)
 		assert_eq(slots[i].caption_label.visible, not caption.is_empty())
 		var centre := (w.gate_x_min[i] + w.gate_x_max[i]) * 0.5

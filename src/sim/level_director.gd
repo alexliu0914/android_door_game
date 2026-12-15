@@ -1,9 +1,9 @@
 class_name LevelDirector
 extends RefCounted
 ## Step 1 (ARCHITECTURE.md 4.10): runs the level's clock and releases what its schedule says is
-## due: waves of enemies and gate rows. When the clock reaches the level's duration (or the debug
-## menu skips ahead) the world stops scrolling and the boss fight begins. BATTLE mode only;
-## STRESS keeps its own constant load.
+## due: waves of enemies, gate rows and supply crates. When the clock reaches the level's
+## duration (or the debug menu skips ahead) the world stops scrolling and the boss fight begins.
+## BATTLE mode only; STRESS keeps its own constant load.
 
 
 static func run(s: SimState, input: SimInput) -> void:
@@ -15,6 +15,7 @@ static func run(s: SimState, input: SimInput) -> void:
 			_advance_schedule(s, input)
 	SpawnerSim.flush(s)
 	GateRowSim.flush(s)
+	CrateSim.flush(s)
 
 
 static func _advance_schedule(s: SimState, input: SimInput) -> void:
@@ -26,6 +27,12 @@ static func _advance_schedule(s: SimState, input: SimInput) -> void:
 	while s.rows_scheduled < level.row_count and level.row_time(s.rows_scheduled) <= s.level_time:
 		s.pending_gate_rows += 1
 		s.rows_scheduled += 1
+	while (
+		s.crates_scheduled < level.crate_count
+		and level.crate_time(s.crates_scheduled) <= s.level_time
+	):
+		s.pending_crates += 1
+		s.crates_scheduled += 1
 	if input.spawn_gate_row:
 		s.pending_gate_rows += 1
 	if s.level_time >= level.duration:
@@ -39,6 +46,10 @@ static func start_boss(s: SimState) -> void:
 	s.level_time = maxf(s.level_time, s.level.duration)
 	s.set_scroll_speed(0.0)
 	s.pending_gate_rows = 0
+	s.pending_crates = 0
 	var g := s.gates
 	while g.count > 0:
 		g.remove(g.count - 1)
+	var c := s.crates
+	while c.count > 0:
+		c.remove(c.count - 1)

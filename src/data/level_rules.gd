@@ -48,6 +48,8 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 	# Gate rows must reach the squad before the boss stops the world: a row still on its way
 	# would be removed unseen.
 	var b := r.battle
+	if level.crate_count > 0 and level.crate_first_at >= level.duration:
+		errors.append(path + "crates.first_at: must be before duration")
 	if level.row_count > 0 and b.scroll_speed > 0.0:
 		var arrival := level.row_time(level.row_count - 1) - b.spawn_z / b.scroll_speed
 		if arrival > level.duration:

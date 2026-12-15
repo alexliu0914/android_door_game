@@ -26,6 +26,10 @@ var level := PackedInt32Array()
 var level_hp := PackedFloat32Array()
 ## Bullet damage taken towards the next level (growth gates only).
 var damage := PackedFloat32Array()
+## A sealed gate's hit points left and at the start (P3-8); 0 for gates that were never sealed.
+## While seal_hp > 0 the gate eats bullets and passing it gives nothing.
+var seal_hp := PackedFloat32Array()
+var seal_max := PackedFloat32Array()
 
 
 func _init() -> void:
@@ -62,6 +66,8 @@ func add(
 	level[i] = 0
 	level_hp[i] = p_level_hp
 	damage[i] = 0.0
+	seal_hp[i] = 0.0
+	seal_max[i] = 0.0
 	count += 1
 	return i
 
@@ -82,6 +88,8 @@ func remove(i: int) -> void:
 		level[i] = level[last]
 		level_hp[i] = level_hp[last]
 		damage[i] = damage[last]
+		seal_hp[i] = seal_hp[last]
+		seal_max[i] = seal_max[last]
 	count = last
 
 
@@ -100,4 +108,24 @@ func can_grow(i: int) -> bool:
 
 
 func arrays() -> Array:
-	return [row, effect, unit, x_min, x_max, z, prev_z, base, step, levels, level, level_hp, damage]
+	return [
+		row,
+		effect,
+		unit,
+		x_min,
+		x_max,
+		z,
+		prev_z,
+		base,
+		step,
+		levels,
+		level,
+		level_hp,
+		damage,
+		seal_hp,
+		seal_max,
+	]
+
+
+func is_sealed(i: int) -> bool:
+	return seal_hp[i] > 0.0

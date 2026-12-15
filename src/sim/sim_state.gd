@@ -7,6 +7,8 @@ const DT := 1.0 / 60.0
 ## Most shots one volley can have (units.schema.json shots max): the pellet axis of the volley
 ## table and of unit_drift.
 const MAX_SHOTS := 16
+## Gates, crates and the boss.
+const EATER_CAPACITY := GateStore.CAPACITY + CrateStore.CAPACITY + 1
 
 var registry: DataRegistry
 var battle: BattleDef
@@ -20,6 +22,7 @@ var soldiers := SoldierStore.new()
 var enemies := EnemyStore.new()
 var projectiles := ProjectileStore.new()
 var gates: GateStore
+var crates := CrateStore.new()
 var soldier_grid: ColumnGrid
 var enemy_grid: ColumnGrid
 
@@ -47,6 +50,30 @@ var level_time: float = 0.0
 ## Waves and scheduled gate rows released so far (LevelDirector).
 var waves_spawned: int = 0
 var rows_scheduled: int = 0
+## Crates due by the schedule so far, and crates due but waiting for room in the CrateStore.
+var crates_scheduled: int = 0
+var pending_crates: int = 0
+## The boss (BossSim, ARCHITECTURE.md 4.10): on the field from the boss fight's start until it dies.
+var boss_active: bool = false
+var boss_hp: float = 0.0
+var boss_max_hp: float = 0.0
+var boss_phase: int = 0
+## BossSim.State.
+var boss_state: int = 0
+var boss_x: float = 0.0
+var boss_z: float = 0.0
+var boss_prev_x: float = 0.0
+var boss_prev_z: float = 0.0
+## Seconds left in the current state (IDLE, TELEGRAPH).
+var boss_timer: float = 0.0
+## Where the telegraphed charge will run, chosen when the warning starts.
+var boss_target_x: float = 0.0
+## Short boosts from supply crates (P3-9): the bonus and the seconds it has left. They add to the
+## gate bonuses of the same kind and are not limited by their caps.
+var buff_atk: float = 0.0
+var buff_atk_left: float = 0.0
+var buff_spd: float = 0.0
+var buff_spd_left: float = 0.0
 ## Set for good when the level's run-up ends and the boss fight begins.
 var boss_started: bool = false
 ## Rows generated so far (each row's id), and rows due but waiting for room in the GateStore.
@@ -71,14 +98,21 @@ var projectile_to_z := PackedFloat32Array()
 ## Per projectile, the enemy grid cells its query covers: first and last column, first and last
 ## band, 4 entries each (ProjectileSim scratch).
 var projectile_cells := PackedInt32Array()
-## Per projectile, the growth gate its path reaches this step or -1 (ProjectileSim scratch).
+## Per projectile, the eater (index into the eater_* lists) its path reaches this step or -1
+## (ProjectileSim scratch).
 var projectile_gate := PackedInt32Array()
 ## Per projectile, the z the projectile has reached when it first touches that enemy
 ## (ProjectileSim scratch). The larger z is met first; the gate comparison uses the same scale.
 var projectile_entry := PackedFloat32Array()
-## Growth gates that can still eat bullets this step, as GateStore indices (ProjectileSim scratch).
-var eating_gates := PackedInt32Array()
-var eating_count: int = 0
+## Objects that eat bullets this step (ProjectileSim scratch, ARCHITECTURE.md 4.10): their
+## ProjectileSim.Eater kind, index in their own store, x range and z range (front is the larger z).
+var eater_kind := PackedInt32Array()
+var eater_index := PackedInt32Array()
+var eater_x0 := PackedFloat32Array()
+var eater_x1 := PackedFloat32Array()
+var eater_front := PackedFloat32Array()
+var eater_back := PackedFloat32Array()
+var eater_count: int = 0
 
 ## WeaponSim volley scratch, one entry per (unit type, pellet, enemy grid column) cell; pellet
 ## is the shot's place in a fan (0 for every shot of a unit without spread). A cell is live
@@ -146,7 +180,8 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	projectile_entry.resize(ProjectileStore.CAPACITY)
 	projectile_to_z.resize(ProjectileStore.CAPACITY)
 	projectile_cells.resize(ProjectileStore.CAPACITY * 4)
-	eating_gates.resize(GateStore.CAPACITY)
+	for array: Variant in [eater_kind, eater_index, eater_x0, eater_x1, eater_front, eater_back]:
+		array.resize(EATER_CAPACITY)
 	reserve_by_type.resize(registry.units.size())
 	var volley_cells := registry.units.size() * MAX_SHOTS * enemy_grid.columns
 	volley_stamp.resize(volley_cells)
@@ -157,6 +192,10 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 
 func half_lane() -> float:
 	return battle.lane_width * 0.5
+
+
+func boss_def() -> BossDef:
+	return registry.bosses[level.boss]
 
 
 ## Level progress p, 0..1.

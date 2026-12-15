@@ -52,6 +52,8 @@ static func _plan_row(s: SimState) -> RowPlan:
 	if s.rng.next_float(GATE) < def.negative_chance and n >= 2:
 		negative = s.rng.range_int(GATE, 0, n - 1)
 	plan.kinds = _draw_effects(s, def, army, n, negative)
+	if negative >= 0 and _roll(s, def.divide_chance):
+		plan.kinds[negative] = GateEffect.Kind.DIVIDE
 	plan.units = _draw_units(s, def, plan.kinds)
 	var best := _draw_best(s, n, negative)
 	plan.amounts.resize(n)
@@ -59,8 +61,18 @@ static func _plan_row(s: SimState) -> RowPlan:
 		var v := _gate_v(s, def, budget, i, best, negative)
 		_aim_army_at(s, army, plan.units[i])
 		plan.amounts[i] = GateValues.plain_amount(def, plan.kinds[i] as GateEffect.Kind, v, army)
+		if plan.kinds[i] == GateEffect.Kind.DIVIDE:
+			plan.amounts[i] = 1 - def.divide_divisor
 	plan.grown = _try_growth(s, def, budget, army, plan, negative)
+	if plan.grown.index < 0 and _roll(s, def.seal_chance):
+		GateSeal.seal(s, def, budget, army, plan, negative)
 	return plan
+
+
+## A chance roll that draws nothing when the chance is off, so data without the feature keeps
+## its random sequence.
+static func _roll(s: SimState, chance: float) -> bool:
+	return chance > 0.0 and s.rng.next_float(GATE) < chance
 
 
 static func _place_row(s: SimState, plan: RowPlan) -> void:
@@ -79,6 +91,9 @@ static func _place_row(s: SimState, plan: RowPlan) -> void:
 		else:
 			gate = s.gates.add(row, plan.kinds[i], x0, x0 + width, z, plan.amounts[i])
 		s.gates.unit[gate] = plan.units[i]
+		if i == plan.seal_index:
+			s.gates.seal_hp[gate] = plan.seal_hp
+			s.gates.seal_max[gate] = plan.seal_hp
 
 
 ## The unit each UNIT gate adds, drawn among effects.unit.units; -1 for other gates.
@@ -222,16 +237,26 @@ static func _try_growth(
 	var kind := kinds[index] as GateEffect.Kind
 	_aim_army_at(s, army, plan.units[index])
 	var v_start := budget * def.growth_start_ratio
+	var divide := false
 	if kind == GateEffect.Kind.COUNT:
 		# A lone gate cannot be avoided, so it never starts negative. The roll is drawn either way
 		# so the random sequence does not depend on the row size.
 		var negative_start := s.rng.next_float(GATE) < def.growth_negative_start_chance
 		if negative_start and kinds.size() >= 2:
 			v_start = budget * def.negative_value
+			divide = _roll(s, def.divide_chance)
 	var ladder := GateValues.Ladder.new()
-	if GateValues.build_ladder(def, kind, v_start, budget * def.growth_full_ratio, army, ladder):
+	var v_full := budget * def.growth_full_ratio
+	var built := (
+		GateValues.build_divide_ladder(def, def.divide_divisor, v_full, army, ladder)
+		if divide
+		else GateValues.build_ladder(def, kind, v_start, v_full, army, ladder)
+	)
+	if built:
 		pick.index = index
 		pick.ladder = ladder
+		if divide:
+			plan.kinds[index] = GateEffect.Kind.DIVIDE
 	return pick
 
 
@@ -249,3 +274,6 @@ class RowPlan:
 	var units := PackedInt32Array()
 	var amounts := PackedFloat32Array()
 	var grown: GrowthPick
+	## The sealed gate (P3-8) and its hit points; -1 for none.
+	var seal_index: int = -1
+	var seal_hp: float = 0.0

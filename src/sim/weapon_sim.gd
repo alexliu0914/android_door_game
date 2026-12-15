@@ -12,7 +12,7 @@ static func run(s: SimState) -> void:
 	var timer := so.fire_timer
 	var stype := so.type_id
 	var dt := SimState.DT
-	var rate := 1.0 + s.spd_bonus
+	var rate := ArmyOps.spd_factor(s)
 	for i in so.count:
 		var t := timer[i] - dt
 		if t > 0.0:
@@ -43,7 +43,7 @@ static func _fire(s: SimState, type: int, x: float, z: float) -> bool:
 	if not _volley_fits(s, first, shots * fans + 1 - fans, columns, col):
 		return false
 	var threshold := s.battle.merge_threshold
-	var damage := s.unit_damage[type] * (1.0 + s.atk_bonus)
+	var damage := s.unit_damage[type] * ArmyOps.atk_factor(s)
 	for k in shots:
 		var pellet := k * fans
 		var cell := (first + pellet) * columns + col
@@ -82,7 +82,7 @@ static func emit_projectile(s: SimState, type: int, x: float, z: float, drift: f
 		z,
 		s.unit_projectile_speed[type],
 		s.unit_projectile_radius[type],
-		s.unit_damage[type] * (1.0 + s.atk_bonus),
+		s.unit_damage[type] * ArmyOps.atk_factor(s),
 		s.unit_range[type] * (1.0 + s.range_bonus),
 		drift
 	)

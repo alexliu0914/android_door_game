@@ -137,6 +137,13 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 | `effects.multiply.plain_max` | 1.9 | 非成長門的倍率上限（×2 以上只出現在成長門） |
 | `effects.atk/spd/range.cap` | 4.0／2.0／0.5 | 第 5.4 節的加成上限 |
 | `effects.range.amount`／`v` | 0.2／0.2 | RANGE 門每扇 +20%，固定估值 0.2 |
+| `seal.chance`／`value_ratio`／`hp_seconds`（P3） | 0.25／3.0／3 s | 沒有成長門的排以 25% 機率封印一扇人數門或倍率門：價值 = 預算 × 3（倍率可超過 `plain_max`），血量 = 3 秒 × `expected_power(p)`（開局 270，約 27 發普通步兵子彈） |
+| `divide.chance`／`divisor`（P3） | 0.3／2 | 負面門與「從負值起跳的人數成長門」以 30% 機率改成 `÷2`；`÷2` 成長門的階梯是 `÷2, +0, +1, …`，頂端與人數成長門相同 |
+| `crate.width`／`depth`（P3） | 1.2 m／0.8 m | 補給箱大小，x 在跑道內隨機 |
+| `crate.hp_seconds`（P3） | 2 s | 血量 = 2 秒 × `expected_power(p)`（開局 180） |
+| `crate.weights`（P3） | 人數 1、射速 1、攻擊 1 | 獎勵種類的權重 |
+| `crate.count_ratio`（P3） | 1.0 | 人數獎勵的價值 = 預算 × 1.0，依人數門的規則換算成人數（至少 1） |
+| `crate.buff_amount`／`buff_seconds`（P3） | 0.5／6 s | 射速或攻擊 +50%，持續 6 秒；與門的加成相加、不受加成上限限制；再拿到同種取較大值並重新計時 |
 | `effects.unit.weight`／`round`／`units`（P3） | 0.8／1／`["shotgun"]` | 兵種門的權重與可加入的兵種；人數 `N = round(v × 場上基礎 DPS ÷ 該兵種 DPS)`，至少 1，可做成成長門 |
 | `volley.merge_threshold`（`battle.json`） | 3 | 同一兵種、同一欄、同一步內的前 3 發各自產生子彈，之後的併入該格本步最後一發（傷害相加）。範圍 1～1500（子彈容量）；調大只會讓子彈更多、不會改變總傷害，調小會讓密集隊形的子彈變少。合併的子彈一次命中，護甲只扣一次，所以對高護甲敵人的有效傷害略高於不合併 |
 
@@ -191,6 +198,7 @@ P3 的實作（`data/levels.json`）：
 | `waves.count`／`first_at` | 20／3 s | 波次從 3 秒起平均鋪到 Boss 前：間隔 `(duration − first_at) ÷ count` = 7.35 秒 |
 | `waves.enemy`／`ttk` | `grunt`／4 s | 一波的總血量 = `expected_power(p) × ttk`，所以一波 `round(90 × 4 ÷ 30)` = 12 隻，每隻血量 = 30 × `hp_scale(p)` |
 | `waves.spread` | 2 m | 生成在軍團中心左右 2 m 內（站著不動會被正面撞上） |
+| `crates.count`／`first_at`／`interval` | 4／13 s／32 s | 補給箱在 13、45、77、109 秒生成（約 33、65、97、129 秒抵達），錯開門排的抵達時間 |
 | `gate_rows.count`／`first_at`／`interval` | 8／6 s／16 s | 門排在 6、22、…、118 秒生成，約 20 秒後抵達軍團；最後一排在 138 秒抵達，早於 Boss（資料驗證會檢查） |
 
 門排、波次、補給箱的時間表都以關卡時間計算，Boss 登場後停止。

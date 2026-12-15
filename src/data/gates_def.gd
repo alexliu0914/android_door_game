@@ -38,6 +38,23 @@ var range_value: float
 ## type indices.
 var unit_gate_ids := PackedStringArray()
 var unit_gate_types := PackedInt32Array()
+# seal (P3-8)
+var seal_chance: float
+var seal_value_ratio: float
+## A seal's hit points are this many seconds of the expected power's fire.
+var seal_hp_seconds: float
+# divide (P3-10)
+var divide_chance: float
+var divide_divisor: int
+# crate (P3-9)
+var crate_width: float
+var crate_depth: float
+var crate_hp_seconds: float
+var crate_count_ratio: float
+var crate_buff_amount: float
+var crate_buff_seconds: float
+## Indexed by CrateReward.Kind.
+var crate_weight := PackedFloat32Array()
 
 
 static func from_dict(d: Dictionary) -> GatesDef:
@@ -65,6 +82,14 @@ static func from_dict(d: Dictionary) -> GatesDef:
 	def.growth_negative_start_chance = growth["negative_start_chance"]
 	def.growth_full_ratio = growth["full_ratio"]
 	def._read_effects(d["effects"] as Dictionary)
+	var seal := d["seal"] as Dictionary
+	def.seal_chance = seal["chance"]
+	def.seal_value_ratio = seal["value_ratio"]
+	def.seal_hp_seconds = seal["hp_seconds"]
+	var divide := d["divide"] as Dictionary
+	def.divide_chance = divide["chance"]
+	def.divide_divisor = int(divide["divisor"])
+	def._read_crate(d["crate"] as Dictionary)
 	return def
 
 
@@ -84,3 +109,19 @@ func _read_effects(effects: Dictionary) -> void:
 	range_value = effects["range"]["v"]
 	for id: String in effects["unit"]["units"]:
 		unit_gate_ids.append(id)
+	# DIVIDE is never drawn by weight: it only replaces negative COUNT gates (divide.chance).
+	effect_weight.append(0.0)
+	effect_round.append(1.0)
+	effect_cap.append(INF)
+
+
+func _read_crate(crate: Dictionary) -> void:
+	crate_width = crate["width"]
+	crate_depth = crate["depth"]
+	crate_hp_seconds = crate["hp_seconds"]
+	crate_count_ratio = crate["count_ratio"]
+	crate_buff_amount = crate["buff_amount"]
+	crate_buff_seconds = crate["buff_seconds"]
+	var weights := crate["weights"] as Dictionary
+	for key: String in ["count", "spd", "atk"]:
+		crate_weight.append(weights[key])
