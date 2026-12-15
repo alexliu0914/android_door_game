@@ -590,7 +590,7 @@ P1 的實作：
 | 閃白 | `assets/shaders/unit_flash.gdshader` | `INSTANCE_CUSTOM.r` 為 1 時畫成白色；view 依 `enemy_last_hit_step` 在命中後 0.05 秒內寫 1 |
 | 擊殺粒子 | `src/view/vfx/kill_particles.gd` | 24 個 `CPUParticles3D` 的物件池，輪流使用；每幀最多 8 次爆散 |
 | 音效 | `src/view/audio/sfx_bank.gd`、`sfx_player.gd` | 佔位音效在啟動時用程式合成；播放器是物件池。槍聲最多每 0.07 秒一聲；同一幀的擊殺合併成一聲，音高隨數量上升 |
-| HUD 與面板 | `src/ui/hud/`、`src/ui/result/fail_panel.gd` | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、失敗畫面 |
+| HUD 與面板 | `src/ui/hud/`、`src/ui/result/`（P1 為 `fail_panel.gd`，P3 改為 `result_panel.gd`） | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、結算畫面 |
 | Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關 |
 
 P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改模擬狀態）：
@@ -604,6 +604,37 @@ P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改�
 | 音效與震動 | `src/view/audio/`、`src/view/haptics.gd` | 穿門音（有利：上行三音；代價：低沉下行；倍率門升調）、成長刻度聲、新兵落地聲，皆由程式合成。`Haptics` 是唯一呼叫 `Input.vibrate_handheld` 的地方（有利 28 ms、代價 45 ms、倍率 90 ms 且全強度）；需要 `VIBRATE` 權限（D18），設定開關在 P3-5 |
 | 相機 | `src/view/battle_camera.gd` | 隊形很深時（300 人約 22 排、深 10.5 m）沿視線方向平滑後拉，剛好讓最後一排與最寬處留在畫面內（最後一排不低於畫面高度 90%，最寬處不超過半寬 92%）。沿視線後拉不改變俯角，且能看到更遠的敵人與門。小隊伍不後拉，原本的取景不變 |
 | 數字格式 | `src/ui/text_format.gd` | HUD 與門標示共用：最多一位小數、`−` 用減號字元 |
+
+P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `_ready` 建立，戰鬥中不新增、不釋放）：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| Boss | `src/view/boss/boss_view.gd` | 只有一隻，所以是一個本體 `MeshInstance3D`、一個英文名稱 `Label3D`、一條地面預警帶，顯示或隱藏。本體在 `prev_x/z` 與 `x/z` 之間插值。預警帶只在 `BossSim.State.TELEGRAPH` 顯示，寬 `strip_width`、置中於 `target_x`，從 Boss 前緣延伸到軍團後方（z = 12），剩餘預警時間越少閃得越快越亮。`OBJECT_HIT` 落在 Boss 範圍內時閃白 0.05 秒 |
+| 補給箱 | `src/view/crates/crate_view.gd`、`crate_slot.gd` | 固定 8 個 `CrateSlot`（`CrateStore.CAPACITY`）：方塊、血條（兩個方塊，血量比例改變時才更新）、獎勵文字（`+5`、`SPD +50%`、`ATK +50%`，英文與符號）。z 插值 |
+| 封印門 | `src/view/gates/gate_slot.gd`、`gate_text.gd` | `gate_seal_hp > 0` 時門是深色鋼板，shader 的進度條改顯示封印剩餘血量（橘色），說明加 `BREAK`，數值變暗但仍顯示。`seal_hp` 歸零後外觀回到一般門 |
+| 傷害數字 | `src/view/vfx/damage_numbers.gd` | 固定 24 個 `Label3D`（只有數字）。`ENEMY_HIT`、`OBJECT_HIT` 先在每幀依 1.5 × 3 m 的格子加總（每次命中 O(1)），每格再併入 0.3 秒內、位置相近的數字，否則取空的標籤；每幀最多新增 6 個，其餘丟棄，每個標籤每幀最多改一次文字。高於近期一般數值 3 倍的為金色放大。可由設定關閉 |
+| 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
+| 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
+| HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
+| 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
+| 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |
+
+**App 與場景流程（P3）**
+
+```
+scenes/main.tscn（MainApp，run/main_scene）
+├─ MainMenu ──「開始」──> MainApp.start_battle()：instantiate scenes/battle.tscn，
+│                          把 MainApp 的 GameSettings 交給 BattleApp.settings 後 add_child
+├─ SettingsPanel ←「設定」：直接改 GameSettings
+└─ Battle（BattleApp）── ResultPanel「主選單」──> BattleApp.menu_requested
+                                                   ──> MainApp.back_to_menu()：queue_free 戰鬥場景
+```
+
+- `scenes/battle.tscn` 仍可單獨執行（測試直接 instantiate 它）：此時用預設設定，結算畫面沒有「主選單」按鈕。
+- 設定由 `BattleApp._apply_settings()` 套用，連到 `GameSettings.changed`，戰鬥中變更也立即生效：
+  靈敏度乘上相機換算的拖曳比例（`BattleView.drag_scale()`），音量設 `Master` bus（0 時靜音），
+  震動設 `Haptics.enabled`，傷害數字呼叫 `BattleView.set_damage_numbers()`。
+- Boss 戰（`Phase.BOSS`）與 `RUNNING` 一樣在兩步之間插值；`LOST`、`WON` 不再步進，畫面停在最後一步並顯示結算畫面。
 
 ## 7. 永久成長與存檔
 

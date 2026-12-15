@@ -1,0 +1,138 @@
+extends GutTest
+## Main menu, settings and the way between menu and battle (P3-5). Looks are for the phone
+## acceptance list; here: start opens a battle, the result screen's menu button returns, and each
+## setting reaches what it controls, also in the middle of a run.
+
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+
+var _main: MainApp
+
+
+func before_each() -> void:
+	_main = MAIN_SCENE.instantiate() as MainApp
+	add_child_autofree(_main)
+	await wait_process_frames(2)
+
+
+func after_each() -> void:
+	# Volume and vibration are global; leave them as the next test expects.
+	Haptics.enabled = true
+	AudioServer.set_bus_mute(0, false)
+	AudioServer.set_bus_volume_db(0, 0.0)
+
+
+func _press(root: Node, text: String) -> void:
+	for node in root.find_children("*", "BaseButton", true, false):
+		var b := node as BaseButton
+		if b is Button and (b as Button).text == text and b.is_visible_in_tree():
+			b.pressed.emit()
+			return
+	fail_test("no visible button %s" % text)
+
+
+func _slider(index: int) -> HSlider:
+	var panel := _main.get_node("SettingsPanel")
+	return panel.find_children("*", "HSlider", true, false)[index] as HSlider
+
+
+func _toggle(text: String) -> CheckButton:
+	for node in _main.get_node("SettingsPanel").find_children("*", "CheckButton", true, false):
+		if (node as CheckButton).text == text:
+			return node as CheckButton
+	return null
+
+
+func test_the_project_starts_in_the_main_menu() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/main.tscn")
+	var menu := _main.get_node("MainMenu") as MainMenu
+	assert_true(menu.visible)
+	assert_null(_main.battle())
+	var version := str(ProjectSettings.get_setting("application/config/version"))
+	assert_eq(menu.version_label(), "v" + version)
+
+
+func test_start_opens_a_battle_and_the_result_menu_button_returns() -> void:
+	var menu := _main.get_node("MainMenu") as MainMenu
+	_press(menu, "開始")
+	await wait_process_frames(3)
+	var battle := _main.battle()
+	assert_not_null(battle)
+	assert_false(menu.visible)
+	assert_eq(battle.world().phase, SimWorld.Phase.RUNNING)
+	battle.get_node("DebugMenu").spawn_requested.emit(300)
+	battle.game_speed = 4.0
+	var result := battle.get_node("ResultPanel") as ResultPanel
+	await wait_until(func() -> bool: return result.visible, 30.0)
+	_press(result, "主選單")
+	await wait_process_frames(2)
+	assert_null(_main.battle())
+	assert_false(is_instance_valid(battle), "the battle scene was freed")
+	assert_true(menu.visible)
+	_press(menu, "開始")
+	await wait_process_frames(2)
+	assert_not_null(_main.battle(), "and a new battle can start")
+
+
+func test_settings_open_from_the_menu_and_close_again() -> void:
+	var panel := _main.get_node("SettingsPanel") as SettingsPanel
+	assert_false(panel.visible)
+	_press(_main.get_node("MainMenu"), "設定")
+	assert_true(panel.visible)
+	_press(panel, "返回")
+	assert_false(panel.visible)
+
+
+func test_settings_reach_the_battle() -> void:
+	_press(_main.get_node("MainMenu"), "設定")
+	_slider(0).value = 2.0
+	_slider(1).value = 0.5
+	_toggle("震動").button_pressed = false
+	_toggle("傷害數字").button_pressed = false
+	assert_eq(_main.settings.sensitivity, 2.0)
+	assert_eq(_main.settings.master_volume, 0.5)
+	_press(_main.get_node("SettingsPanel"), "返回")
+	_press(_main.get_node("MainMenu"), "開始")
+	await wait_process_frames(3)
+	var battle := _main.battle()
+	var view := battle.get_node("BattleView") as BattleView
+	var input := battle.get_node("InputAdapter") as InputAdapter
+	assert_almost_eq(input.drag_scale, view.drag_scale() * 2.0, 1e-6)
+	assert_false(Haptics.enabled)
+	assert_false(Haptics.vibrate(Haptics.BREAK), "switched off: no buzz")
+	assert_almost_eq(AudioServer.get_bus_volume_db(0), linear_to_db(0.5), 1e-3)
+	assert_false(view.damage_numbers_enabled())
+
+
+func test_a_change_during_a_run_applies_at_once() -> void:
+	_press(_main.get_node("MainMenu"), "開始")
+	await wait_process_frames(3)
+	var battle := _main.battle()
+	var view := battle.get_node("BattleView") as BattleView
+	var input := battle.get_node("InputAdapter") as InputAdapter
+	var base := input.drag_scale
+	assert_true(view.damage_numbers_enabled())
+	assert_true(Haptics.enabled)
+	_main.settings.sensitivity = 0.5
+	_main.settings.damage_numbers = false
+	_main.settings.vibration = false
+	_main.settings.master_volume = 0.0
+	assert_almost_eq(input.drag_scale, base * 0.5, 1e-6)
+	assert_false(view.damage_numbers_enabled())
+	assert_false(Haptics.enabled)
+	assert_true(AudioServer.is_bus_mute(0), "volume 0 is silence")
+
+
+func test_settings_clamp_and_report_only_real_changes() -> void:
+	var s := GameSettings.new()
+	watch_signals(s)
+	s.sensitivity = 10.0
+	assert_eq(s.sensitivity, GameSettings.SENSITIVITY_MAX)
+	s.sensitivity = GameSettings.SENSITIVITY_MAX
+	s.master_volume = -1.0
+	assert_eq(s.master_volume, 0.0)
+	assert_signal_emit_count(s, "changed", 2)
+
+
+func test_settings_labels() -> void:
+	assert_eq(SettingsPanel.sensitivity_text(1.5), "靈敏度 1.5×")
+	assert_eq(SettingsPanel.volume_text(0.85), "音量 85%")

@@ -8,6 +8,7 @@ signal speed_selected(speed: float)
 signal invincible_toggled(enabled: bool)
 signal spawn_requested(count: int)
 signal gate_row_requested
+signal boss_requested
 signal stress_toggled
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
@@ -93,6 +94,9 @@ func _build() -> void:
 	var gate_row := UiKit.button("生成門排", 32)
 	gate_row.pressed.connect(func() -> void: gate_row_requested.emit())
 	box.add_child(gate_row)
+	var boss := UiKit.button("跳到 Boss", 32)
+	boss.pressed.connect(func() -> void: boss_requested.emit())
+	box.add_child(boss)
 	var stress := UiKit.button("切換壓力測試場景", 32)
 	stress.pressed.connect(func() -> void: stress_toggled.emit())
 	box.add_child(stress)

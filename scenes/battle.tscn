@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://src/view/input_adapter.gd" id="3_input"]
 [ext_resource type="Script" path="res://src/ui/hud/debug_overlay.gd" id="4_overlay"]
 [ext_resource type="Script" path="res://src/ui/hud/battle_hud.gd" id="5_hud"]
-[ext_resource type="Script" path="res://src/ui/result/fail_panel.gd" id="6_fail"]
+[ext_resource type="Script" path="res://src/ui/result/result_panel.gd" id="6_fail"]
 [ext_resource type="Script" path="res://src/debug/debug_menu.gd" id="7_debug"]
 [ext_resource type="Script" path="res://src/view/battle_camera.gd" id="8_camera"]
 
@@ -86,7 +86,7 @@ label_settings = SubResource("LabelSettings_hud")
 [node name="BattleHud" type="CanvasLayer" parent="."]
 script = ExtResource("5_hud")
 
-[node name="FailPanel" type="CanvasLayer" parent="."]
+[node name="ResultPanel" type="CanvasLayer" parent="."]
 script = ExtResource("6_fail")
 
 [node name="DebugMenu" type="CanvasLayer" parent="."]

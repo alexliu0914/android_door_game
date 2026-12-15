@@ -1,13 +1,20 @@
 class_name BattleApp
 extends Node3D
 ## Root of scenes/battle.tscn. Owns the run: loads data, creates the SimWorld, steps it on a
-## fixed 1/60 s clock (ARCHITECTURE.md 4.1), and connects view, HUD, defeat screen and debug
-## menu. A new run, after defeat or when switching to the stress test, gets a fresh seed.
+## fixed 1/60 s clock (ARCHITECTURE.md 4.1), and connects view, HUD, result screen and debug
+## menu. A new run, after the result screen or when switching to the stress test, gets a fresh
+## seed. Runs on its own or under MainApp, which listens to menu_requested.
+
+## The result screen's main-menu button was pressed.
+signal menu_requested
 
 const MAX_STEPS_PER_FRAME := 8
 const MAX_FRAME_DELTA := 0.25
 
 var game_speed: float = 1.0
+## The player's settings. MainApp hands its own in before adding the scene; on its own the scene
+## uses the defaults.
+var settings := GameSettings.new()
 var invincible: bool = false
 
 var _registry: DataRegistry
@@ -19,11 +26,12 @@ var _seeds := RandomNumberGenerator.new()
 var _accumulator: float = 0.0
 var _queued_spawns: int = 0
 var _queued_gate_row: bool = false
+var _queued_boss: bool = false
 
 @onready var _view: BattleView = $BattleView
 @onready var _input: InputAdapter = $InputAdapter
 @onready var _hud: BattleHud = $BattleHud
-@onready var _fail: FailPanel = $FailPanel
+@onready var _result: ResultPanel = $ResultPanel
 @onready var _debug: DebugMenu = $DebugMenu
 @onready var _overlay: DebugOverlay = $DebugOverlay
 
@@ -39,28 +47,34 @@ func _ready() -> void:
 		return
 	_seeds.randomize()
 	_hud.stress_toggled.connect(_toggle_stress)
-	_fail.restart_requested.connect(func() -> void: start_run(RunConfig.Mode.BATTLE))
+	_result.restart_requested.connect(func() -> void: start_run(RunConfig.Mode.BATTLE))
+	_result.menu_requested.connect(func() -> void: menu_requested.emit())
 	if is_instance_valid(_debug):
 		_debug.speed_selected.connect(func(s: float) -> void: game_speed = s)
 		_debug.invincible_toggled.connect(func(on: bool) -> void: invincible = on)
 		_debug.spawn_requested.connect(func(n: int) -> void: _queued_spawns += n)
 		_debug.gate_row_requested.connect(func() -> void: _queued_gate_row = true)
+		_debug.boss_requested.connect(func() -> void: _queued_boss = true)
 		_debug.stress_toggled.connect(_toggle_stress)
 	get_viewport().size_changed.connect(_update_drag_scale)
-	_update_drag_scale()
+	settings.changed.connect(_apply_settings)
+	_apply_settings()
 	start_run(RunConfig.Mode.BATTLE)
 
 
+## A new run with a new seed, on the level of the run before (the first level at startup).
 func start_run(mode: RunConfig.Mode) -> void:
-	_world = SimWorld.new(RunConfig.new(_seeds.randi(), mode), _registry)
+	var level_id := _world.level.level_id if _world != null else ""
+	_world = SimWorld.new(RunConfig.new(_seeds.randi(), mode, 0, level_id), _registry)
 	_view.bind(_world)
 	_hud.bind(_world, _perf)
 	if is_instance_valid(_debug):
 		_debug.bind(_perf, _world)
-	_fail.visible = false
+	_result.visible = false
 	_accumulator = 0.0
 	_queued_spawns = 0
 	_queued_gate_row = false
+	_queued_boss = false
 	_events.clear()
 	_perf.reset()
 
@@ -70,15 +84,19 @@ func world() -> SimWorld:
 
 
 func _process(delta: float) -> void:
-	_accumulator += minf(delta, MAX_FRAME_DELTA) * game_speed
+	# A boss phase change holds the sim clock for a moment (presentation only, see BattleView).
+	if not _view.in_hitstop():
+		_accumulator += minf(delta, MAX_FRAME_DELTA) * game_speed
 	var steps := 0
 	while _accumulator >= SimWorld.DT and steps < MAX_STEPS_PER_FRAME:
 		_sim_input.lateral = _input.consume_lateral_delta(SimWorld.DT)
 		_sim_input.spawn_enemies = _queued_spawns
 		_sim_input.spawn_gate_row = _queued_gate_row
+		_sim_input.skip_to_boss = _queued_boss
 		_sim_input.invincible = invincible
 		_queued_spawns = 0
 		_queued_gate_row = false
+		_queued_boss = false
 		var t0 := Time.get_ticks_usec()
 		_world.step(_sim_input)
 		_perf.add_step(Time.get_ticks_usec() - t0)
@@ -89,7 +107,7 @@ func _process(delta: float) -> void:
 		_accumulator = minf(_accumulator, SimWorld.DT)
 	var t1 := Time.get_ticks_usec()
 	# A finished run no longer steps, so there is nothing to interpolate towards.
-	var running := _world.phase == SimWorld.Phase.RUNNING
+	var running := _world.phase == SimWorld.Phase.RUNNING or _world.phase == SimWorld.Phase.BOSS
 	_view.render(_accumulator / SimWorld.DT if running else 1.0)
 	_events = _world.drain_events(_events)
 	_view.consume_events(_events, delta)
@@ -99,8 +117,9 @@ func _process(delta: float) -> void:
 	_hud.refresh()
 	if is_instance_valid(_debug):
 		_debug.refresh(game_speed)
-	if _world.phase == SimWorld.Phase.LOST and not _fail.visible:
-		_fail.show_result(_world)
+	var over := _world.phase == SimWorld.Phase.LOST or _world.phase == SimWorld.Phase.WON
+	if over and not _result.visible:
+		_result.show_result(_world, menu_requested.get_connections().size() > 0)
 
 
 func _toggle_stress() -> void:
@@ -108,7 +127,18 @@ func _toggle_stress() -> void:
 	start_run(RunConfig.Mode.BATTLE if stress else RunConfig.Mode.STRESS)
 
 
+## Settings take effect at once, also in the middle of a run. Volume and vibration are global.
+func _apply_settings() -> void:
+	_update_drag_scale()
+	_view.set_damage_numbers(settings.damage_numbers)
+	Haptics.enabled = settings.vibration
+	var master := AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_mute(master, settings.master_volume <= 0.0)
+	AudioServer.set_bus_volume_db(master, linear_to_db(maxf(settings.master_volume, 0.001)))
+
+
+## The camera sets how far a pixel reaches at the squad; sensitivity scales that.
 func _update_drag_scale() -> void:
 	var scale := _view.drag_scale()
 	if scale > 0.0:
-		_input.drag_scale = scale
+		_input.drag_scale = scale * settings.sensitivity
