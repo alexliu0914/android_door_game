@@ -116,6 +116,15 @@ func test_a_plain_multiply_ceiling_off_its_rounding_step_is_rejected() -> void:
 	)
 
 
+func test_a_multiply_step_that_does_not_divide_one_is_rejected() -> void:
+	# Multipliers sit on the grid 1, 1 + round, ...; with round 0.3 the x1.3 floor is off a grid
+	# measured from 0 and would be applied as x1.2.
+	var docs := _real_docs()
+	docs["gates"]["effects"]["multiply"]["round"] = 0.3
+	docs["gates"]["effects"]["multiply"]["plain_max"] = 1.8
+	_assert_rejected(docs, "gates.json: effects.multiply.round: must divide 1")
+
+
 func _real_docs() -> Dictionary:
 	var docs := {}
 	for file in DataRegistry.FILES:

@@ -172,6 +172,8 @@ func _check_gate_steps() -> void:
 	var mult := GateEffect.Kind.MULTIPLY
 	var rng := GateEffect.Kind.RANGE
 	var problem := "must be a whole number of round steps"
+	# Multipliers start from x1, so 1 itself must be a whole number of steps.
+	_require(_is_whole_steps(1.0, g.effect_round[mult]), "effects.multiply.round", "must divide 1")
 	_require(
 		_is_whole_steps(g.multiply_plain_max, g.effect_round[mult]),
 		"effects.multiply.plain_max",
