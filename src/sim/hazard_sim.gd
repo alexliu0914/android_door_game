@@ -54,11 +54,11 @@ static func _impale(s: SimState, i: int) -> void:
 		var sx := so.pos_x[j]
 		var sz := so.pos_z[j]
 		if (
-			so.hp[j] > 0.0
-			and sx + r > h.x_min[i]
+			sx + r > h.x_min[i]
 			and sx - r < h.x_max[i]
 			and sz + r > z0
 			and sz - r < z1
+			and so.touch_trap(j, s.step_index)
 		):
 			so.hp[j] = 0.0
 			felled += 1

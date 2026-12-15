@@ -95,7 +95,8 @@ static func give_buff(s: SimState, kind: int, amount: float, seconds: float) -> 
 			s.buff_atk_left = seconds
 
 
-## Soldiers touching an unbroken barrel fall; CleanupSim removes and refills them as for any death.
+## Soldiers touching an unbroken barrel fall, one per place (SoldierStore.touch_trap); CleanupSim
+## removes and refills them as for any death.
 static func _crush(s: SimState) -> void:
 	var c := s.crates
 	var so := s.soldiers
@@ -111,7 +112,13 @@ static func _crush(s: SimState) -> void:
 			var r := s.unit_radius[so.type_id[j]]
 			var sx := so.pos_x[j]
 			var sz := so.pos_z[j]
-			if sx + r > x0 and sx - r < x1 and sz + r > z0 and sz - r < z1:
+			if (
+				sx + r > x0
+				and sx - r < x1
+				and sz + r > z0
+				and sz - r < z1
+				and so.touch_trap(j, s.step_index)
+			):
 				so.hp[j] = 0.0
 
 

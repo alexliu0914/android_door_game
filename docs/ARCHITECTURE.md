@@ -194,7 +194,7 @@ P1 的欄位（每個 Store 都另有 `prev_x`、`prev_z`：上一步的位置�
 
 | Store | 欄位 |
 | --- | --- |
-| `SoldierStore` | `type_id`、`pos_x`、`pos_z`、`offset_x`、`offset_z`（方陣中相對軍團中心的位置）、`hp`、`fire_timer` |
+| `SoldierStore` | `type_id`、`pos_x`、`pos_z`、`offset_x`、`offset_z`（方陣中相對軍團中心的位置）、`hp`、`fire_timer`；P3 加 `trap_step`（這個站位最後一次碰到木桶或伸出的尖刺的步數，見 4.11） |
 | `EnemyStore` | `type_id`、`pos_x`、`pos_z`、`hp`、`state`（`ADVANCING`／`MELEE`）、`last_hit_step`（最後被命中的步數，閃白用） |
 | `ProjectileStore` | `type_id`（發射的兵種）、`pos_x`、`pos_z`、`speed`、`damage`、`travel_left`（剩餘射程）；P2 加 `visual_count`（這一發代表幾發射擊，一般為 1） |
 
@@ -572,6 +572,9 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
   打附近的木桶與敵人，被炸破的炸藥桶在同一步連鎖爆炸（佇列處理，每個木桶最多爆一次）。事件 `EXPLOSION`（x, z, value = 半徑）。
 - **碰撞**：未打破的木桶與士兵重疊（x 方向與 z 方向都重疊）時，該士兵血量歸零（`CleanupSim` 照常補位）。木桶不消失，
   所以一排木桶會從正面削掉撞上的那幾縱列。無敵時不扣人。
+- **一個站位一次接觸只倒一人**（木桶與尖刺共用）：`SoldierStore.trap_step` 記錄站位最後一次碰到障礙物的步數。
+  上一步還碰著的站位不再扣人，所以預備隊補進來的士兵站在同一個木桶或同一片尖刺上不會跟著陣亡；
+  接觸中斷（障礙物通過、尖刺縮回再伸出）之後再碰到才會再倒一人。補位沿用原站位的陣列位置，所以不需另外傳遞。
 - 容量 `CrateStore.CAPACITY` 由 8 提高到 32（一排最多 6 個，同時最多約 4 排在畫面上）。
 
 **武器等級（P3-14，資料在 `battle.json` 的 `weapon_tiers`）**
