@@ -4,7 +4,8 @@
 		"scroll_speed": 2.0,
 		"spawn_z": -40.0,
 		"despawn_z": 12.0,
-		"melee_reach": 0.15
+		"melee_reach": 0.15,
+		"spawn_depth": 2.0
 	},
 	"squad": {
 		"unit": "assault",
@@ -14,23 +15,17 @@
 		"formation_max_width_ratio": 0.8,
 		"formation_move_speed": 4.0
 	},
-	"spawner": {
-		"enemy": "grunt",
-		"first_delay": 2.0,
-		"interval": 2.5,
-		"batch_size": 3,
-		"batch_growth_every": 4,
-		"batch_growth": 1,
-		"max_batch": 30,
-		"aim_spread": 2.0
-	},
 	"volley": {
 		"merge_threshold": 3
 	},
 	"stress": {
+		"enemy": "grunt",
 		"soldiers": 300,
 		"enemies": 500,
 		"projectiles": 1000,
 		"enemy_hp_scale": 10.0
+	},
+	"combo": {
+		"window": 2.0
 	}
 }

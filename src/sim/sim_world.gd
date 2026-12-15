@@ -4,7 +4,8 @@ extends RefCounted
 ## private SimState; everything public is read-only. Array properties return copies, because
 ## Godot passes packed arrays by reference and a caller could otherwise write into the sim.
 
-enum Phase { RUNNING, LOST }
+## LOST and WON end the run; BOSS is the fight that follows the level's run-up.
+enum Phase { RUNNING, LOST, BOSS, WON }
 
 const DT := SimState.DT
 
@@ -23,9 +24,10 @@ var mode: RunConfig.Mode:
 var lane_width: float:
 	get:
 		return _state.battle.lane_width
+## Current scroll speed: battle.json's during the run-up, 0 during the boss fight.
 var scroll_speed: float:
 	get:
-		return _state.battle.scroll_speed
+		return _state.scroll_speed
 ## Metres the world has scrolled towards the squad; view moves the ground markings with it.
 var scroll_distance: float:
 	get:
@@ -57,6 +59,21 @@ var spd_bonus: float:
 var range_bonus: float:
 	get:
 		return _state.range_bonus
+## Most soldiers (field plus reserve) the army has had.
+var peak_soldiers: int:
+	get:
+		return _state.peak_soldiers
+## Kills in a row, each within battle.json's combo window of the last; 0 once it lapsed.
+var combo: int:
+	get:
+		return _state.combo
+var best_combo: int:
+	get:
+		return _state.best_combo
+## The level's progress, power curve and boss switch.
+var level: LevelReadout:
+	get:
+		return _level
 var pending_spawns: int:
 	get:
 		return _state.pending_spawns
@@ -193,16 +210,19 @@ var gate_progress: PackedFloat32Array:
 		return out
 
 var _state: SimState
+var _level: LevelReadout
 
 
 func _init(config: RunConfig, registry: DataRegistry) -> void:
 	assert(registry.is_valid(), "SimWorld needs a registry without errors")
 	_state = SimState.new(config, registry)
+	_level = LevelReadout.new(_state)
 	var b := registry.battle
 	var start := b.stress_soldiers
 	if config.mode == RunConfig.Mode.BATTLE:
 		start = b.start_soldiers + config.extra_soldiers
 	ArmyOps.add_soldiers(_state, b.squad_unit, start)
+	_state.peak_soldiers = ArmyOps.total_soldiers(_state)
 	# The starting squad was always there; only later arrivals get a landing effect.
 	_state.events.clear()
 
@@ -211,12 +231,11 @@ func _init(config: RunConfig, registry: DataRegistry) -> void:
 ## does not change any more.
 func step(input: SimInput) -> void:
 	var s := _state
-	if s.phase != Phase.RUNNING:
+	if s.phase == Phase.LOST or s.phase == Phase.WON:
 		return
 	s.step_index += 1
 	s.invincible = input.invincible or s.config.mode == RunConfig.Mode.STRESS
-	SpawnerSim.run(s, input)
-	GateRowSim.run(s, input)
+	LevelDirector.run(s, input)
 	SquadSim.run(s, input)
 	EnemySim.run(s)
 	WeaponSim.run(s)
@@ -225,7 +244,7 @@ func step(input: SimInput) -> void:
 	CleanupSim.run(s)
 	if s.config.mode == RunConfig.Mode.STRESS:
 		StressSim.run(s)
-	s.scroll_distance += s.battle.scroll_speed * DT
+	s.scroll_distance += s.scroll_speed * DT
 
 
 func state_hash() -> int:

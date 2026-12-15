@@ -524,7 +524,7 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
   與 `SimWorld` 相同。
 - 新事件：`OBJECT_HIT`、`SEAL_BROKEN`（x, z, value = 數值, ival = 效果）、`GATE_SEALED_PASSED`、`CRATE_BROKEN`（value = 數量, ival = 獎勵種類）、
   `BOSS_SPAWNED`、`BOSS_TELEGRAPH`（x = 目標, value = 預警秒數, ival = 階段）、`BOSS_CHARGE_HIT`（x, value = 擊倒人數）、
-  `BOSS_PHASE_CHANGED`（ival = 新階段）、`COMBO`（ival = 目前 Combo，只在增加時）。
+  `BOSS_PHASE_CHANGED`（ival = 新階段）。Combo 不另發事件，view 讀 `SimWorld.combo`。
 - `SimInput` 加 Debug 指令 `skip_to_boss`。
 - `state_hash()` 加入所有新狀態（關卡時間與各時間表的已生成數、Boss、補給箱、短時加成、Combo、最高人數）。
 
@@ -544,8 +544,13 @@ P1 的實作：
 | --- | --- | --- |
 | `data/units.json` | `data/schema/units.schema.json` | `Array[UnitDef]`，索引即 `type_id` |
 | `data/enemies.json` | `data/schema/enemies.schema.json` | `Array[EnemyDef]` |
-| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、P1 生成器（`spawner`）、彈幕合併門檻（`volley`，P2）、壓力情境（`stress`） |
-| `data/gates.json`（P2） | `data/schema/gates.schema.json` | `GatesDef`：門排節奏、價值預算、成長門、各效果的取整單位與加成上限 |
+| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、彈幕合併門檻（`volley`，P2）、壓力情境（`stress`）、Combo 時限（`combo`，P3） |
+| `data/gates.json`（P2） | `data/schema/gates.schema.json` | `GatesDef`：每排門數、價值預算、成長門、各效果的取整單位與加成上限 |
+| `data/levels.json`（P3） | `data/schema/levels.schema.json` | `Array[LevelDef]`：關卡長度、戰力曲線、波次、門排與補給箱的時間表、Boss |
+| `data/bosses.json`（P3） | `data/schema/bosses.schema.json` | `Array[BossDef]`：Boss 尺寸、移動速度、各階段的預警與衝撞數值 |
+
+`battle.json` 在 P3 移除 `spawner`（由 `levels.json` 的波次取代），加入 `arena.spawn_depth`、`stress.enemy`、`combo.window`。
+關卡與 Boss 的跨檔規則（id 唯一、引用存在、最後一排門在 Boss 前抵達、Boss 的階段數 = 門檻數 + 1 且門檻遞減）在 `src/data/level_rules.gd`。
 
 - 結構定義是本專案自訂的小型格式（不是完整的 JSON Schema），由 `src/data/schema_validator.gd` 解讀：
   `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤）、`array`（`min_items`、`max_items`、`items`）、

@@ -175,7 +175,7 @@ func test_a_negative_growth_gate_shot_up_gives_the_army_its_full_value() -> void
 	assert_gt(steps, 0, "the squad shot the gate to its top level")
 	assert_eq(shot_up.gate_value[0], 3.0)
 	st.gates.z[g] = -0.01
-	st.battle.scroll_speed = 6.0
+	st.set_scroll_speed(6.0)
 	var before := shot_up.soldier_total
 	shot_up.step(SimTestKit.input())
 	assert_eq(shot_up.gate_count, 0)

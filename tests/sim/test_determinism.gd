@@ -11,7 +11,9 @@ func _scripted(w: SimWorld, steps: int) -> void:
 
 
 func _world(run_seed: int) -> SimWorld:
-	return SimTestKit.world({"battle.spawner.aim_spread": 3.0}, RunConfig.Mode.BATTLE, run_seed, 15)
+	return SimTestKit.world(
+		{"levels.levels.0.waves.spread": 3.0}, RunConfig.Mode.BATTLE, run_seed, 15
+	)
 
 
 func test_same_seed_and_input_give_same_hash() -> void:

@@ -10,7 +10,7 @@ const OVERLAP_EPSILON := 1e-5
 
 static func run(s: SimState) -> void:
 	var g := s.gates
-	var dz := s.battle.scroll_speed * SimState.DT
+	var dz := s.scroll_speed * SimState.DT
 	for i in g.count:
 		g.prev_z[i] = g.z[i]
 		g.z[i] += dz

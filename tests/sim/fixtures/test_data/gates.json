@@ -1,7 +1,5 @@
 {
 	"rows": {
-		"first_delay": 100.0,
-		"interval": 10.0,
 		"min_gates": 2,
 		"max_gates": 3,
 		"depth": 0.6
@@ -9,7 +7,6 @@
 	"budget": {
 		"base": 0.35,
 		"end": 0.15,
-		"rows_to_end": 15,
 		"best_min": 0.9,
 		"best_max": 1.1,
 		"other_min": 0.6,

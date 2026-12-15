@@ -59,9 +59,8 @@ P1 在 `data/units.json` 多了三個欄位：碰撞半徑 `radius`（普通步�
 P1 在 `data/enemies.json` 多了碰撞半徑 `radius`（普通敵人 0.35 m）。
 敵人實際接近軍團的速度是自身速度加上跑道捲動速度（`data/battle.json` 的 `arena.scroll_speed`，P1 為 2 m/s）。
 
-P1 還沒有關卡曲線（第 6 節），敵人用 `data/battle.json` 的 `spawner` 以固定節奏生成：
-開局 2 秒後每 2.5 秒一批，第一批 3 隻，每 4 批多 1 隻，上限 30 隻；生成位置在軍團中心左右 2 m 內。
-血量用基礎值（不乘 `hp_scale`）。這組數字只為了讓 P1 可玩、不動也會輸（約 42 秒），P3-2 由 `levels.json` 取代。
+P1、P2 用 `battle.json` 的 `spawner` 以固定節奏生成敵人；P3-2 起改由 `levels.json` 的波次生成（第 6 節），`spawner` 已移除。
+生成位置在軍團中心左右 `waves.spread` m 內，z 在 `arena.spawn_z` 之後 0～`arena.spawn_depth`（2 m）之間隨機。
 
 護甲：每次命中 `實際傷害 = max(1, 傷害 − 護甲)`。護甲 3 對重機槍兵（單發 8）減傷 37.5%，
 對狙擊兵（單發 150）幾乎無影響。
@@ -96,6 +95,7 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 - 其他門落在 `budget × [0.6, 1.0]`，且種類必須不同。
 - 15% 機率其中一扇替換成負面門（`v` 為負），並把相鄰的門提高到 `budget × 1.3`。
 - 初始值：`base_budget = 0.35`（每排約提升 35% 戰力），曲線在關卡前段較高、後段遞減到 0.15。
+- P3 的實作：`budget(p) = lerp(budget.base, budget.end, p)`，`p` 是門排生成當下的關卡進度（`gates.json`）。
 
 ### 5.3 成長門
 
@@ -103,7 +103,8 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
   格數超過 `growth.max_levels` 時，每格改跨 `(頂端 − 起始) ÷ (max_levels − 1)` 再向上取到取整單位。
 - 每一格需要的傷害 = `growth.hp_per_level × max(1, 生成時的全隊戰力 ÷ growth.reference_power)`。
   `hp_per_level` 是普通步兵一發的傷害，`reference_power` 是開局 3 人的戰力，所以小隊一發跳一格，
-  大軍一格要更多發，打滿的時間與軍團大小大致無關（D20）。P3 有 `hp_scale(p)` 後再乘上它，讓打門成本跟著敵人血量成長。
+  大軍一格要更多發，打滿的時間與軍團大小大致無關（D20）。P3 起再乘上生成當下的 `hp_scale(p)`，讓打門成本跟著敵人血量成長：
+  `level_hp = hp_per_level × max(1, 戰力 ÷ reference_power) × hp_scale(p)`。
 - 打滿的成長門價值為 `budget × 1.6`；未打的初始價值為 `budget × 0.3`（或負值）。
 
 ### 5.4 加成上限
@@ -120,9 +121,8 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 
 | 欄位 | 值 | 說明 |
 | --- | --- | --- |
-| `rows.first_delay`／`interval` | 8 s／10 s | 第一排門與之後每排的間隔 |
 | `rows.min_gates`／`max_gates`／`depth` | 2／3／0.6 m | 每排門數與門的厚度 |
-| `budget.base`／`end`／`rows_to_end` | 0.35／0.15／15 | 預算從第 0 排線性降到第 15 排（P2 沒有關卡進度，以排數代替） |
+| `budget.base`／`end` | 0.35／0.15 | 預算隨關卡進度 `p` 從 `base` 線性降到 `end`（P2 以排數代替進度，P3 起用 `p`） |
 | `budget.best_*`／`other_*` | 0.9～1.1／0.6～1.0 | 最好的門與其他門的價值帶 |
 | `budget.negative_chance`／`negative_neighbor`／`negative_value` | 0.15／1.3／−0.3 | 負面門與其鄰門的提高倍數 |
 | `growth.chance`／`max_levels` | 0.3／100 | 成長門機率；一扇門最多幾格（範圍太大時每格跨大一點） |
@@ -178,9 +178,21 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 
 第一關初始值：`duration = 150`、`start_power = 90`、`end_power = 1800`、門排 8 排、波次 20 波。
 
+P3 的實作（`data/levels.json`）：
+
+| 欄位 | 第一關 | 說明 |
+| --- | --- | --- |
+| `reference_power` | 90 | `hp_scale` 的分母（頂層欄位，所有關卡共用） |
+| `waves.count`／`first_at` | 20／3 s | 波次從 3 秒起平均鋪到 Boss 前：間隔 `(duration − first_at) ÷ count` = 7.35 秒 |
+| `waves.enemy`／`ttk` | `grunt`／4 s | 一波的總血量 = `expected_power(p) × ttk`，所以一波 `round(90 × 4 ÷ 30)` = 12 隻，每隻血量 = 30 × `hp_scale(p)` |
+| `waves.spread` | 2 m | 生成在軍團中心左右 2 m 內（站著不動會被正面撞上） |
+| `gate_rows.count`／`first_at`／`interval` | 8／6 s／16 s | 門排在 6、22、…、118 秒生成，約 20 秒後抵達軍團；最後一排在 138 秒抵達，早於 Boss（資料驗證會檢查） |
+
+門排、波次、補給箱的時間表都以關卡時間計算，Boss 登場後停止。
+
 ## 7. Boss
 
-- Boss 血量 = `end_power × ttk`，`ttk` 為預期擊殺秒數，初始值 35 秒。
+- Boss 血量 = `end_power × ttk`，`ttk` 為預期擊殺秒數，初始值 35 秒（`levels.json` 的 `boss.ttk`；第一關 1800 × 35 = 63000）。
 - 階段門檻：70%、35%。
 - 攻擊預警時間不短於 0.8 秒；單次攻擊最多帶走當前場上人數的 25%。
 - Boss 戰不生成門，所以預備隊是 Boss 戰的容錯空間。

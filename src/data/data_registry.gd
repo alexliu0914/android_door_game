@@ -6,17 +6,20 @@ extends RefCounted
 
 const DATA_DIR := "res://data"
 const SCHEMA_DIR := "res://data/schema"
-const FILES: PackedStringArray = ["units", "enemies", "battle", "gates"]
+const FILES: PackedStringArray = ["units", "enemies", "battle", "gates", "bosses", "levels"]
 
 var units: Array[UnitDef] = []
 var enemies: Array[EnemyDef] = []
 var battle: BattleDef
 var gates: GatesDef
+var bosses: Array[BossDef] = []
+## In levels.json order; the first is the default level of a run.
+var levels: Array[LevelDef] = []
 ## Every problem found, as "<file>: <path>: <problem>". Empty means the data is usable.
 var errors := PackedStringArray()
 
 
-## Reads <data_dir>/{units,enemies,battle,gates}.json.
+## Reads <data_dir>/<FILES>.json.
 static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
 	var docs := {}
 	var registry := DataRegistry.new()
@@ -30,7 +33,7 @@ static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
 	return registry
 
 
-## Builds from already-parsed documents keyed by file name ("units", "enemies", "battle", "gates").
+## Builds from already-parsed documents keyed by file name (FILES).
 ## Tests use this to run the sim on their own small definitions.
 static func from_dicts(docs: Dictionary) -> DataRegistry:
 	var registry := DataRegistry.new()
@@ -52,6 +55,23 @@ func unit_index(id: String) -> int:
 func enemy_index(id: String) -> int:
 	for i in enemies.size():
 		if enemies[i].id == id:
+			return i
+	return -1
+
+
+func boss_index(id: String) -> int:
+	for i in bosses.size():
+		if bosses[i].id == id:
+			return i
+	return -1
+
+
+## Index of the level with this id; an empty id means the first level. -1 if there is none.
+func level_index(id: String) -> int:
+	if id.is_empty():
+		return 0 if not levels.is_empty() else -1
+	for i in levels.size():
+		if levels[i].id == id:
 			return i
 	return -1
 
@@ -89,13 +109,32 @@ func _build(docs: Dictionary) -> void:
 	var battle_doc := docs["battle"] as Dictionary
 	var unit := _resolve(unit_index(battle_doc["squad"]["unit"]), "squad.unit", "units.json")
 	var enemy := _resolve(
-		enemy_index(battle_doc["spawner"]["enemy"]), "spawner.enemy", "enemies.json"
+		enemy_index(battle_doc["stress"]["enemy"]), "stress.enemy", "enemies.json"
 	)
 	if errors.is_empty():
 		battle = BattleDef.from_dict(battle_doc, unit, enemy)
 		_check_battle_rules()
 	gates = GatesDef.from_dict(docs["gates"] as Dictionary)
 	_check_gates_rules()
+	for d: Dictionary in docs["bosses"]["bosses"]:
+		bosses.append(BossDef.from_dict(d))
+	_build_levels(docs["levels"] as Dictionary)
+	if battle != null:
+		LevelRules.check(self, errors)
+
+
+func _build_levels(doc: Dictionary) -> void:
+	var items: Array = doc["levels"]
+	for i in items.size():
+		var d := items[i] as Dictionary
+		var path := "levels.json: levels[%d]." % i
+		var enemy := enemy_index(d["waves"]["enemy"])
+		var boss := boss_index(d["boss"]["id"])
+		if enemy < 0:
+			errors.append(path + "waves.enemy: no such id in enemies.json")
+		if boss < 0:
+			errors.append(path + "boss.id: no such id in bosses.json")
+		levels.append(LevelDef.from_dict(d, doc["reference_power"], enemy, boss))
 
 
 func _check_unique_ids() -> void:
@@ -119,8 +158,6 @@ func _resolve(index: int, path: String, target: String) -> int:
 
 func _check_battle_rules() -> void:
 	var b := battle
-	if b.batch_size > b.max_batch:
-		errors.append("battle.json: spawner.batch_size: must be <= spawner.max_batch")
 	# The squad is clamped by its widest row; a row wider than the lane cannot be clamped.
 	var row_width := (b.max_columns - 1) * b.formation_spacing + 2.0 * max_unit_radius()
 	if row_width > b.lane_width:

@@ -26,7 +26,9 @@ func test_real_data_matches_game_balance_tables() -> void:
 func test_ids_become_indices() -> void:
 	var registry := DataRegistry.load_dir()
 	assert_eq(registry.battle.squad_unit, registry.unit_index("assault"))
-	assert_eq(registry.battle.spawn_enemy, registry.enemy_index("grunt"))
+	assert_eq(registry.battle.stress_enemy, registry.enemy_index("grunt"))
+	assert_eq(registry.levels[0].wave_enemy, registry.enemy_index("grunt"))
+	assert_eq(registry.levels[0].boss, registry.boss_index("brute"))
 	assert_eq(registry.unit_index("no_such_unit"), -1)
 
 
@@ -93,8 +95,14 @@ func test_duplicate_id_is_rejected() -> void:
 
 func test_unknown_reference_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["battle"]["spawner"]["enemy"] = "dragon"
-	_assert_rejected(docs, "battle.json: spawner.enemy: no such id in enemies.json")
+	docs["battle"]["stress"]["enemy"] = "dragon"
+	_assert_rejected(docs, "battle.json: stress.enemy: no such id in enemies.json")
+	docs = _real_docs()
+	docs["levels"]["levels"][0]["waves"]["enemy"] = "dragon"
+	_assert_rejected(docs, "levels.json: levels[0].waves.enemy: no such id in enemies.json")
+	docs = _real_docs()
+	docs["levels"]["levels"][0]["boss"]["id"] = "dragon"
+	_assert_rejected(docs, "levels.json: levels[0].boss.id: no such id in bosses.json")
 
 
 func test_bad_id_format_is_rejected() -> void:

@@ -1,19 +1,16 @@
 class_name GatesDef
 extends RefCounted
 ## data/gates.json: gate row rhythm, the value budget the generator spends, growth gates and
-## per-effect rounding and caps (GAME_BALANCE.md section 5). The generator itself is U2; this
-## file only loads and exposes the numbers.
+## per-effect rounding and caps (GAME_BALANCE.md section 5). The rhythm of the rows is in
+## levels.json; this file only loads and exposes the numbers.
 
 # rows
-var first_delay: float
-var row_interval: float
 var min_gates: int
 var max_gates: int
 var row_depth: float
 # budget
 var budget_base: float
 var budget_end: float
-var rows_to_end: int
 var best_min: float
 var best_max: float
 var other_min: float
@@ -42,15 +39,12 @@ var range_value: float
 static func from_dict(d: Dictionary) -> GatesDef:
 	var def := GatesDef.new()
 	var rows := d["rows"] as Dictionary
-	def.first_delay = rows["first_delay"]
-	def.row_interval = rows["interval"]
 	def.min_gates = int(rows["min_gates"])
 	def.max_gates = int(rows["max_gates"])
 	def.row_depth = rows["depth"]
 	var budget := d["budget"] as Dictionary
 	def.budget_base = budget["base"]
 	def.budget_end = budget["end"]
-	def.rows_to_end = int(budget["rows_to_end"])
 	def.best_min = budget["best_min"]
 	def.best_max = budget["best_max"]
 	def.other_min = budget["other_min"]

@@ -8,6 +8,8 @@ const DT := 1.0 / 60.0
 var registry: DataRegistry
 var battle: BattleDef
 var config: RunConfig
+## The level being played (BATTLE mode; STRESS keeps the first level only for its numbers).
+var level: LevelDef
 var rng: SimRng
 var events := SimEventBuffer.new()
 
@@ -23,6 +25,8 @@ var step_index: int = 0
 var squad_x: float = 0.0
 var prev_squad_x: float = 0.0
 var scroll_distance: float = 0.0
+## Metres per second the world moves towards the squad: battle.json's, 0 once the boss is here.
+var scroll_speed: float = 0.0
 var invincible: bool = false
 ## Soldiers waiting off the field, per unit type (index = type_id).
 var reserve_by_type := PackedInt32Array()
@@ -35,13 +39,22 @@ var formation_dirty: bool = false
 ## Half-width of the formation by slots (outermost slot plus radius), the lane clamp.
 var formation_extent: float = 0.0
 var pending_spawns: int = 0
-var spawn_timer: float = 0.0
-var batches_spawned: int = 0
-## Seconds until the next gate row is due, rows generated so far (the budget index), and rows
-## due but waiting for room in the GateStore.
-var gate_timer: float = 0.0
+## Seconds of the level so far; stops when the boss arrives. LevelDirector's schedule reads it.
+var level_time: float = 0.0
+## Waves and scheduled gate rows released so far (LevelDirector).
+var waves_spawned: int = 0
+var rows_scheduled: int = 0
+## Set for good when the level's run-up ends and the boss fight begins.
+var boss_started: bool = false
+## Rows generated so far (each row's id), and rows due but waiting for room in the GateStore.
 var gate_rows_spawned: int = 0
 var pending_gate_rows: int = 0
+## Kills in a row, each within combo_window of the last (display only, P3-6).
+var combo: int = 0
+var combo_timer: float = 0.0
+var best_combo: int = 0
+## Most soldiers (field plus reserve) the army has had at the end of a step.
+var peak_soldiers: int = 0
 var filler_cursor: int = 0
 ## Per enemy, the soldier it touches this step or -1 (EnemySim scratch).
 var enemy_target := PackedInt32Array()
@@ -108,11 +121,13 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	config = p_config
 	registry = p_registry
 	battle = p_registry.battle
+	var level_index := p_registry.level_index(p_config.level_id)
+	assert(level_index >= 0, "no level %s in levels.json" % p_config.level_id)
+	level = p_registry.levels[maxi(level_index, 0)]
 	rng = SimRng.new(p_config.run_seed)
-	spawn_timer = battle.first_delay
-	gate_timer = registry.gates.first_delay
+	scroll_speed = battle.scroll_speed
 	gates = GateStore.new()
-	var z_from := battle.spawn_z - battle.aim_spread - 1.0
+	var z_from := battle.spawn_z - battle.spawn_depth - 1.0
 	var z_to := battle.despawn_z + 1.0
 	soldier_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, SoldierStore.CAPACITY)
 	enemy_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, EnemyStore.CAPACITY)
@@ -134,6 +149,22 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 
 func half_lane() -> float:
 	return battle.lane_width * 0.5
+
+
+## Level progress p, 0..1.
+func progress() -> float:
+	return level.progress(level_time)
+
+
+func hp_scale() -> float:
+	return level.hp_scale(progress())
+
+
+## Changes how fast the world scrolls; every enemy's per-step move follows.
+func set_scroll_speed(speed: float) -> void:
+	scroll_speed = speed
+	for i in registry.enemies.size():
+		enemy_step[i] = (registry.enemies[i].speed + speed) * DT
 
 
 func _cache_definitions() -> void:

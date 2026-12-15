@@ -1,21 +1,9 @@
 class_name GateRowSim
 extends RefCounted
-## Step 1': gate row timer and generator v1 (ARCHITECTURE.md 4.9, GAME_BALANCE.md section 5).
-## Every random draw goes through the GATE stream. Not run in STRESS mode.
+## Gate row generator (ARCHITECTURE.md 4.9, 4.10, GAME_BALANCE.md section 5). LevelDirector
+## decides when a row is due; every random draw goes through the GATE stream.
 
 const GATE := SimRng.Stream.GATE
-
-
-static func run(s: SimState, input: SimInput) -> void:
-	if s.config.mode != RunConfig.Mode.BATTLE:
-		return
-	s.gate_timer -= SimState.DT
-	while s.gate_timer <= 0.0:
-		s.pending_gate_rows += 1
-		s.gate_timer += s.registry.gates.row_interval
-	if input.spawn_gate_row:
-		s.pending_gate_rows += 1
-	flush(s)
 
 
 ## Spawns waiting rows while a whole row (up to max_gates) fits; the rest wait for the next step.
@@ -26,10 +14,10 @@ static func flush(s: SimState) -> void:
 		s.pending_gate_rows -= 1
 
 
-## Budget of row `index`: base falling linearly to end over rows_to_end rows, then flat.
-static func row_budget(def: GatesDef, index: int) -> float:
-	var t := minf(float(index) / float(maxi(def.rows_to_end, 1)), 1.0)
-	return lerpf(def.budget_base, def.budget_end, t)
+## Budget of a row made at level progress p: base falling linearly to end over the level
+## (GAME_BALANCE.md 5.2, budget_curve).
+static func row_budget(def: GatesDef, p: float) -> float:
+	return lerpf(def.budget_base, def.budget_end, clampf(p, 0.0, 1.0))
 
 
 static func army_figures(s: SimState) -> GateValues.Army:
@@ -45,7 +33,7 @@ static func army_figures(s: SimState) -> GateValues.Army:
 
 static func spawn_row(s: SimState) -> void:
 	var def := s.registry.gates
-	var budget := row_budget(def, s.gate_rows_spawned)
+	var budget := row_budget(def, s.progress())
 	var army := army_figures(s)
 	# A row never holds more gates than there are distinct effects left to draw (capped bonuses
 	# drop out), so no effect repeats. The draw comes first so the random sequence is unchanged.
@@ -85,11 +73,12 @@ static func spawn_row(s: SimState) -> void:
 
 
 ## Damage a growth gate made now needs per level: the base damage of one ordinary soldier's
-## bullet, more for a stronger army so that a big army does not max a gate in an instant
-## (GAME_BALANCE.md 5.3). P3's hp_scale(p) multiplies in later.
+## bullet, more for a stronger army so that a big army does not max a gate in an instant, and
+## scaled by hp_scale(p) like enemy hit points (GAME_BALANCE.md 5.3).
 static func level_hp(s: SimState) -> float:
 	var g := s.registry.gates
-	return g.growth_hp_per_level * maxf(1.0, ArmyOps.power(s) / g.growth_reference_power)
+	var army := maxf(1.0, ArmyOps.power(s) / g.growth_reference_power)
+	return g.growth_hp_per_level * army * s.hp_scale()
 
 
 ## Effects of the row's gates: distinct, drawn by weight among those still available. A negative

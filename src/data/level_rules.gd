@@ -1,0 +1,62 @@
+class_name LevelRules
+extends RefCounted
+## Cross-file rules of levels.json and bosses.json (ARCHITECTURE.md 5): unique ids, a schedule
+## that fits before the boss, and boss phases that match their thresholds.
+
+
+static func check(r: DataRegistry, errors: PackedStringArray) -> void:
+	_check_ids(r, errors)
+	for i in r.bosses.size():
+		_check_boss(r, i, errors)
+	for i in r.levels.size():
+		_check_level(r, i, errors)
+
+
+static func _check_ids(r: DataRegistry, errors: PackedStringArray) -> void:
+	var seen := {}
+	for i in r.levels.size():
+		if seen.has(r.levels[i].id):
+			errors.append("levels.json: levels[%d].id: duplicate id '%s'" % [i, r.levels[i].id])
+		seen[r.levels[i].id] = true
+	seen.clear()
+	for i in r.bosses.size():
+		if seen.has(r.bosses[i].id):
+			errors.append("bosses.json: bosses[%d].id: duplicate id '%s'" % [i, r.bosses[i].id])
+		seen[r.bosses[i].id] = true
+
+
+static func _check_boss(r: DataRegistry, i: int, errors: PackedStringArray) -> void:
+	var boss := r.bosses[i]
+	var path := "bosses.json: bosses[%d]." % i
+	if boss.phase_count() != boss.phase_thresholds.size() + 1:
+		errors.append(path + "phases: need one more phase than phase_thresholds")
+	for k in range(1, boss.phase_thresholds.size()):
+		if boss.phase_thresholds[k] >= boss.phase_thresholds[k - 1]:
+			errors.append(path + "phase_thresholds: must be strictly decreasing")
+	var b := r.battle
+	if boss.charge_end_z >= b.despawn_z:
+		errors.append(path + "charge_end_z: must lie before arena.despawn_z")
+	if boss.width > b.lane_width:
+		errors.append(path + "width: must fit the lane")
+
+
+static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> void:
+	var level := r.levels[i]
+	var path := "levels.json: levels[%d]." % i
+	if level.wave_count > 0 and level.wave_first_at >= level.duration:
+		errors.append(path + "waves.first_at: must be before duration")
+	# Gate rows must reach the squad before the boss stops the world: a row still on its way
+	# would be removed unseen.
+	var b := r.battle
+	if level.row_count > 0 and b.scroll_speed > 0.0:
+		var arrival := level.row_time(level.row_count - 1) - b.spawn_z / b.scroll_speed
+		if arrival > level.duration:
+			errors.append(
+				(
+					path
+					+ (
+						"gate_rows: the last row reaches the squad at %.1f s, after duration"
+						% arrival
+					)
+				)
+			)
