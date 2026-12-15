@@ -116,9 +116,9 @@ func test_a_crate_boost_does_not_make_new_growth_gates_dearer() -> void:
 	# 21 rifles (420 power) are well above reference_power 90, so the army factor is in play.
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 20)
 	var st := SimTestKit.state(w)
-	var before := GateRowSim.level_hp(st)
+	var before := GateRowSim.level_hp(st, 10)
 	var power := w.power
 	CrateSim.give_buff(st, CrateReward.Kind.ATK, 0.5, 6.0)
 	CrateSim.give_buff(st, CrateReward.Kind.SPD, 0.5, 6.0)
 	assert_gt(w.power, power, "the boost does raise the HUD power")
-	assert_eq(GateRowSim.level_hp(st), before)
+	assert_eq(GateRowSim.level_hp(st, 10), before)

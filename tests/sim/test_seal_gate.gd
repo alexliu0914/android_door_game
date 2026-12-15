@@ -61,46 +61,16 @@ func test_passing_a_broken_seal_gives_its_effect() -> void:
 	assert_eq(w.soldier_total, 6)
 
 
-func test_the_generator_seals_one_count_or_multiply_gate() -> void:
-	var w := SimTestKit.world(
-		{"gates.seal.chance": 1.0, "gates.growth.chance": 0.0}, RunConfig.Mode.BATTLE, 4, 59
-	)
+func test_a_template_seals_its_gate_with_seal_seconds_of_fire() -> void:
+	# 60 rifles (1200 power): a sealed x3 multiplier with 2 s of fire, 2400 hit points.
+	var templates := [
+		{"weight": 1, "gates": [{"effect": "multiply", "start": 3.0, "seal_seconds": 2.0}]}
+	]
+	var w := SimTestKit.world({"gates.templates": templates}, RunConfig.Mode.BATTLE, 4, 59)
 	var st := SimTestKit.state(w)
-	var rows_with_seal := 0
-	for k in 200:
-		GateRowSim.spawn_row(st)
-		var g := st.gates
-		var sealed := 0
-		for i in g.count:
-			if g.seal_max[i] > 0.0:
-				sealed += 1
-				assert_true(g.effect[i] == COUNT or g.effect[i] == MULT, "a seal guards soldiers")
-				assert_false(g.is_growth(i), "a sealed gate does not grow")
-				assert_gt(g.value(i), 1.0, "a sealed gate is worth breaking")
-				# hp_seconds 3 x expected power 90 at p = 0.
-				assert_almost_eq(g.seal_hp[i], 270.0, 1e-3)
-		assert_lte(sealed, 1)
-		rows_with_seal += sealed
-		while g.count > 0:
-			g.remove(g.count - 1)
-	assert_gt(rows_with_seal, 100)
-
-
-func test_a_sealed_gate_is_worth_value_ratio_times_the_budget() -> void:
-	# 60 rifles, 1200 DPS: a sealed COUNT gate is budget x 3 x 1200 / 20 soldiers.
-	var w := SimTestKit.world(
-		{"gates.seal.chance": 1.0, "gates.growth.chance": 0.0}, RunConfig.Mode.BATTLE, 6, 59
-	)
-	var st := SimTestKit.state(w)
-	var expected := GateRowSim.row_budget(st.registry.gates, 0.0) * 3.0 * 60.0
-	var checked := 0
-	for k in 100:
-		GateRowSim.spawn_row(st)
-		var g := st.gates
-		for i in g.count:
-			if g.seal_max[i] > 0.0 and g.effect[i] == COUNT:
-				assert_almost_eq(g.value(i), roundf(expected), 0.5)
-				checked += 1
-		while g.count > 0:
-			g.remove(g.count - 1)
-	assert_gt(checked, 0)
+	GateRowSim.spawn_row(st)
+	assert_eq(st.gates.effect[0], MULT)
+	assert_almost_eq(st.gates.value(0), 3.0, 1e-5)
+	assert_almost_eq(st.gates.seal_hp[0], 2400.0, 1e-3)
+	assert_eq(st.gates.seal_max[0], st.gates.seal_hp[0])
+	assert_false(st.gates.is_growth(0), "a sealed gate does not grow")

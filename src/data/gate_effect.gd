@@ -8,3 +8,5 @@ extends RefCounted
 enum Kind { COUNT, MULTIPLY, ATK, SPD, RANGE, UNIT, DIVIDE }
 
 const KIND_COUNT := 7
+## Effect names in gates.json, in Kind order.
+const KEYS: PackedStringArray = ["count", "multiply", "atk", "spd", "range", "unit", "divide"]

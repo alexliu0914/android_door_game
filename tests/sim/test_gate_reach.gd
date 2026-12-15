@@ -1,48 +1,49 @@
 extends GutTest
-## Row size against army size (ARCHITECTURE.md 4.9): a row never holds more gates than the
+## Row size against army size (ARCHITECTURE.md 4.9, 4.11): a row never holds more gates than the
 ## squad can choose between. A wide formation cannot out-overlap the middle of three gates.
 
-const NO_GROWTH := {"gates.growth.chance": 0.0}
+const THREE := [
+	{
+		"weight": 1,
+		"gates":
+		[
+			{"effect": "count", "start": 1.0},
+			{"effect": "count", "start": 2.0},
+			{"effect": "count", "start": 3.0},
+		],
+	}
+]
 
 
-## Spawns one row and returns its gates (effect, ladder), then clears the store.
-func _make_row(w: SimWorld) -> Array:
+func _world(soldiers: int, seed_value: int = 11) -> SimWorld:
+	return SimTestKit.world(
+		{"gates.templates": THREE}, RunConfig.Mode.BATTLE, seed_value, soldiers - 1
+	)
+
+
+func _row_size(w: SimWorld) -> int:
 	var st := SimTestKit.state(w)
 	GateRowSim.spawn_row(st)
-	var g := st.gates
-	var gates := []
-	for i in g.count:
-		gates.append({"effect": g.effect[i], "x0": g.x_min[i]})
-	while g.count > 0:
-		g.remove(g.count - 1)
-	return gates
+	var n := st.gates.count
+	while st.gates.count > 0:
+		st.gates.remove(st.gates.count - 1)
+	return n
 
 
 func test_a_big_army_gets_rows_of_two_so_every_gate_stays_reachable() -> void:
-	# 300 soldiers are 15 columns, 3.7 m half-width: in a row of three the outer gates can never
-	# out-overlap the middle one, so the generator must not make three-gate rows.
-	var overrides := NO_GROWTH.duplicate()
-	overrides["gates.rows.min_gates"] = 3
-	var w := SimTestKit.world(overrides, RunConfig.Mode.BATTLE, 11, 299)
-	for r in 50:
-		assert_eq(_make_row(w).size(), 2)
+	var w := _world(300)
+	for r in 20:
+		assert_eq(_row_size(w), 2)
 
 
 func test_a_small_army_still_gets_rows_of_three() -> void:
-	var overrides := NO_GROWTH.duplicate()
-	overrides["gates.rows.min_gates"] = 3
-	var w := SimTestKit.world(overrides, RunConfig.Mode.BATTLE, 11, 4)
-	assert_eq(_make_row(w).size(), 3)
+	assert_eq(_row_size(_world(5)), 3)
 
 
 func test_every_gate_of_a_generated_row_can_be_taken() -> void:
-	# For army sizes on both sides of the limit, pushing the squad fully left, centre and right
-	# must pick the left, middle and right gate of any row the generator makes.
-	var overrides := NO_GROWTH.duplicate()
-	overrides["gates.budget.negative_chance"] = 0.0
-	for extra in [4, 15, 30, 37, 45, 80, 299]:
-		var w := SimTestKit.world(overrides, RunConfig.Mode.BATTLE, 3, extra)
-		var st := SimTestKit.state(w)
+	# Pushing the squad fully left, centre and right picks the left, middle and right gate.
+	for soldiers in [5, 16, 31, 38, 46, 81, 300]:
+		var st := SimTestKit.state(_world(soldiers, 3))
 		GateRowSim.spawn_row(st)
 		var n := st.gates.count
 		var limit := st.half_lane() - st.formation_extent
@@ -50,10 +51,10 @@ func test_every_gate_of_a_generated_row_can_be_taken() -> void:
 		var picked := []
 		for x: float in targets:
 			picked.append(_picked_slot(st, x))
-		assert_eq(picked, range(n), "army %d, %d gates" % [extra + 1, n])
+		assert_eq(picked, range(n), "army %d, %d gates" % [soldiers, n])
 
 
-## Which gate (0 = leftmost) the squad would take at squad_x, by GateSim's own overlap rule.
+## Which gate (0 = leftmost) the squad would take at squad_x, by GateSim's own rule.
 func _picked_slot(st: SimState, squad_x: float) -> int:
 	var g := st.gates
 	var lefts := []
@@ -68,9 +69,8 @@ func _picked_slot(st: SimState, squad_x: float) -> int:
 
 
 func test_a_row_that_became_too_narrow_for_the_army_still_lets_it_choose() -> void:
-	# The row was generated for a smaller army (three gates of 3 m), but the army grew to 300
-	# (3.7 m half-width) on the way. By overlap the middle gate would win everywhere; the pass-time
-	# fallback picks by where the squad stands within its reach instead.
+	# A row of three 3 m gates met by an army of 300 (3.7 m half-width): by overlap the middle
+	# gate would win everywhere; the fallback picks by where the squad stands within its reach.
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 299)
 	var st := SimTestKit.state(w)
 	for k in 3:

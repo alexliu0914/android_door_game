@@ -115,12 +115,7 @@ func _build(docs: Dictionary) -> void:
 		battle = BattleDef.from_dict(battle_doc, unit, enemy)
 		_check_battle_rules()
 	gates = GatesDef.from_dict(docs["gates"] as Dictionary)
-	for k in gates.unit_gate_ids.size():
-		var type := unit_index(gates.unit_gate_ids[k])
-		if type < 0:
-			errors.append("gates.json: effects.unit.units[%d]: no such id in units.json" % k)
-		gates.unit_gate_types.append(type)
-	_check_gates_rules()
+	GateRules.check(self, errors)
 	for d: Dictionary in docs["bosses"]["bosses"]:
 		bosses.append(BossDef.from_dict(d))
 	_build_levels(docs["levels"] as Dictionary)
@@ -173,81 +168,8 @@ func _check_battle_rules() -> void:
 		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
 
 
-func _check_gates_rules() -> void:
-	var g := gates
-	_require(g.min_gates <= g.max_gates, "rows.min_gates", "must be <= rows.max_gates")
-	_require(g.best_min <= g.best_max, "budget.best_min", "must be <= budget.best_max")
-	_require(g.other_min <= g.other_max, "budget.other_min", "must be <= budget.other_max")
-	_require(
-		g.growth_start_ratio <= g.growth_full_ratio,
-		"growth.start_ratio",
-		"must be <= growth.full_ratio"
-	)
-	_require(
-		g.multiply_plain_max >= 1.0 + g.effect_round[GateEffect.Kind.MULTIPLY],
-		"effects.multiply.plain_max",
-		"must allow at least one rounding step above x1"
-	)
-	_require(
-		g.range_amount <= g.effect_cap[GateEffect.Kind.RANGE],
-		"effects.range.amount",
-		"must be <= effects.range.cap"
-	)
-	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
-		_require(
-			g.effect_round[kind] <= g.effect_cap[kind],
-			"effects.%s.round" % GateEffect.Kind.keys()[kind].to_lower(),
-			"must be <= its cap"
-		)
-	# COUNT has no cap, so as long as it can be drawn a row never runs out of effects.
-	_require(
-		g.effect_weight[GateEffect.Kind.COUNT] > 0.0, "effects.count.weight", "must be above 0"
-	)
-	_check_gate_steps()
-	var crate_total := 0.0
-	for w in g.crate_weight:
-		crate_total += w
-	_require(crate_total > 0.0, "crate.weights", "at least one reward must have a weight above 0")
-	_require(g.crate_width <= battle_width(), "crate.width", "must fit the lane")
-
-
-## Gates apply values snapped to their effect's round step, so any configured value a gate can
-## show (a ceiling, a fixed amount, the room left under a cap) must already sit on a step, or it
-## would show one value and give another.
-func _check_gate_steps() -> void:
-	var g := gates
-	var mult := GateEffect.Kind.MULTIPLY
-	var rng := GateEffect.Kind.RANGE
-	var problem := "must be a whole number of round steps"
-	# Multipliers start from x1, so 1 itself must be a whole number of steps.
-	_require(_is_whole_steps(1.0, g.effect_round[mult]), "effects.multiply.round", "must divide 1")
-	_require(
-		_is_whole_steps(g.multiply_plain_max, g.effect_round[mult]),
-		"effects.multiply.plain_max",
-		problem
-	)
-	_require(_is_whole_steps(g.range_amount, g.effect_round[rng]), "effects.range.amount", problem)
-	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
-		var key: String = GateEffect.Kind.keys()[kind].to_lower()
-		_require(
-			_is_whole_steps(g.effect_cap[kind], g.effect_round[kind]),
-			"effects.%s.cap" % key,
-			problem
-		)
-
-
 func battle_width() -> float:
 	return battle.lane_width if battle != null else INF
-
-
-static func _is_whole_steps(value: float, step: float) -> bool:
-	var steps := value / step
-	return absf(steps - roundf(steps)) < 1e-4
-
-
-func _require(ok: bool, path: String, problem: String) -> void:
-	if not ok:
-		errors.append("gates.json: %s: %s" % [path, problem])
 
 
 static func _read_json(path: String, errors: PackedStringArray) -> Variant:

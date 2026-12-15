@@ -46,12 +46,13 @@ func test_debug_spawns_use_the_current_hp_scale() -> void:
 	assert_almost_eq(w.enemy_hp[0], 30.0 * sqrt(10.0), 0.1)
 
 
-func test_growth_gate_cost_follows_hp_scale() -> void:
+func test_growth_gate_cost_does_not_follow_hp_scale() -> void:
+	# D22: a growth gate costs growth.fill_seconds of the army's own fire, so level progress only
+	# matters through the army, not through hp_scale (P3 first used level_hp x hp_scale(p)).
 	var w := _world({LEVEL + "duration": 100.0, LEVEL + "end_power": 900.0})
-	var before := GateRowSim.level_hp(SimTestKit.state(w))
-	_run_seconds(w, 50.0)
-	var after := GateRowSim.level_hp(SimTestKit.state(w))
-	assert_almost_eq(after / before, sqrt(10.0), 0.01)
+	var before := GateRowSim.level_hp(SimTestKit.state(w), 10)
+	_run_seconds(w, 50.0, SimTestKit.input(0.0, 0, true))
+	assert_eq(GateRowSim.level_hp(SimTestKit.state(w), 10), before)
 
 
 func test_boss_starts_when_the_level_time_is_up() -> void:

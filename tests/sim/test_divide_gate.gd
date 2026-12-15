@@ -49,48 +49,47 @@ func test_a_divide_ladder_shot_past_zero_adds_soldiers() -> void:
 	assert_eq(w.soldier_total, 5, "÷2 shot up to +2")
 
 
-func test_the_generator_turns_negative_gates_into_divides() -> void:
-	var o := {
-		"gates.budget.negative_chance": 1.0,
-		"gates.divide.chance": 1.0,
-		"gates.growth.chance": 0.0,
-	}
-	var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 2, 59)
+func _row(templates: Array, soldiers: int) -> SimState:
+	var w := SimTestKit.world(
+		{"gates.templates": templates}, RunConfig.Mode.BATTLE, 2, soldiers - 1
+	)
 	var st := SimTestKit.state(w)
-	var divides := 0
-	for k in 100:
-		GateRowSim.spawn_row(st)
-		var g := st.gates
-		for j in g.count:
-			assert_ne(g.effect[j] == GateEffect.Kind.COUNT and g.value(j) < 0.0, true, "no −N")
-			if g.effect[j] == DIVIDE:
-				divides += 1
-				assert_eq(g.value(j), -1.0, "÷2 (divide.divisor 2)")
-		while g.count > 0:
-			g.remove(g.count - 1)
-	assert_gt(divides, 50)
+	GateRowSim.spawn_row(st)
+	return st
 
 
-func test_a_negative_start_growth_gate_can_start_as_a_divide() -> void:
-	var o := {
-		"gates.growth.chance": 1.0,
-		"gates.growth.negative_start_chance": 1.0,
-		"gates.divide.chance": 1.0,
-		"gates.budget.negative_chance": 0.0,
-	}
-	var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 3, 59)
-	var st := SimTestKit.state(w)
-	var ladders := 0
-	for k in 200:
-		GateRowSim.spawn_row(st)
-		var g := st.gates
-		for j in g.count:
-			if g.effect[j] == DIVIDE:
-				ladders += 1
-				assert_true(g.is_growth(j))
-				assert_eq(g.base[j], -1.0, "starts at ÷2")
-				assert_eq(g.step[j], 1.0)
-				assert_gt(g.base[j] + (g.levels[j] - 1) * g.step[j], 0.0, "ends adding soldiers")
-		while g.count > 0:
-			g.remove(g.count - 1)
-	assert_gt(ladders, 0)
+func test_a_plain_divide_template_gives_its_divisor() -> void:
+	var two := [
+		{
+			"weight": 1,
+			"gates": [{"effect": "divide", "start": -2}, {"effect": "count", "start": 0.5}]
+		}
+	]
+	var st := _row(two, 20)
+	var found := false
+	for j in st.gates.count:
+		if st.gates.effect[j] == DIVIDE:
+			found = true
+			assert_eq(st.gates.value(j), -2.0, "÷3")
+	assert_true(found)
+
+
+func test_a_divide_growth_gate_climbs_from_its_divisor_to_soldiers() -> void:
+	# 20 soldiers: ÷2 (-1) up to +2 N = +40, one soldier per level.
+	var growing := [
+		{
+			"weight": 1,
+			"gates":
+			[
+				{"effect": "divide", "start": -1, "top": 2.0},
+				{"effect": "count", "start": 0.5},
+			],
+		}
+	]
+	var st := _row(growing, 20)
+	for j in st.gates.count:
+		if st.gates.effect[j] == DIVIDE:
+			assert_true(st.gates.is_growth(j))
+			assert_eq(st.gates.base[j], -1.0, "starts at ÷2")
+			assert_eq(st.gates.step[j], 1.0)
+			assert_eq(st.gates.base[j] + (st.gates.levels[j] - 1) * st.gates.step[j], 40.0)

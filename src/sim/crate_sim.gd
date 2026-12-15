@@ -71,9 +71,7 @@ static func _spawn(s: SimState) -> void:
 	var kind := _draw_reward(s, def)
 	var amount := def.crate_buff_amount
 	if kind == CrateReward.Kind.COUNT:
-		var v := GateRowSim.row_budget(def, s.progress()) * def.crate_count_ratio
-		var army := GateRowSim.army_figures(s)
-		amount = GateValues.plain_amount(def, GateEffect.Kind.COUNT, v, army)
+		amount = maxf(1.0, roundf(def.crate_count_ratio * GateRowSim.effective_head_count(s)))
 	var hp := def.crate_hp_seconds * s.level.expected_power(s.progress())
 	s.crates.add(x, s.battle.spawn_z, hp, kind, amount)
 

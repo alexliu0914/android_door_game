@@ -1,59 +1,47 @@
 extends GutTest
-## Negative gates and their protection (GAME_DESIGN.md 5.4 rule 4, GAME_BALANCE.md 5.2): a negative
-## gate always sits next to a raised, high-value gate, and a gate the squad cannot avoid is never
-## negative, not even as the start of a growth ladder.
-
-const ALL_GROWTH := {
-	"gates.growth.chance": 1.0,
-	"gates.growth.negative_start_chance": 1.0,
-	"gates.budget.negative_chance": 1.0,
-}
+## A gate the squad cannot avoid is never a loss (GAME_DESIGN.md 5.4): when a row holds a single
+## gate, by its template or because a big army only fits one, its growth ladder starts at zero
+## or above, and a row cut short for a big army drops negative plain gates first.
 
 
-## Spawns one row and returns each gate's ladder, left to right, then clears the store.
-func _make_row(w: SimWorld) -> Array:
+func _row(templates: Array, soldiers: int) -> Array:
+	var w := SimTestKit.world(
+		{"gates.templates": templates}, RunConfig.Mode.BATTLE, 7, soldiers - 1
+	)
 	var st := SimTestKit.state(w)
-	GateRowSim.spawn_row(st)
-	var g := st.gates
-	var by_x := {}
-	for i in g.count:
-		by_x[g.x_min[i]] = SimTestKit.ladder_of(g, i)
-	while g.count > 0:
-		g.remove(g.count - 1)
-	var xs := by_x.keys()
-	xs.sort()
-	var row := []
-	for x: float in xs:
-		row.append(by_x[x])
-	return row
-
-
-func test_the_raised_neighbour_of_a_negative_gate_never_becomes_a_growth_gate() -> void:
-	# A growth ladder starts at 0.3 x budget, which would undo the 1.3 x raise that pays for
-	# standing next to the negative gate.
-	var w := SimTestKit.world(ALL_GROWTH, RunConfig.Mode.BATTLE, 5, 10)
-	var checked := 0
-	for r in 100:
-		var row := _make_row(w)
-		for k in row.size():
-			if row[k][0] >= 0.0 or row[k].size() > 1:
-				continue
-			for j in [k - 1, k + 1]:
-				if j >= 0 and j < row.size():
-					assert_eq(row[j].size(), 1, "neighbour of a negative gate is a growth gate")
-					checked += 1
-	assert_gt(checked, 50)
+	var rows := []
+	for r in 20:
+		GateRowSim.spawn_row(st)
+		var row := []
+		for i in st.gates.count:
+			row.append(SimTestKit.ladder_of(st.gates, i))
+		rows.append(row)
+		while st.gates.count > 0:
+			st.gates.remove(st.gates.count - 1)
+	return rows
 
 
 func test_a_lone_gate_never_starts_its_growth_ladder_below_zero() -> void:
-	# One soldier and every bonus capped leave one COUNT gate filling the lane. With no enemy in
-	# range the squad cannot shoot it up, so a negative start would be an unavoidable loss.
-	var w := SimTestKit.world(ALL_GROWTH, RunConfig.Mode.BATTLE, 7, 0)
-	var st := SimTestKit.state(w)
-	st.atk_bonus = 4.0
-	st.spd_bonus = 2.0
-	st.range_bonus = 0.5
-	for r in 50:
-		var row := _make_row(w)
+	var lone := [{"weight": 1, "gates": [{"effect": "count", "start": -1.5, "top": 2.5}]}]
+	for row: Array in _row(lone, 10):
 		assert_eq(row.size(), 1)
 		assert_gte(row[0][0], 0.0, "a gate with no alternative must not start negative")
+
+
+func test_a_row_cut_for_a_big_army_keeps_its_gain_not_its_loss() -> void:
+	# 300 soldiers fit two gates; of a negative plain gate and two gains, the loss is dropped.
+	var three := [
+		{
+			"weight": 1,
+			"gates":
+			[
+				{"effect": "count", "start": -0.5},
+				{"effect": "count", "start": 0.2},
+				{"effect": "count", "start": 0.3},
+			],
+		}
+	]
+	for row: Array in _row(three, 300):
+		assert_eq(row.size(), 2)
+		for ladder: PackedFloat32Array in row:
+			assert_gt(ladder[0], 0.0)
