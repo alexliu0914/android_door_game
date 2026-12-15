@@ -10,11 +10,19 @@ static func run(s: SimState, input: SimInput) -> void:
 	Formation.walk(s)
 	var so := s.soldiers
 	var n := so.count
-	var limit := maxf(s.half_lane() - s.formation_extent, 0.0)
-	s.prev_squad_x = s.squad_x
-	s.squad_x = clampf(s.squad_x + input.lateral, -limit, limit)
 	var off_x := so.offset_x
 	var off_z := so.offset_z
+	# The wider of the slots and where soldiers stand now: slots alone would let a shrinking
+	# formation's outer soldiers, still walking in, past the wall; positions alone would tighten
+	# the clamp step by step while a growing formation walks out.
+	var extent := s.formation_extent
+	var types := so.type_id
+	var radius := s.unit_radius
+	for i in n:
+		extent = maxf(extent, absf(off_x[i]) + radius[types[i]])
+	var limit := maxf(s.half_lane() - extent, 0.0)
+	s.prev_squad_x = s.squad_x
+	s.squad_x = clampf(s.squad_x + input.lateral, -limit, limit)
 	var sx := so.pos_x
 	var sz := so.pos_z
 	var px := so.prev_x

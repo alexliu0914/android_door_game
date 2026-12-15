@@ -338,7 +338,8 @@ HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
   （新兵排在同優先度舊兵之後），不等下一步。扣人、陣亡無補位只標 `formation_dirty`。
 - 欄數的上限 `max_columns = floor(跑道寬 × formation_max_width_ratio ÷ 間距) + 1`（9 m、0.8、0.5 m 得 15 欄），
   `BattleDef.columns_for(n)`、`rows_for(n)` 是模擬與資料驗證共用的公式。
-  跑道限制用 `SimState.formation_extent`（最外側格位加半徑），不用走動中的偏移，所以走位不會讓限制抖動。
+  跑道限制取「最外側格位加半徑」（`SimState.formation_extent`）與「士兵目前偏移加半徑」兩者較寬者：
+  只看格位時，隊形縮窄瞬間外側士兵還在走回來，會被推出跑道；只看偏移時，隊形變寬會讓限制逐步收緊。
 - 開局軍團走 `ArmyOps.add_soldiers`，但 `SimWorld` 建立後清掉事件，所以開局不產生 `SOLDIERS_ADDED`。
 - 其他細節：`remove_soldiers` 扣預備隊時依兵種索引由小到大；`add_bonus` 的結果限制在 `[0, 上限]`
   （負值只能抵銷已有加成）；`multiply` 的乘積加 1e-6 再捨去（避免 45 × 1.4 變 62），倍率小於 1 不移除人。

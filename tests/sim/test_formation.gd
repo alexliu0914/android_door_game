@@ -144,3 +144,21 @@ func test_lane_clamp_does_not_jitter_while_soldiers_walk() -> void:
 	for step in 60:
 		SquadSim.run(s, idle)
 		assert_almost_eq(s.squad_x, at_wall, 0.0001, "step %d" % step)
+
+
+func test_soldiers_stay_in_the_lane_while_a_shrinking_formation_walks_in() -> void:
+	# 200 soldiers are 15 columns wide. After losing most of them the slots are narrow at once,
+	# but the outer soldiers still need a moment to walk in; pushing to the wall meanwhile must
+	# not carry them past it.
+	var s := _state(200)
+	var push := SimInput.new()
+	push.lateral = 100.0
+	SquadSim.run(s, push)
+	ArmyOps.remove_soldiers(s, 180)
+	var half_lane := s.half_lane()
+	for step in 60:
+		SquadSim.run(s, push)
+		var so := s.soldiers
+		for i in so.count:
+			var edge := absf(so.pos_x[i]) + s.unit_radius[so.type_id[i]]
+			assert_lte(edge, half_lane + 0.0001, "step %d soldier %d outside the lane" % [step, i])
