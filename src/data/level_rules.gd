@@ -62,6 +62,10 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 	if level.barrel_count > 0:
 		var last := level.barrel_time(level.barrel_count - 1) + travel
 		_check_arrival(last, level, path + "barrel_rows", errors)
+	if level.spike_count > 0:
+		_check_arrival(
+			level.spike_time(level.spike_count - 1) + travel, level, path + "spikes", errors
+		)
 
 
 static func _check_arrival(
@@ -92,6 +96,10 @@ static func _check_obstacles(r: DataRegistry, errors: PackedStringArray) -> void
 	var o := r.obstacles
 	if o == null:
 		return
+	if o.spike_width_min > o.spike_width_max:
+		errors.append("obstacles.json: spikes.width_min: must be <= spikes.width_max")
+	if o.spike_width_max > r.battle.lane_width:
+		errors.append("obstacles.json: spikes.width_max: must fit the lane")
 	if o.row_min > o.row_max:
 		errors.append("obstacles.json: barrels.row_min: must be <= barrels.row_max")
 	if o.barrel_width(r.battle.lane_width, o.row_max) <= 0.0:

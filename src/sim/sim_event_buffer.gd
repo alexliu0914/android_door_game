@@ -21,6 +21,8 @@ enum Kind {
 	BOSS_TELEGRAPH,
 	BOSS_CHARGE_HIT,
 	BOSS_PHASE_CHANGED,
+	EXPLOSION,
+	SPIKE_HIT,
 }
 
 const CAPACITY := 4096
@@ -36,7 +38,8 @@ var z := PackedFloat32Array()
 ## GATE_PASSED: the applied value. GATE_GREW: the new value. SHOT_FIRED: 1 (one soldier's volley).
 ## OBJECT_HIT (a bullet hit a seal, crate or the boss; x, z where): damage. SEAL_BROKEN: the gate's
 ## value. CRATE_BROKEN: the reward amount. BOSS_TELEGRAPH (x = where the charge will run): warning
-## seconds. BOSS_CHARGE_HIT (x = the charge's line): soldiers knocked out.
+## seconds. BOSS_CHARGE_HIT (x = the charge's line): soldiers knocked out. EXPLOSION: blast
+## radius. SPIKE_HIT (x, z = the trap's centre): soldiers it felled this step.
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED, SOLDIER_LANDED: type_id.
 ## RUN_ENDED: final SimWorld.Phase.

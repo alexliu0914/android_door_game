@@ -98,6 +98,10 @@ var level: LevelReadout:
 var crates: CrateReadout:
 	get:
 		return _crates
+## Spike traps on the lane (P3-16).
+var hazards: HazardReadout:
+	get:
+		return _hazards
 ## The boss of the level's final fight.
 var boss: BossReadout:
 	get:
@@ -256,6 +260,7 @@ var _state: SimState
 var _level: LevelReadout
 var _crates: CrateReadout
 var _boss: BossReadout
+var _hazards: HazardReadout
 
 
 func _init(config: RunConfig, registry: DataRegistry) -> void:
@@ -264,6 +269,7 @@ func _init(config: RunConfig, registry: DataRegistry) -> void:
 	_level = LevelReadout.new(_state)
 	_crates = CrateReadout.new(_state)
 	_boss = BossReadout.new(_state)
+	_hazards = HazardReadout.new(_state)
 	var b := registry.battle
 	var start := b.stress_soldiers
 	if config.mode == RunConfig.Mode.BATTLE:
@@ -290,6 +296,7 @@ func step(input: SimInput) -> void:
 	ProjectileSim.run(s)
 	GateSim.run(s)
 	CrateSim.run(s)
+	HazardSim.run(s)
 	CleanupSim.run(s)
 	if s.config.mode == RunConfig.Mode.STRESS:
 		StressSim.run(s)

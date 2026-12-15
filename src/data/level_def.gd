@@ -25,6 +25,10 @@ var barrel_count: int
 ## May be negative: a row due before the start is already that far along the lane.
 var barrel_first_at: float
 var barrel_interval: float
+var spike_count: int
+## May be negative like barrel_first_at.
+var spike_first_at: float
+var spike_interval: float
 var boss: int
 var boss_ttk: float
 
@@ -53,6 +57,10 @@ static func from_dict(
 	def.barrel_count = int(barrels["count"])
 	def.barrel_first_at = barrels["first_at"]
 	def.barrel_interval = barrels["interval"]
+	var spikes := d["spikes"] as Dictionary
+	def.spike_count = int(spikes["count"])
+	def.spike_first_at = spikes["first_at"]
+	def.spike_interval = spikes["interval"]
 	var boss_doc := d["boss"] as Dictionary
 	def.boss = boss_index
 	def.boss_ttk = boss_doc["ttk"]
@@ -91,6 +99,10 @@ func row_time(k: int) -> float:
 
 func barrel_time(k: int) -> float:
 	return barrel_first_at + k * barrel_interval
+
+
+func spike_time(k: int) -> float:
+	return spike_first_at + k * spike_interval
 
 
 ## Enemies in one wave: their total hit points are expected_power(p) x ttk, the same count at

@@ -20,6 +20,20 @@ var reward_weight := PackedFloat32Array()
 var count_ratio: float
 var buff_amount: float
 var buff_seconds: float
+## Share of barrels that are explosive (P3-17); they carry no reward.
+var explosive_chance: float
+var explosion_radius: float
+## Blast damage as a multiple of a barrel's base hit points at the time (hp_base x hp_scale).
+var explosion_damage_ratio: float
+# spikes (P3-16)
+var spike_width_min: float
+var spike_width_max: float
+var spike_depth: float
+var spike_period: float
+## Share of each cycle the spikes are out.
+var spike_on_fraction: float
+## Share of traps whose spikes are always out.
+var spike_static_chance: float
 
 
 static func from_dict(d: Dictionary) -> ObstaclesDef:
@@ -39,6 +53,16 @@ static func from_dict(d: Dictionary) -> ObstaclesDef:
 	def.count_ratio = rewards["count"]["ratio"]
 	def.buff_amount = b["buff_amount"]
 	def.buff_seconds = b["buff_seconds"]
+	def.explosive_chance = b["explosive_chance"]
+	def.explosion_radius = d["explosion"]["radius"]
+	def.explosion_damage_ratio = d["explosion"]["damage_ratio"]
+	var spikes := d["spikes"] as Dictionary
+	def.spike_width_min = spikes["width_min"]
+	def.spike_width_max = spikes["width_max"]
+	def.spike_depth = spikes["depth"]
+	def.spike_period = spikes["period"]
+	def.spike_on_fraction = spikes["on_fraction"]
+	def.spike_static_chance = spikes["static_chance"]
 	return def
 
 

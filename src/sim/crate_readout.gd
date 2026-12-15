@@ -32,6 +32,10 @@ var reward: PackedInt32Array:
 var amount: PackedFloat32Array:
 	get:
 		return _state.crates.amount.slice(0, count)
+## 1 for each explosive barrel.
+var explosive: PackedInt32Array:
+	get:
+		return _state.crates.explosive.slice(0, count)
 var depth: float:
 	get:
 		return _state.registry.obstacles.depth

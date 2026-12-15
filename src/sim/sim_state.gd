@@ -23,6 +23,7 @@ var enemies := EnemyStore.new()
 var projectiles := ProjectileStore.new()
 var gates: GateStore
 var crates := CrateStore.new()
+var hazards := HazardStore.new()
 var soldier_grid: ColumnGrid
 var enemy_grid: ColumnGrid
 
@@ -58,6 +59,10 @@ var pending_crates: int = 0
 ## Seconds the next waiting barrel row is overdue: it is placed that much further along the lane,
 ## so a row due before the start (negative first_at) is already on its way.
 var barrel_lead: float = 0.0
+## Spike traps due so far, waiting for room, and the overdue seconds of the next (as barrels).
+var spikes_scheduled: int = 0
+var pending_spikes: int = 0
+var spike_lead: float = 0.0
 ## Index into battle.json's weapon_tiers (P3-14); barrels with a WEAPON reward raise it.
 var weapon_tier: int = 0
 ## The boss (BossSim, ARCHITECTURE.md 4.10): on the field from the boss fight's start until it dies.

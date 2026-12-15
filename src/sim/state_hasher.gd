@@ -14,6 +14,7 @@ static func hash_state(s: SimState) -> int:
 	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)
 	_update_gates(ctx, s)
 	_update_store(ctx, s.crates.arrays(), s.crates.count)
+	_update_store(ctx, s.hazards.arrays(), s.hazards.count)
 	ctx.update(_boss_floats(s).to_byte_array())
 	# 63 bits, so the value is a non-negative GDScript int that survives a JSON round trip as text.
 	return ctx.finish().decode_s64(0) & 0x7FFFFFFFFFFFFFFF
@@ -31,6 +32,8 @@ static func _ints(s: SimState) -> PackedInt64Array:
 			s.crates_scheduled,
 			s.pending_crates,
 			s.weapon_tier,
+			s.spikes_scheduled,
+			s.pending_spikes,
 			int(s.boss_active),
 			s.boss_phase,
 			s.boss_state,
@@ -71,6 +74,7 @@ static func _floats(s: SimState) -> PackedFloat64Array:
 			s.buff_spd,
 			s.buff_spd_left,
 			s.barrel_lead,
+			s.spike_lead,
 		]
 	)
 

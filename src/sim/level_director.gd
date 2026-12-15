@@ -16,6 +16,7 @@ static func run(s: SimState, input: SimInput) -> void:
 	SpawnerSim.flush(s)
 	GateRowSim.flush(s)
 	CrateSim.flush(s)
+	HazardSim.flush(s)
 
 
 static func _advance_schedule(s: SimState, input: SimInput) -> void:
@@ -35,6 +36,14 @@ static func _advance_schedule(s: SimState, input: SimInput) -> void:
 			s.barrel_lead = s.level_time - level.barrel_time(s.crates_scheduled)
 		s.pending_crates += 1
 		s.crates_scheduled += 1
+	while (
+		s.spikes_scheduled < level.spike_count
+		and level.spike_time(s.spikes_scheduled) <= s.level_time
+	):
+		if s.pending_spikes == 0:
+			s.spike_lead = s.level_time - level.spike_time(s.spikes_scheduled)
+		s.pending_spikes += 1
+		s.spikes_scheduled += 1
 	if input.spawn_gate_row:
 		s.pending_gate_rows += 1
 	if s.level_time >= level.duration:
@@ -55,4 +64,7 @@ static func start_boss(s: SimState) -> void:
 	var c := s.crates
 	while c.count > 0:
 		c.remove(c.count - 1)
+	s.pending_spikes = 0
+	while s.hazards.count > 0:
+		s.hazards.remove(s.hazards.count - 1)
 	BossSim.spawn(s)

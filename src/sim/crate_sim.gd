@@ -53,6 +53,30 @@ static func damage(s: SimState, i: int, amount: float, x: float, z: float) -> vo
 		CrateReward.Kind.SPD, CrateReward.Kind.ATK:
 			give_buff(s, kind, c.amount[i], s.registry.obstacles.buff_seconds)
 	s.events.push(SimEventBuffer.Kind.CRATE_BROKEN, c.x[i], c.z[i], c.amount[i], kind)
+	if c.explosive[i] == 1:
+		_explode(s, c.x[i], c.z[i])
+
+
+## A blast (P3-17): every unbroken barrel and living enemy within the radius takes damage_ratio x a
+## barrel's base hit points. A barrel it breaks pays out (and blows, if explosive) in turn; each
+## barrel breaks once, so the chain ends.
+static func _explode(s: SimState, x: float, z: float) -> void:
+	var o := s.registry.obstacles
+	var r2 := o.explosion_radius * o.explosion_radius
+	var blast := o.explosion_damage_ratio * o.hp_base * s.hp_scale()
+	s.events.push(SimEventBuffer.Kind.EXPLOSION, x, z, o.explosion_radius, 0)
+	var c := s.crates
+	for j in c.count:
+		if c.hp[j] > 0.0 and Vector2(c.x[j] - x, c.z[j] - z).length_squared() <= r2:
+			damage(s, j, blast, c.x[j], c.z[j])
+	var e := s.enemies
+	for j in e.count:
+		if e.hp[j] > 0.0 and Vector2(e.pos_x[j] - x, e.pos_z[j] - z).length_squared() <= r2:
+			e.hp[j] -= blast
+			e.last_hit_step[j] = s.step_index
+			s.events.push(
+				SimEventBuffer.Kind.ENEMY_HIT, e.pos_x[j], e.pos_z[j], blast, e.type_id[j]
+			)
 
 
 ## One weapon tier up, never past the last.
@@ -113,9 +137,17 @@ static func _spawn_row(s: SimState) -> void:
 		var hp := o.hp_base * s.hp_scale()
 		hp *= s.rng.range_float(GATE, 1.0 - o.hp_spread, 1.0 + o.hp_spread)
 		var kind := CrateReward.Kind.NONE
-		if rewarded or s.rng.next_float(GATE) < o.reward_chance:
+		var bomb := not rewarded and _roll(s, o.explosive_chance)
+		if not bomb and (rewarded or s.rng.next_float(GATE) < o.reward_chance):
 			kind = _draw_reward(s, o)
-		s.crates.add(x, half, z, maxf(hp, 1.0), kind, _amount(s, o, kind))
+		var i := s.crates.add(x, half, z, maxf(hp, 1.0), kind, _amount(s, o, kind))
+		s.crates.explosive[i] = 1 if bomb else 0
+
+
+## A chance roll that draws nothing when the chance is off, so data without the feature keeps its
+## random sequence.
+static func _roll(s: SimState, chance: float) -> bool:
+	return chance > 0.0 and s.rng.next_float(GATE) < chance
 
 
 static func _amount(s: SimState, o: ObstaclesDef, kind: int) -> float:

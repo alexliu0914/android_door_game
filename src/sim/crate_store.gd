@@ -15,6 +15,8 @@ var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
 ## CrateReward.Kind.
 var reward := PackedInt32Array()
+## 1 for an explosive barrel (P3-17).
+var explosive := PackedInt32Array()
 ## Soldiers for COUNT, the bonus (0.5 = +50%) for SPD and ATK, unused for WEAPON and NONE.
 var amount := PackedFloat32Array()
 
@@ -39,6 +41,7 @@ func add(
 	max_hp[i] = p_hp
 	reward[i] = p_reward
 	amount[i] = p_amount
+	explosive[i] = 0
 	count += 1
 	return i
 
@@ -52,4 +55,4 @@ func remove(i: int) -> void:
 
 
 func arrays() -> Array:
-	return [x, half_width, z, prev_z, hp, max_hp, reward, amount]
+	return [x, half_width, z, prev_z, hp, max_hp, reward, amount, explosive]
