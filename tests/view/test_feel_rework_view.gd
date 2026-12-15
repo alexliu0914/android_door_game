@@ -97,6 +97,52 @@ func test_an_explosion_bursts_at_its_radius_without_adding_nodes() -> void:
 	assert_eq(_count_nodes(app), nodes_before, "explosions come from the pools")
 
 
+func test_spike_traps_show_raised_and_lowered_spikes_as_the_sim_says() -> void:
+	var w := SimTestKit.world()
+	var hazards := SimTestKit.state(w).hazards
+	var period := 2.0
+	var on := period * DataRegistry.load_dir().obstacles.spike_on_fraction
+	hazards.add(-3.0, -1.0, -12.0, 0.0, 0.0)
+	hazards.add(0.5, 3.5, -12.0, period, 0.0)
+	hazards.add(-1.0, 1.0, -16.0, period, on + 0.1)
+	var view := HazardView.new()
+	add_child_autofree(view)
+	view.render(w, 1.0)
+	assert_eq(view.visible_count(), 3)
+	var active := w.hazards.active
+	assert_eq(active, [true, true, false] as Array[bool], "the test set the traps up right")
+	for i in 3:
+		assert_eq(view.slot(i).is_raised(), active[i], "trap %d" % i)
+	assert_almost_eq(view.slot(1).plate_size(), Vector2(3.0, w.hazards.depth), Vector2.ONE * 1e-5)
+	assert_gt(view.slot(1).spike_count(), view.slot(0).spike_count(), "a wider trap, more spikes")
+	assert_almost_eq(view.slot(1).position.x, 2.0, 1e-5, "centred on the trap")
+	SimTestKit.run(w, SimTestKit.seconds(on + 0.05))
+	view.render(w, 1.0)
+	assert_eq(w.hazards.active[1], false, "the cycling trap went down")
+	assert_false(view.slot(1).is_raised())
+	assert_true(view.slot(0).is_raised(), "a static trap stays up")
+
+
+func test_spike_traps_and_their_hits_add_no_nodes_during_play() -> void:
+	var app := BATTLE_SCENE.instantiate() as BattleApp
+	add_child_autofree(app)
+	await wait_process_frames(3)
+	var nodes_before := _count_nodes(app)
+	var vfx := app.get_node("BattleView/Vfx") as BattleVfx
+	var hazards := SimTestKit.state(app.world()).hazards
+	for k in HazardStore.CAPACITY:
+		hazards.add(-4.0 + k, -3.5 + k, -6.0 - 2.0 * k, 1.0, 0.1 * k)
+	await wait_process_frames(5)
+	var view := app.get_node("BattleView/Hazards") as HazardView
+	assert_eq(view.visible_count(), mini(app.world().hazards.count, HazardStore.CAPACITY))
+	vfx.update(5.0)
+	var events := SimEventBuffer.new()
+	events.push(SimEventBuffer.Kind.SPIKE_HIT, 0.0, -2.0, 3.0, 0)
+	(app.get_node("BattleView") as BattleView).consume_events(events, 0.001)
+	assert_gte(vfx.live_count(), BattleVfx.SPIKE_SHARDS, "a red spray")
+	assert_eq(_count_nodes(app), nodes_before, "traps and sprays come from the pools")
+
+
 func _renderers(app: BattleApp) -> Array[EntityRenderer]:
 	var out: Array[EntityRenderer] = []
 	for child in app.get_node("BattleView").get_children():

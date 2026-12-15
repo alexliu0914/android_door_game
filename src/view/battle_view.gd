@@ -1,8 +1,9 @@
 class_name BattleView
 extends Node3D
-## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, crates
-## and boss, ground markings that scroll with the world, and the pooled effects, sounds and
-## vibration driven by sim events. Reads the world through its public read-only properties only.
+## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, barrels,
+## spike traps and boss, ground markings that scroll with the world, and the pooled effects,
+## sounds and vibration driven by sim events. Reads the world through its public read-only
+## properties only.
 
 const FLASH_SECONDS := 0.05
 ## How long the whole squad flashes after a gate.
@@ -26,6 +27,7 @@ var _projectiles: EntityRenderer
 var _marks: MultiMeshInstance3D
 var _gates: GateView
 var _crates: CrateView
+var _hazards: HazardView
 var _boss: BossView
 var _numbers: DamageNumbers
 var _hitstop_left: float = 0.0
@@ -60,6 +62,9 @@ func _ready() -> void:
 	_crates = CrateView.new()
 	_crates.name = "Crates"
 	add_child(_crates)
+	_hazards = HazardView.new()
+	_hazards.name = "Hazards"
+	add_child(_hazards)
 	_boss = BossView.new()
 	_boss.name = "Boss"
 	add_child(_boss)
@@ -115,6 +120,7 @@ func render(alpha: float) -> void:
 	)
 	_gates.render(w, alpha)
 	_crates.render(w, alpha)
+	_hazards.render(w, alpha)
 	_boss.render(w, alpha)
 	var scroll := w.scroll_distance + w.scroll_speed * SimWorld.DT * (alpha - 1.0)
 	_marks.position.z = fposmod(scroll, MARK_SPACING)
@@ -246,6 +252,9 @@ func _on_hazard_event(kind: int, x: float, z: float, value: float) -> void:
 			_sfx.play(SfxPlayer.OneShot.EXPLOSION)
 			_camera.shake(EXPLOSION_SHAKE)
 			Haptics.vibrate(Haptics.BREAK)
+		SimEventBuffer.Kind.SPIKE_HIT:
+			_vfx.spike_hit(x, z)
+			_sfx.play(SfxPlayer.OneShot.SPIKE)
 
 
 func _gate_passed(x: float, z: float, value: float, kind: int) -> void:

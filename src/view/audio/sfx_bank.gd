@@ -168,6 +168,19 @@ static func explosion() -> AudioStreamWAV:
 	return _to_wav(samples)
 
 
+## Metallic snap with a wet thud: spikes caught soldiers (P3-16).
+static func spike() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 47
+	var samples := _blank(0.2)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var snap := (sin(TAU * 1760.0 * t) + sin(TAU * 2490.0 * t)) * 0.5 * exp(-t * 35.0)
+		var thud := sin(TAU * lerpf(180.0, 70.0, t / 0.2) * t) * exp(-t * 18.0)
+		samples[i] = 0.45 * snap + 0.5 * thud + 0.15 * rng.randf_range(-1.0, 1.0) * exp(-t * 50.0)
+	return _to_wav(samples)
+
+
 ## Rising four-note fanfare: the boss is down.
 static func victory() -> AudioStreamWAV:
 	var samples := _blank(0.3)

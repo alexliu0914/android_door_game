@@ -1,10 +1,10 @@
 class_name BattleVfx
 extends Node3D
 ## The short effects of a battle (GAME_DESIGN.md 10): muzzle flashes, hit sparks, gate shards,
-## landing pillars and rings, and explosions. Each kind is one PopPool, created once in _ready.
-## A per-frame cap on muzzle flashes, sparks and blasts keeps a 300-soldier volley or a chain of
-## barrels from flooding the pools; past it the extra ones add nothing a player can see. Colours
-## and sizes here are placeholders for P7.
+## landing pillars and rings, explosions and spike hits. Each kind is one PopPool, created once
+## in _ready. A per-frame cap on muzzle flashes, sparks, blasts and spike hits keeps a
+## 300-soldier volley or a chain of barrels from flooding the pools; past it the extra ones add
+## nothing a player can see. Colours and sizes here are placeholders for P7.
 
 const MUZZLE_CAPACITY := 256
 const MUZZLE_PER_FRAME := 48
@@ -25,6 +25,8 @@ const FIREBALL_CAPACITY := 8
 const EXPLOSIONS_PER_FRAME := 3
 const EXPLOSION_SHARDS := 18
 const EXPLOSION_LIFE := 0.45
+const SPIKE_HITS_PER_FRAME := 4
+const SPIKE_SHARDS := 8
 const MUZZLE_COLOR := Color(1.0, 0.88, 0.4, 1.0)
 const SPARK_COLOR := Color(1.0, 0.95, 0.6, 1.0)
 const GOOD_COLOR := Color(0.35, 0.65, 1.0, 0.9)
@@ -38,6 +40,7 @@ const BOSS_SHARDS := 48
 const BOSS_COLOR := Color(1.0, 0.8, 0.3, 1.0)
 const FIRE_COLOR := Color(1.0, 0.55, 0.15, 1.0)
 const BLAST_COLOR := Color(1.0, 0.85, 0.5, 0.9)
+const BLOOD_COLOR := Color(0.85, 0.05, 0.05, 1.0)
 
 var _muzzle: PopPool
 var _sparks: PopPool
@@ -49,6 +52,7 @@ var _muzzles_this_frame: int = 0
 var _hits_this_frame: int = 0
 var _pillars_this_frame: int = 0
 var _explosions_this_frame: int = 0
+var _spikes_this_frame: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -138,6 +142,16 @@ func explosion(x: float, z: float, radius: float) -> void:
 	_radial(pos, EXPLOSION_SHARDS, r * 2.5, FIRE_COLOR, 0.28)
 
 
+## Spikes caught soldiers: a red spray and a quick red flash on the trap.
+func spike_hit(x: float, z: float) -> void:
+	if _spikes_this_frame >= SPIKE_HITS_PER_FRAME:
+		return
+	_spikes_this_frame += 1
+	var pos := Vector3(x, 0.3, z)
+	_radial(pos, SPIKE_SHARDS, 2.0, BLOOD_COLOR, 0.16)
+	_rings.spawn(pos, Vector3.ZERO, 0.25, Vector2(1.0, 1.0), 2.0, BLOOD_COLOR)
+
+
 func _radial(pos: Vector3, count: int, speed: float, color: Color, size: float) -> void:
 	for k in count:
 		var a := _rng.randf() * TAU
@@ -182,6 +196,7 @@ func update(delta: float) -> void:
 	_hits_this_frame = 0
 	_pillars_this_frame = 0
 	_explosions_this_frame = 0
+	_spikes_this_frame = 0
 	for pool: PopPool in _all_pools():
 		pool.update(delta)
 
