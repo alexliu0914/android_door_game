@@ -187,6 +187,25 @@ func test_a_growth_gate_turns_blue_the_moment_its_value_crosses_zero() -> void:
 	assert_eq(slot.value_label.text, "+2")
 
 
+func test_the_camera_keeps_the_squad_in_the_lowest_fifth_on_any_phone_shape() -> void:
+	var camera := BattleCamera.new()
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.fov = 52.0
+	add_child_autofree(camera)
+	for screen: Vector2 in [Vector2(1080, 1920), Vector2(1080, 2400), Vector2(1440, 1920)]:
+		var rest := camera.rest_for(screen)
+		var tan_h := tan(deg_to_rad(camera.fov * 0.5))
+		var tan_v := tan_h * screen.y / screen.x
+		var front := rest.affine_inverse() * Vector3.ZERO
+		var y := 0.5 - 0.5 * front.y / (-front.z * tan_v)
+		assert_between(y, 0.8, 0.85, "front row height on %s" % screen)
+		var wall := rest.affine_inverse() * Vector3(4.5, 0.0, 0.0)
+		assert_lt(wall.x / (-wall.z * tan_h), 1.0, "the lane wall is on screen on %s" % screen)
+		var far := rest.affine_inverse() * Vector3(0.0, 0.0, -40.0)
+		assert_lt(0.5 - 0.5 * far.y / (-far.z * tan_v), 0.4, "far up the lane on %s" % screen)
+		assert_eq(camera.pull_for(0.5, 4.5, screen), 0.0, "a small squad at a wall needs no pull")
+
+
 func _renderers(app: BattleApp) -> Array[EntityRenderer]:
 	var out: Array[EntityRenderer] = []
 	for child in app.get_node("BattleView").get_children():
