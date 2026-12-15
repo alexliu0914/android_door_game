@@ -1,0 +1,92 @@
+extends GutTest
+## Playtest bots (P3-7, TEST_PLAN.md section 4): they only produce SimInput, move no faster than a
+## finger, pick gates by their strategy, stay out of a warned boss strip until the charge lands,
+## and a whole bot run is reproducible from its seed.
+
+const COUNT := GateEffect.Kind.COUNT
+
+
+func _world(extra: int = 0) -> SimWorld:
+	return SimTestKit.world({"units.units.0.damage": 0}, RunConfig.Mode.BATTLE, 1, extra)
+
+
+func test_greedy_heads_for_the_most_valuable_gate_of_the_next_row() -> void:
+	var w := _world()
+	SimTestKit.put_gate(w, COUNT, 1.0, -20.0, Vector2(-4.5, -1.5))
+	SimTestKit.put_gate(w, COUNT, 9.0, -20.0, Vector2(1.5, 4.5))
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	assert_almost_eq(bot.choose_x(w), 3.0, 1e-4)
+
+
+func test_greedy_ignores_a_row_further_away() -> void:
+	var w := _world()
+	SimTestKit.put_gate(w, COUNT, 1.0, -10.0, Vector2(-4.5, -1.5), 0)
+	SimTestKit.put_gate(w, COUNT, 2.0, -10.0, Vector2(1.5, 4.5), 0)
+	SimTestKit.put_gate(w, COUNT, 50.0, -25.0, Vector2(-4.5, 4.5), 1)
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	assert_almost_eq(bot.choose_x(w), 3.0, 1e-4, "the nearer row's best gate")
+
+
+func test_an_unbreakable_seal_is_worth_nothing() -> void:
+	var w := _world()
+	var sealed := SimTestKit.put_gate(w, COUNT, 50.0, -20.0, Vector2(-4.5, -1.5))
+	SimTestKit.state(w).gates.seal_hp[sealed] = 1e9
+	SimTestKit.put_gate(w, COUNT, 1.0, -20.0, Vector2(1.5, 4.5))
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	assert_almost_eq(bot.choose_x(w), 3.0, 1e-4)
+
+
+func test_a_bot_moves_no_faster_than_a_finger() -> void:
+	var w := _world()
+	SimTestKit.put_gate(w, COUNT, 9.0, -20.0, Vector2(1.5, 4.5))
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	var input := SimInput.new()
+	bot.decide(w, input)
+	assert_almost_eq(input.lateral, Bot.MAX_SPEED * SimWorld.DT, 1e-6)
+
+
+func test_bots_dodge_a_warned_charge_until_it_lands() -> void:
+	var w := _world(3)
+	var skip := SimInput.new()
+	skip.skip_to_boss = true
+	w.step(skip)
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	var input := SimInput.new()
+	var start := w.soldier_total
+	var seen_charge := false
+	for k in 1200:
+		bot.decide(w, input)
+		w.step(input)
+		if w.boss.state == BossSim.State.CHARGE:
+			seen_charge = true
+			assert_gt(
+				absf(w.squad_x - w.boss.target_x), w.boss.strip_width * 0.5, "out of the strip"
+			)
+		if seen_charge and w.boss.state == BossSim.State.RETURN:
+			break
+	assert_true(seen_charge)
+	assert_eq(w.soldier_total, start, "the charge missed")
+
+
+func test_mediocre_only_looks_again_every_half_second() -> void:
+	var w := _world()
+	SimTestKit.put_gate(w, COUNT, 9.0, -20.0, Vector2(1.5, 4.5))
+	var bot := MediocreBot.new(SimTestKit.state(w).registry, 1)
+	var first := bot.choose_x(w)
+	var g := SimTestKit.state(w).gates
+	while g.count > 0:
+		g.remove(g.count - 1)
+	SimTestKit.put_gate(w, COUNT, 9.0, -20.0, Vector2(-4.5, -1.5), 1)
+	assert_eq(bot.choose_x(w), first, "still the old target")
+	for k in 30:
+		bot.choose_x(w)
+	assert_almost_eq(bot.choose_x(w), -3.0, 1e-4, "after half a second it sees the new row")
+
+
+func test_a_bot_run_is_reproducible_from_its_seed() -> void:
+	var reg := DataRegistry.load_dir()
+	var a := BotRunner.play("mediocre", "", 7, reg, 30.0)
+	var b := BotRunner.play("mediocre", "", 7, reg, 30.0)
+	assert_eq(a, b)
+	assert_eq(a["seconds"], 30.0)
+	assert_false(a["ended"], "30 s is before the boss")

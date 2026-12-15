@@ -72,6 +72,11 @@ bot 是只產生 `SimInput` 的簡單策略，放在 `src/debug/bot/`：
 `tools/playtest.sh --level <id> --seeds <n>` 輸出每個 bot 的勝率、平均通關時間、
 Boss 前的戰力與人數分布、死亡時間點分布。目標區間見 `GAME_BALANCE.md` 第 9 節。
 
+P3 的實作在 `src/debug/bot/`（`Bot`、`GreedyBot`、`MediocreBot`、`BotRunner`），入口是 `src/debug/playtest_cli.gd`。
+bot 移動速度上限 8 m/s（約一秒橫越跑道）；兩個 bot 都會閃 Boss 的預警帶（從預警開始到衝撞落地），mediocre 因為每 0.5 秒才看一次而常常慢半拍。
+greedy 估算門的價值只看門上「當下」的數字，不會刻意把成長門打滿；封印門只有在「抵達前用一半火力打得破」時才算價值。
+`dodger`、`idle` 在 P5-6 加入。
+
 bot 的數字是輔助。它能抓出「這關根本打不過」或「不動也能贏」，但不能代替人判斷好不好玩。
 
 ## 5. 效能基準（L4）

@@ -110,6 +110,6 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 | 模擬層效能基準（壓力情境，輸出每步耗時中位數與 P95；桌面數字只比較前後） | `tools/bench.sh [--steps N] [--warmup N]` | P1 | 可用 |
 | 更新確定性基準（先弄懂雜湊為何改變，見 `TEST_PLAN.md` 3.3） | `tools/update_golden.sh` | P1 | 可用 |
 | 確定性測試連跑 N 個獨立行程並比對基準 | `tools/check_determinism.sh [N]`（預設 20） | P1 | 可用 |
-| 無頭 bot 試玩 | `tools/playtest.sh --level <id> --seeds <n>` | P3 | 尚未建立 |
+| 無頭 bot 試玩（greedy 與 mediocre，輸出勝率、通關時間、Boss 前戰力與人數、死亡時間；`--data <資料夾>` 可在 data/ 的副本上試數值） | `tools/playtest.sh --level <id> --seeds <n> [--first-seed N] [--bots a,b] [--jobs N] [--data 資料夾] [--raw]` | P3 | 可用 |
 
 格式與 lint 需要 `pip install -r requirements-dev.txt`（gdtoolkit）。
