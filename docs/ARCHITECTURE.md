@@ -622,7 +622,7 @@ P1 的實作：
 關卡與 Boss 的跨檔規則（id 唯一、引用存在、最後一排門與最後一個補給箱都在 Boss 前抵達、一波大小不落在四捨五入的邊界、Boss 的階段數 = 門檻數 + 1 且門檻遞減）在 `src/data/level_rules.gd`。
 
 - 結構定義是本專案自訂的小型格式（不是完整的 JSON Schema），由 `src/data/schema_validator.gd` 解讀：
-  `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤）、`array`（`min_items`、`max_items`、`items`）、
+  `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤；欄位定義加 `"optional": true` 的可以省略，P3 起）、`array`（`min_items`、`max_items`、`items`）、
   `number`／`int`（`min`、`max`）、`string`、`id`（小寫英數與底線）、`bool`。
 - 結構檢查之後，`DataRegistry` 再檢查 id 不重複、跨檔引用存在（例如 `squad.unit` 必須是 `units.json` 的 id），
   以及跨欄位的條件（例如整排方陣不得比跑道寬、`arena.despawn_z` 必須在最深一排士兵之後）。
