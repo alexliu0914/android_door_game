@@ -73,10 +73,9 @@ static func _advance(s: SimState) -> void:
 	var estate := e.state
 	var targets := s.enemy_target
 	var stops := s.enemy_stop_z
-	var e_speed := s.enemy_speed
+	var e_step := s.enemy_step
 	var e_dps := s.enemy_melee_dps
 	var shp := s.soldiers.hp
-	var scroll := s.battle.scroll_speed
 	var despawn := s.battle.despawn_z
 	var dt := SimState.DT
 	var deal_damage := not s.invincible
@@ -94,7 +93,8 @@ static func _advance(s: SimState) -> void:
 				shp[target] -= e_dps[type] * dt
 		else:
 			estate[i] = EnemyStore.State.ADVANCING
-			z = minf(z + (e_speed[type] + scroll) * dt, stops[i])
+			# The same per-step move the contact sweep used, so both agree on where it lands.
+			z = minf(z + e_step[type], stops[i])
 			ez[i] = z
 			if z > despawn:
 				e.remove(i)
