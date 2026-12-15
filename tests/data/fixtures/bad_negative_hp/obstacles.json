@@ -4,7 +4,7 @@
 		"row_max": 5,
 		"gap": 0.25,
 		"depth": 1.0,
-		"hp_base": 8,
+		"hp_base": 14,
 		"hp_spread": 0.4,
 		"reward_chance": 0.5,
 		"early_rows": 2,
@@ -28,6 +28,6 @@
 		"depth": 1.0,
 		"period": 2.0,
 		"on_fraction": 0.5,
-		"static_chance": 0.3
+		"static_chance": 0.5
 	}
 }

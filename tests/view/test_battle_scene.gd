@@ -147,7 +147,9 @@ func test_debug_invincibility_reaches_the_sim() -> void:
 	_app.get_node("DebugMenu").invincible_toggled.emit(true)
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
-	await wait_seconds(4.0)
+	# 8 s of game time: the enemies reach the squad (8 m/s from 40 m), the first gate (at 9 s,
+	# which invincibility does not cover, D22 starts with one soldier) does not yet.
+	await wait_seconds(2.0)
 	assert_eq(_app.world().phase, SimWorld.Phase.RUNNING)
 	for hp in _app.world().soldier_hp:
 		assert_eq(hp, 100.0)

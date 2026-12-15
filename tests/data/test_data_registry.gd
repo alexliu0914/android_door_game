@@ -151,10 +151,11 @@ func _assert_rejected(docs: Dictionary, expected: String) -> void:
 	assert_true(found, "expected an error starting with '%s', got %s" % [expected, registry.errors])
 
 
-func test_the_first_level_sends_waves_of_eleven() -> void:
+func test_the_first_level_sends_waves_of_nineteen() -> void:
+	# GAME_BALANCE 11: 90 x 6.3 / 30 = 18.9.
 	var registry := DataRegistry.load_dir()
 	var level := registry.levels[0]
-	assert_eq(level.wave_size(registry.enemies[level.wave_enemy].hp), 11, "GAME_BALANCE 6")
+	assert_eq(level.wave_size(registry.enemies[level.wave_enemy].hp), 19)
 
 
 func test_a_wave_size_on_a_rounding_edge_is_rejected() -> void:
@@ -167,5 +168,5 @@ func test_a_wave_size_on_a_rounding_edge_is_rejected() -> void:
 func test_a_crate_due_after_the_boss_is_rejected() -> void:
 	# The boss clears the lane; a crate still on its way (or not yet due) would vanish unseen.
 	var docs := _real_docs()
-	docs["levels"]["levels"][0]["barrel_rows"]["count"] = 10
+	docs["levels"]["levels"][0]["barrel_rows"]["count"] = 20
 	_assert_rejected(docs, "levels.json: levels[0].barrel_rows: the last row reaches the squad at")

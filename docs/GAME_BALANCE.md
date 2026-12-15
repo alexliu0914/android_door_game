@@ -293,4 +293,39 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 | 射速與彈幕密度 | `units.json` `fire_rate`、`battle.json` `weapon_tiers[].rate_mult`、`volley.merge_threshold` | 每秒幾發、升級後多密 |
 | 木桶血量 | `obstacles.json` `barrels.hp_base`（再乘 `hp_scale(p)`） | 前期幾發打破、後期多硬 |
 
-詳細初始值在實作完成、bot 試玩後填入本節。
+### 11.1 第一關的數值（P3-12，bot 試玩後的起點）
+
+| 檔案 | 欄位 | 值 | 說明 |
+| --- | --- | --- | --- |
+| `battle.json` | `arena.scroll_speed` | 5 m/s | 物件從 40 m 外約 8 秒抵達；在普通步兵 18 m 射程內約 3.6 秒 |
+| `battle.json` | `squad.start_soldiers`／`shape`／`formation_spacing`／`squeeze_ratio` | 1／圓陣／0.42 m／0.5 | 300 人約 7.6 m 寬；貼牆時半個陣型可以擠到牆邊 |
+| `battle.json` | `weapon_tiers` | 傷害 × 射速：1×1、1×1.6、1.25×2.4、1.6×3.2 | 4 級武器，戰力 1、1.6、3、5.1 倍；外觀 0～3（橘色單發 → 藍色光束） |
+| `gates.json` | `scale.floor`／`cap` | 10／120 | 門的數字以 10～120 人為基準；超過 120 人就不再放大，避免無限複利 |
+| `gates.json` | `growth.fill_seconds` | 2 s | 全軍火力約 2 秒打滿一扇成長門（人數不到 10 人時要更久） |
+| `gates.json` | `templates` | 7 種 | 主力是「`−1.5N → +2.5N` 成長門 vs `+0.3N`」與「`−3N → +4N` 成長門 vs `×1.3`」；另有 `×1 → ×2` 倍率成長門、封印 `+3N`、`÷2` 成長門、霰彈兵、攻擊與射速 |
+| `levels.json` | `duration`／`start_power`／`end_power` | 120 s／30／30000 | 開局 1 人的戰力 30；曲線約為滿場 300 人加 3 級武器的火力 |
+| `levels.json` | `barrel_rows` | 12 排，`first_at` −4 s，每 9 秒 | 第一排約第 4 秒抵達（前 5 秒點破），與門排交錯 |
+| `levels.json` | `gate_rows` | 11 排，`first_at` 1 s，每 9 秒 | 第一排約第 9 秒抵達 |
+| `levels.json` | `waves` | 16 波，`first_at` 6 s，`ttk` 6.3（一波 19 隻），`spread` 2.5 m | 後期敵人血量隨 `hp_scale` 到約 1 萬 |
+| `levels.json` | `spikes` | 8 個，`first_at` 15 s，每 10 秒 | |
+| `levels.json` | `boss.ttk` | 15 | Boss 血量 30000 × 15 = 45 萬 |
+| `obstacles.json` | `barrels.hp_base`／`hp_spread` | 14／±40% | 開局約 3～7，後期數千（與當時火力相比的比例相近） |
+| `obstacles.json` | `barrels.reward_chance`／`early_rows` | 0.5／2 | 前兩排一定有增援或武器 |
+| `obstacles.json` | `barrels.rewards` | 增援 2（0.6N 人）、武器 1、射速 0.5、攻擊 0.5 | |
+| `obstacles.json` | `barrels.explosive_chance`／`explosion` | 0.15／半徑 2.5 m、3 倍木桶基礎血量 | |
+| `obstacles.json` | `spikes` | 寬 1.5～3 m、深 1 m、每 2 秒一循環伸出一半時間、常駐 50% | |
+
+### 11.2 試玩紀錄（`tools/playtest.sh --level level_1 --seeds 40 --first-seed 101`）
+
+| bot | 勝率 | 5 秒時人數 | 15 秒時人數／武器等級 | 30 秒時人數 | 最高人數 | 通關平均 |
+| --- | --- | --- | --- | --- | --- | --- |
+| greedy | 100%（40/40） | 7 | 26.5／1 | 311 | 894.5 | 154 s |
+| mediocre | 88%（35/40） | 7 | 21.5／1 | 99.5 | 708 | 161 s |
+
+（人數皆為中位數。）調整過程：一開始門的數字無上限地跟人數成正比，最高人數衝到上百萬，加了 `scale.cap`；
+接著兩個 bot 幾乎都贏，加多每波敵人、木桶血量與常駐尖刺；最後把 `scale.floor` 從 6 提高到 10，讓 15 秒的雪球更明顯，
+並把 Boss 的 `ttk` 從 35 降到 15（寬陣型只有中間打得到 3 m 寬的 Boss，35 時 Boss 戰平均拖到 90 秒）。
+
+和第 9 節的目標區間（greedy 70～90%、mediocre 30～50%）相比，現在偏簡單。D22 的重點是雪球的爽感，
+所以先以手機上的手感為準；若覺得太簡單，優先調 `waves.ttk`、`barrels.hp_base` 與尖刺的數量。
+mediocre 輸的 5 局，2 局死在第 9 秒（開局只有 1 人就選了負數門），3 局死在 54～90 秒（被尖刺或木桶削掉大半）。

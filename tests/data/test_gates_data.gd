@@ -5,7 +5,8 @@ extends GutTest
 
 func test_real_gates_match_game_balance() -> void:
 	var g := DataRegistry.load_dir().gates
-	assert_eq([g.scale_floor, g.growth_fill_seconds, g.growth_max_levels], [6, 2.0, 100])
+	assert_eq([g.scale_floor, g.scale_cap], [10, 120])
+	assert_eq([g.growth_fill_seconds, g.growth_max_levels], [2.0, 100])
 	assert_eq(g.bonus_cap(GateEffect.Kind.ATK), 4.0, "ATK +400%")
 	assert_eq(g.bonus_cap(GateEffect.Kind.SPD), 2.0, "SPD +200%")
 	assert_eq(g.bonus_cap(GateEffect.Kind.RANGE), 0.5, "RANGE +50%")
