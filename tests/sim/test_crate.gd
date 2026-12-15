@@ -71,6 +71,17 @@ func test_a_barrel_blocks_bullets_meant_for_the_enemy_behind_it() -> void:
 	assert_lt(w.crates.hp[0], 100000.0)
 
 
+func test_bullets_aimed_at_the_gap_between_two_barrels_still_hit_one() -> void:
+	# The gap only keeps soldiers from slipping through; to bullets a row is a solid wall, or a
+	# soldier lined up with a gap would shoot past the row it is about to run into.
+	var w := _world()
+	_put_crate(w, CrateReward.Kind.NONE, 0.0, 1000.0, -4.0, -0.625)
+	_put_crate(w, CrateReward.Kind.NONE, 0.0, 1000.0, -4.0, 0.625)
+	SimTestKit.run(w, SimTestKit.seconds(1.0))
+	assert_eq(w.soldier_x[0], 0.0, "lined up with the gap")
+	assert_lt(w.crates.hp[0] + w.crates.hp[1], 2000.0)
+
+
 func test_soldiers_that_run_into_an_unbroken_barrel_fall() -> void:
 	var w := _world({"battle.arena.scroll_speed": 3.0, "units.units.0.damage": 0})
 	_put_crate(w, CrateReward.Kind.NONE, 0.0, 1000.0, -2.0)

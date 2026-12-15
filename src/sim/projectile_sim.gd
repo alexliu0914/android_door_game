@@ -42,9 +42,13 @@ static func _collect_eaters(s: SimState) -> void:
 			n += 1
 	var c := s.crates
 	var crate_half_z := s.registry.obstacles.depth * 0.5
+	# Half a gap on each side: the gap keeps soldiers from slipping through a row, but bullets
+	# lined up with it would otherwise fly past the row those soldiers are about to hit.
+	var crate_pad := s.registry.obstacles.gap * 0.5
 	for i in c.count:
 		if c.hp[i] > 0.0:
-			var span := Vector2(c.x[i] - c.half_width[i], c.x[i] + c.half_width[i])
+			var half_w := c.half_width[i] + crate_pad
+			var span := Vector2(c.x[i] - half_w, c.x[i] + half_w)
 			_set_eater(s, n, Eater.CRATE, i, span, c.z[i], crate_half_z)
 			n += 1
 	if BossSim.is_target(s):
