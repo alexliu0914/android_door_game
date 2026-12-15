@@ -146,3 +146,12 @@ func test_run_config_picks_the_level() -> void:
 	assert_eq(w.level.level_id, "second")
 	var first := SimWorld.new(RunConfig.new(1), reg)
 	assert_eq(first.level.level_id, "test_level", "the first level by default")
+
+
+func test_an_unknown_level_id_is_reported_not_swallowed() -> void:
+	# assert() is stripped from release builds; a typo must still leave an error in the log.
+	var w := SimWorld.new(
+		RunConfig.new(1, RunConfig.Mode.BATTLE, 0, "no_such"), SimTestKit.registry()
+	)
+	assert_push_error("no level 'no_such' in levels.json")
+	assert_eq(w.level.level_id, "test_level", "it still plays the first level")

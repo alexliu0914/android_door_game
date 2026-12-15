@@ -167,8 +167,11 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	registry = p_registry
 	battle = p_registry.battle
 	var level_index := p_registry.level_index(p_config.level_id)
-	assert(level_index >= 0, "no level %s in levels.json" % p_config.level_id)
-	level = p_registry.levels[maxi(level_index, 0)]
+	if level_index < 0:
+		# assert() is stripped from release builds, so the typo is logged; the run still needs a level.
+		push_error("no level '%s' in levels.json; playing the first level" % p_config.level_id)
+		level_index = 0
+	level = p_registry.levels[level_index]
 	rng = SimRng.new(p_config.run_seed)
 	scroll_speed = battle.scroll_speed
 	gates = GateStore.new()
