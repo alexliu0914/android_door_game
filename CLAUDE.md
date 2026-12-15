@@ -98,11 +98,13 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 | 目的 | 指令 | 建立於 | 狀態 |
 | --- | --- | --- | --- |
 | 安裝釘選版本的 Godot 與匯出範本（`--no-templates` 只裝編輯器） | `tools/install_godot.sh` | P0 | 可用 |
-| 全部檢查（格式、lint、版本一致、分層、資料、測試） | `tools/check.sh` | P0 | 可用 |
+| 全部檢查（格式、lint、檔案與函式長度、版本一致、分層、資料、測試） | `tools/check.sh` | P0 | 可用 |
 | 只跑單元測試（額外參數傳給 GUT，例如 `-gselect=test_input_adapter`） | `tools/test.sh` | P0 | 可用 |
 | 驗證資料檔（結構定義、id、跨檔引用；可指定資料夾，例如 `res://tests/data/fixtures/bad_negative_hp`） | `tools/validate_data.sh [資料夾]` | P0（P1 升級為完整驗證） | 可用 |
 | 分層規則檢查 | `tools/check_layers.sh` | P0 | 可用 |
 | 分層規則檢查的自我測試 | `tools/tests/test_check_layers.sh` | P0 | 可用 |
+| 檔案 ≤ 400 行、函式 ≤ 50 行（第 4 節；可指定資料夾，預設 `src tests`） | `tools/check_sizes.sh [資料夾 ...]` | P2 | 可用 |
+| 長度檢查的自我測試 | `tools/tests/test_check_sizes.sh` | P2 | 可用 |
 | 版本號一致性（`project.godot` 與 `export_presets.cfg`） | `tools/check_version.sh` | P0 | 可用 |
 | 匯出 APK（預設 debug；`--release` 匯出量測效能用的 release） | `tools/export_android.sh [--release] [輸出路徑]` | P0（P1 加 `--release`） | 可用 |
 | 模擬層效能基準（壓力情境，輸出每步耗時中位數與 P95；桌面數字只比較前後） | `tools/bench.sh [--steps N] [--warmup N]` | P1 | 可用 |
