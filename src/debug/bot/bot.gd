@@ -59,13 +59,11 @@ static func next_row(world: SimWorld) -> PackedInt32Array:
 
 
 ## Squad centre that takes the gate centred at `centre` (GateSim.pick): the centre itself, or, once
-## the formation is as wide as a gate, the same place within the squad's reach.
+## the formation is as wide as a gate, the same place within the squad's reach (squeeze included).
 static func squad_x_for_gate(world: SimWorld, centre: float, gate_width: float) -> float:
-	var e := extent(world)
-	var half := world.lane_width * 0.5
-	if e < gate_width:
+	if extent(world) < gate_width:
 		return centre
-	return clampf(centre / half, -1.0, 1.0) * maxf(half - e, 0.0)
+	return clampf(centre / (world.lane_width * 0.5), -1.0, 1.0) * world.squad_reach
 
 
 ## The expected share of extra power a gate gives as it stands now (GAME_BALANCE 5.1), from what

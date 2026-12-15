@@ -112,7 +112,7 @@ func step(input: SimInput) -> void            # 前進一個固定時間步
 func state_hash() -> int                      # 確定性測試用
 func drain_events(into: SimEventBuffer) -> SimEventBuffer   # 交換緩衝區，見 4.6
 var phase: int                                # SimWorld.Phase：RUNNING / LOST（P3 加 BOSS / WON）
-# 其餘唯讀屬性：step_index、squad_x、各類實體的 count、位置（本步與上一步，供插值）、
+# 其餘唯讀屬性：step_index、squad_x、squad_reach（軍團中心能離中央多遠，含貼牆擠壓）、各類實體的 count、位置（本步與上一步，供插值）、
 # 敵人最後被命中的步數（閃白用）、預備隊人數、延後生成數、累計擊殺與開火數。
 ```
 

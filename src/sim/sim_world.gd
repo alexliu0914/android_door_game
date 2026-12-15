@@ -32,6 +32,11 @@ var scroll_speed: float:
 var scroll_distance: float:
 	get:
 		return _state.scroll_distance
+## How far the squad centre can go from the middle (SquadSim.lane_limit): the formation's
+## extent in from the wall, less what squeezing against it allows.
+var squad_reach: float:
+	get:
+		return SquadSim.lane_limit(_state)
 var squad_x: float:
 	get:
 		return _state.squad_x

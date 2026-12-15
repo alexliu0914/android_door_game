@@ -90,3 +90,24 @@ func test_a_bot_run_is_reproducible_from_its_seed() -> void:
 	assert_eq(a, b)
 	assert_eq(a["seconds"], 30.0)
 	assert_false(a["ended"], "30 s is before the boss")
+
+
+func test_a_bot_aims_where_the_sim_takes_its_gate_for_a_squeezed_army() -> void:
+	# An army wider than a gate picks by its place within its reach, and squeezing against the
+	# wall widens that reach (SquadSim.lane_limit): the bot must aim with the same reach.
+	var w := SimTestKit.world(
+		{"units.units.0.damage": 0, "battle.squad.squeeze_ratio": 0.5},
+		RunConfig.Mode.BATTLE,
+		1,
+		199
+	)
+	w.step(SimTestKit.input())
+	var s := SimTestKit.state(w)
+	assert_gt(s.formation_extent, 3.0, "wider than a gate")
+	var gates: Array[int] = []
+	for span: Vector2 in [Vector2(-4.5, -1.5), Vector2(-1.5, 1.5), Vector2(1.5, 4.5)]:
+		gates.append(SimTestKit.put_gate(w, COUNT, 1.0, -20.0, span))
+	for k in gates.size():
+		var centre := -3.0 + 3.0 * k
+		s.squad_x = Bot.squad_x_for_gate(w, centre, 3.0)
+		assert_eq(GateSim.pick(s, 0), gates[k], "aimed at the gate centred at %s" % centre)
