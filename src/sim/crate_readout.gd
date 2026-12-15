@@ -1,6 +1,6 @@
 class_name CrateReadout
 extends RefCounted
-## Read-only view of the supply crates (SimWorld.crates). Getters only; arrays are copies.
+## Read-only view of the barrels (SimWorld.crates). Getters only; arrays are copies.
 
 var count: int:
 	get:
@@ -8,6 +8,10 @@ var count: int:
 var x: PackedFloat32Array:
 	get:
 		return _state.crates.x.slice(0, count)
+## Each barrel's half width (rows of fewer barrels have wider ones).
+var half_width: PackedFloat32Array:
+	get:
+		return _state.crates.half_width.slice(0, count)
 var z: PackedFloat32Array:
 	get:
 		return _state.crates.z.slice(0, count)
@@ -28,12 +32,9 @@ var reward: PackedInt32Array:
 var amount: PackedFloat32Array:
 	get:
 		return _state.crates.amount.slice(0, count)
-var width: float:
-	get:
-		return _state.registry.gates.crate_width
 var depth: float:
 	get:
-		return _state.registry.gates.crate_depth
+		return _state.registry.obstacles.depth
 
 var _state: SimState
 

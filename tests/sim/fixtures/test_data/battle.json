@@ -27,5 +27,9 @@
 	},
 	"combo": {
 		"window": 2.0
-	}
+	},
+	"weapon_tiers": [
+		{ "damage": 1.0, "rate": 1.0, "look": 0 },
+		{ "damage": 2.0, "rate": 2.0, "look": 1 }
+	]
 }

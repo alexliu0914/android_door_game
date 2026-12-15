@@ -11,6 +11,8 @@ const COLORS := {
 	CrateReward.Kind.COUNT: Color(0.3, 0.6, 1.0),
 	CrateReward.Kind.SPD: Color(0.35, 0.9, 0.45),
 	CrateReward.Kind.ATK: Color(1.0, 0.45, 0.3),
+	CrateReward.Kind.WEAPON: Color(1.0, 0.8, 0.2),
+	CrateReward.Kind.NONE: Color(0.62, 0.45, 0.25),
 }
 const WOOD := Color(0.62, 0.45, 0.25)
 const BAR_BACK := Color(0.08, 0.08, 0.1)
@@ -48,9 +50,13 @@ func _init() -> void:
 	visible = false
 
 
-## What a crate says: "+5" soldiers, "SPD +50%", "ATK +50%".
+## What a barrel says: "+5" soldiers, "SPD +50%", "ATK +50%", "GUN UP", or nothing.
 static func reward_text(reward: int, amount: float) -> String:
 	match reward:
+		CrateReward.Kind.WEAPON:
+			return "GUN UP"
+		CrateReward.Kind.NONE:
+			return ""
 		CrateReward.Kind.SPD:
 			return "SPD +" + TextFormat.percent(amount)
 		CrateReward.Kind.ATK:

@@ -1,19 +1,21 @@
 class_name CrateStore
 extends RefCounted
-## Supply crates on the lane, structure of arrays (P3-9, ARCHITECTURE.md 4.10). A crate whose hp
-## reached 0 is broken: it stops eating bullets and CrateSim removes it in the same step.
+## Barrels on the lane, structure of arrays (P3-9, P3-13, ARCHITECTURE.md 4.11). A barrel whose
+## hp reached 0 is broken: it stops eating bullets and hurting soldiers, and CrateSim removes it in
+## the same step. Rows of up to 6 barrels, about 4 rows in sight at once.
 
-const CAPACITY := 8
+const CAPACITY := 32
 
 var count: int = 0
 var x := PackedFloat32Array()
+var half_width := PackedFloat32Array()
 var z := PackedFloat32Array()
 var prev_z := PackedFloat32Array()
 var hp := PackedFloat32Array()
 var max_hp := PackedFloat32Array()
 ## CrateReward.Kind.
 var reward := PackedInt32Array()
-## Soldiers for COUNT, the bonus (0.5 = +50%) for SPD and ATK.
+## Soldiers for COUNT, the bonus (0.5 = +50%) for SPD and ATK, unused for WEAPON and NONE.
 var amount := PackedFloat32Array()
 
 
@@ -23,11 +25,14 @@ func _init() -> void:
 
 
 ## Returns the new index, or -1 when the store is full.
-func add(px: float, pz: float, p_hp: float, p_reward: int, p_amount: float) -> int:
+func add(
+	px: float, p_half_width: float, pz: float, p_hp: float, p_reward: int, p_amount: float
+) -> int:
 	if count >= CAPACITY:
 		return -1
 	var i := count
 	x[i] = px
+	half_width[i] = p_half_width
 	z[i] = pz
 	prev_z[i] = pz
 	hp[i] = p_hp
@@ -47,4 +52,4 @@ func remove(i: int) -> void:
 
 
 func arrays() -> Array:
-	return [x, z, prev_z, hp, max_hp, reward, amount]
+	return [x, half_width, z, prev_z, hp, max_hp, reward, amount]

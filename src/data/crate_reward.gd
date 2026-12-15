@@ -1,8 +1,10 @@
 class_name CrateReward
 extends RefCounted
-## What a supply crate gives when it breaks (P3-9, ARCHITECTURE.md 4.10): soldiers, or a short
-## fire-rate or damage boost. Lives in data/ because GatesDef (per-kind weights) and the sim use it.
+## What a barrel gives when it breaks (P3-9, P3-13, ARCHITECTURE.md 4.11): soldiers, a short
+## fire-rate or damage boost, a weapon upgrade, or nothing. Lives in data/ because ObstaclesDef
+## (per-kind weights) and the sim use it.
 
-enum Kind { COUNT, SPD, ATK }
+enum Kind { COUNT, SPD, ATK, WEAPON, NONE }
 
-const KIND_COUNT := 3
+## Kinds drawn by weight; NONE is a barrel without a reward.
+const KIND_COUNT := 4

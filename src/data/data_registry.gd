@@ -6,12 +6,15 @@ extends RefCounted
 
 const DATA_DIR := "res://data"
 const SCHEMA_DIR := "res://data/schema"
-const FILES: PackedStringArray = ["units", "enemies", "battle", "gates", "bosses", "levels"]
+const FILES: PackedStringArray = [
+	"units", "enemies", "battle", "gates", "bosses", "levels", "obstacles"
+]
 
 var units: Array[UnitDef] = []
 var enemies: Array[EnemyDef] = []
 var battle: BattleDef
 var gates: GatesDef
+var obstacles: ObstaclesDef
 var bosses: Array[BossDef] = []
 ## In levels.json order; the first is the default level of a run.
 var levels: Array[LevelDef] = []
@@ -116,6 +119,7 @@ func _build(docs: Dictionary) -> void:
 		_check_battle_rules()
 	gates = GatesDef.from_dict(docs["gates"] as Dictionary)
 	GateRules.check(self, errors)
+	obstacles = ObstaclesDef.from_dict(docs["obstacles"] as Dictionary)
 	for d: Dictionary in docs["bosses"]["bosses"]:
 		bosses.append(BossDef.from_dict(d))
 	_build_levels(docs["levels"] as Dictionary)

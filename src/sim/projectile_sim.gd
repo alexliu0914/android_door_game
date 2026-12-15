@@ -41,11 +41,10 @@ static func _collect_eaters(s: SimState) -> void:
 			_set_eater(s, n, kind, i, Vector2(g.x_min[i], g.x_max[i]), g.z[i], half)
 			n += 1
 	var c := s.crates
-	var crate_half_x := s.registry.gates.crate_width * 0.5
-	var crate_half_z := s.registry.gates.crate_depth * 0.5
+	var crate_half_z := s.registry.obstacles.depth * 0.5
 	for i in c.count:
 		if c.hp[i] > 0.0:
-			var span := Vector2(c.x[i] - crate_half_x, c.x[i] + crate_half_x)
+			var span := Vector2(c.x[i] - c.half_width[i], c.x[i] + c.half_width[i])
 			_set_eater(s, n, Eater.CRATE, i, span, c.z[i], crate_half_z)
 			n += 1
 	if BossSim.is_target(s):

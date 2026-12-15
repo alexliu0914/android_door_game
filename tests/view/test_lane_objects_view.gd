@@ -62,8 +62,8 @@ func test_no_boss_is_drawn_before_the_fight() -> void:
 func test_crates_show_their_reward_and_disappear_when_broken() -> void:
 	var w := SimTestKit.world({"units.units.0.damage": 0})
 	var crates := SimTestKit.state(w).crates
-	crates.add(-2.0, -10.0, 100.0, CrateReward.Kind.COUNT, 5.0)
-	crates.add(2.0, -12.0, 100.0, CrateReward.Kind.SPD, 0.5)
+	crates.add(-2.0, 0.6, -10.0, 100.0, CrateReward.Kind.COUNT, 5.0)
+	crates.add(2.0, 0.6, -12.0, 100.0, CrateReward.Kind.SPD, 0.5)
 	var view := CrateView.new()
 	add_child_autofree(view)
 	view.render(w, 1.0)

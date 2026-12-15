@@ -9,7 +9,7 @@
 			"end_power": 90,
 			"waves": { "count": 0, "first_at": 0.0, "enemy": "dummy", "ttk": 4.0, "spread": 0.0 },
 			"gate_rows": { "count": 0, "first_at": 0.0, "interval": 10.0 },
-			"crates": { "count": 0, "first_at": 0.0, "interval": 10.0 },
+			"barrel_rows": { "count": 0, "first_at": 0.0, "interval": 10.0 },
 			"boss": { "id": "test_boss", "ttk": 10 }
 		}
 	]

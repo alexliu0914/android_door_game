@@ -128,17 +128,19 @@ static func power(s: SimState) -> float:
 ## Power from gate bonuses only, without crate boosts: what lasting figures such as a growth
 ## gate's cost are based on, since a boost ends long before the gate arrives.
 static func lasting_power(s: SimState) -> float:
-	return base_dps(s) * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus)
+	var tier := s.weapon_tier
+	var weapon := s.battle.weapon_damage[tier] * s.battle.weapon_rate[tier]
+	return base_dps(s) * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus) * weapon
 
 
-## Damage multiplier of every bullet: gate bonus plus crate boost.
+## Damage multiplier of every bullet: weapon tier times gate bonus plus crate boost.
 static func atk_factor(s: SimState) -> float:
-	return 1.0 + s.atk_bonus + s.buff_atk
+	return s.battle.weapon_damage[s.weapon_tier] * (1.0 + s.atk_bonus + s.buff_atk)
 
 
-## Fire-rate multiplier: gate bonus plus crate boost.
+## Fire-rate multiplier: weapon tier times gate bonus plus crate boost.
 static func spd_factor(s: SimState) -> float:
-	return 1.0 + s.spd_bonus + s.buff_spd
+	return s.battle.weapon_rate[s.weapon_tier] * (1.0 + s.spd_bonus + s.buff_spd)
 
 
 ## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the

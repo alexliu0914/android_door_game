@@ -167,5 +167,5 @@ func test_a_wave_size_on_a_rounding_edge_is_rejected() -> void:
 func test_a_crate_due_after_the_boss_is_rejected() -> void:
 	# The boss clears the lane; a crate still on its way (or not yet due) would vanish unseen.
 	var docs := _real_docs()
-	docs["levels"]["levels"][0]["crates"]["count"] = 10
-	_assert_rejected(docs, "levels.json: levels[0].crates: the last crate reaches the squad at")
+	docs["levels"]["levels"][0]["barrel_rows"]["count"] = 10
+	_assert_rejected(docs, "levels.json: levels[0].barrel_rows: the last row reaches the squad at")

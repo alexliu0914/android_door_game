@@ -50,9 +50,14 @@ var level_time: float = 0.0
 ## Waves and scheduled gate rows released so far (LevelDirector).
 var waves_spawned: int = 0
 var rows_scheduled: int = 0
-## Crates due by the schedule so far, and crates due but waiting for room in the CrateStore.
+## Barrel rows due by the schedule so far, and rows due but waiting for room in the CrateStore.
 var crates_scheduled: int = 0
 var pending_crates: int = 0
+## Seconds the next waiting barrel row is overdue: it is placed that much further along the lane,
+## so a row due before the start (negative first_at) is already on its way.
+var barrel_lead: float = 0.0
+## Index into battle.json's weapon_tiers (P3-14); barrels with a WEAPON reward raise it.
+var weapon_tier: int = 0
 ## The boss (BossSim, ARCHITECTURE.md 4.10): on the field from the boss fight's start until it dies.
 var boss_active: bool = false
 var boss_hp: float = 0.0

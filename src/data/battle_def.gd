@@ -33,6 +33,10 @@ var stress_projectiles: int
 var stress_enemy_hp_scale: float
 ## Seconds a combo survives without a kill (P3-6).
 var combo_window: float
+## Weapon tiers (P3-14): per tier the damage and fire-rate multipliers and the bullets' look.
+var weapon_damage := PackedFloat32Array()
+var weapon_rate := PackedFloat32Array()
+var weapon_look := PackedInt32Array()
 
 
 static func from_dict(d: Dictionary, unit_index: int, stress_enemy_index: int) -> BattleDef:
@@ -63,6 +67,10 @@ static func from_dict(d: Dictionary, unit_index: int, stress_enemy_index: int) -
 	def.stress_projectiles = int(stress["projectiles"])
 	def.stress_enemy_hp_scale = stress["enemy_hp_scale"]
 	def.combo_window = (d["combo"] as Dictionary)["window"]
+	for tier: Dictionary in d["weapon_tiers"]:
+		def.weapon_damage.append(tier["damage"])
+		def.weapon_rate.append(tier["rate"])
+		def.weapon_look.append(int(tier["look"]))
 	return def
 
 

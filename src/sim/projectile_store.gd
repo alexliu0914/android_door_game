@@ -21,6 +21,8 @@ var travel_left := PackedFloat32Array()
 var visual_count := PackedInt32Array()
 ## Sideways metres per metre flown along -z: tan of the pellet's angle in a fan, 0 when straight.
 var drift := PackedFloat32Array()
+## The weapon tier's look when it was fired (P3-14), for the view.
+var look := PackedInt32Array()
 
 
 func _init() -> void:
@@ -36,7 +38,8 @@ func add(
 	rad: float,
 	dmg: float,
 	reach: float,
-	p_drift: float = 0.0
+	p_drift: float = 0.0,
+	p_look: int = 0
 ) -> int:
 	if count >= CAPACITY:
 		return -1
@@ -52,6 +55,7 @@ func add(
 	travel_left[i] = reach
 	visual_count[i] = 1
 	drift[i] = p_drift
+	look[i] = p_look
 	count += 1
 	return i
 
@@ -70,6 +74,7 @@ func remove(i: int) -> void:
 		travel_left[i] = travel_left[last]
 		visual_count[i] = visual_count[last]
 		drift[i] = drift[last]
+		look[i] = look[last]
 	count = last
 
 
@@ -85,5 +90,6 @@ func arrays() -> Array:
 		damage,
 		travel_left,
 		visual_count,
-		drift
+		drift,
+		look,
 	]

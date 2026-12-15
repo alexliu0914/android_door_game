@@ -28,9 +28,11 @@ static func _advance_schedule(s: SimState, input: SimInput) -> void:
 		s.pending_gate_rows += 1
 		s.rows_scheduled += 1
 	while (
-		s.crates_scheduled < level.crate_count
-		and level.crate_time(s.crates_scheduled) <= s.level_time
+		s.crates_scheduled < level.barrel_count
+		and level.barrel_time(s.crates_scheduled) <= s.level_time
 	):
+		if s.pending_crates == 0:
+			s.barrel_lead = s.level_time - level.barrel_time(s.crates_scheduled)
 		s.pending_crates += 1
 		s.crates_scheduled += 1
 	if input.spawn_gate_row:

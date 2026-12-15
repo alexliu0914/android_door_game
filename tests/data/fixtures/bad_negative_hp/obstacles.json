@@ -1,0 +1,20 @@
+{
+	"barrels": {
+		"row_min": 3,
+		"row_max": 5,
+		"gap": 0.25,
+		"depth": 1.0,
+		"hp_base": 8,
+		"hp_spread": 0.4,
+		"reward_chance": 0.5,
+		"early_rows": 2,
+		"rewards": {
+			"count": { "weight": 2.0, "ratio": 0.6 },
+			"weapon": { "weight": 1.0 },
+			"spd": { "weight": 0.5 },
+			"atk": { "weight": 0.5 }
+		},
+		"buff_amount": 0.5,
+		"buff_seconds": 6.0
+	}
+}

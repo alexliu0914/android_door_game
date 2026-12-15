@@ -6,6 +6,7 @@ extends RefCounted
 
 static func check(r: DataRegistry, errors: PackedStringArray) -> void:
 	_check_ids(r, errors)
+	_check_obstacles(r, errors)
 	for i in r.bosses.size():
 		_check_boss(r, i, errors)
 	for i in r.levels.size():
@@ -47,34 +48,29 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 		errors.append(path + "waves.first_at: must be before duration")
 	_check_wave_size(r, level, path, errors)
 	var b := r.battle
-	if level.crate_count > 0 and level.crate_first_at >= level.duration:
-		errors.append(path + "crates.first_at: must be before duration")
+	if level.barrel_count > 0 and level.barrel_first_at >= level.duration:
+		errors.append(path + "barrel_rows.first_at: must be before duration")
 	if b.scroll_speed <= 0.0:
 		return
-	# Rows and crates must reach the squad before the boss stops the world and clears the lane: one
-	# still on its way would vanish unseen.
-	var travel := -b.spawn_z / b.scroll_speed
+	# Rows and barrels must reach the squad before the boss stops the world and clears the lane:
+	# one still on its way would vanish unseen.
+	var travel: float = -b.spawn_z / b.scroll_speed
 	if level.row_count > 0:
-		var arrival := level.row_time(level.row_count - 1) + travel
-		if arrival > level.duration:
-			errors.append(
-				(
-					path
-					+ (
-						"gate_rows: the last row reaches the squad at %.1f s, after duration"
-						% arrival
-					)
-				)
-			)
-	if level.crate_count > 0:
-		var arrival := level.crate_time(level.crate_count - 1) + travel
-		if arrival > level.duration:
-			errors.append(
-				(
-					path
-					+ "crates: the last crate reaches the squad at %.1f s, after duration" % arrival
-				)
-			)
+		_check_arrival(
+			level.row_time(level.row_count - 1) + travel, level, path + "gate_rows", errors
+		)
+	if level.barrel_count > 0:
+		var last := level.barrel_time(level.barrel_count - 1) + travel
+		_check_arrival(last, level, path + "barrel_rows", errors)
+
+
+static func _check_arrival(
+	arrival: float, level: LevelDef, field: String, errors: PackedStringArray
+) -> void:
+	if arrival > level.duration:
+		errors.append(
+			field + ": the last row reaches the squad at %.1f s, after duration" % arrival
+		)
 
 
 ## reference_power x ttk / enemy hp is rounded to whole enemies; a quotient near .5 makes the
@@ -90,3 +86,18 @@ static func _check_wave_size(
 			"the wave size %.2f sits on a rounding edge; move it at least 0.05 away" % raw
 		)
 		errors.append(path + "waves.ttk: " + problem)
+
+
+static func _check_obstacles(r: DataRegistry, errors: PackedStringArray) -> void:
+	var o := r.obstacles
+	if o == null:
+		return
+	if o.row_min > o.row_max:
+		errors.append("obstacles.json: barrels.row_min: must be <= barrels.row_max")
+	if o.barrel_width(r.battle.lane_width, o.row_max) <= 0.0:
+		errors.append("obstacles.json: barrels.gap: leaves no room for a barrel in the widest row")
+	var total := 0.0
+	for w in o.reward_weight:
+		total += w
+	if (o.reward_chance > 0.0 or o.early_rows > 0) and total <= 0.0:
+		errors.append("obstacles.json: barrels.rewards: rewards need a weight above 0")

@@ -31,7 +31,6 @@ static func check(r: DataRegistry, errors: PackedStringArray) -> void:
 			_check_spec(r, g.templates[t].gates[k], path, errors)
 	if total <= 0.0:
 		errors.append(FILE + "templates: at least one template must have a weight above 0")
-	_check_crate(r, errors)
 
 
 static func _check_spec(
@@ -78,17 +77,6 @@ static func _check_values(
 		_:
 			if not spec.is_growth() and spec.start == 0.0:
 				errors.append(path + "start: a plain soldier gate must not be 0")
-
-
-static func _check_crate(r: DataRegistry, errors: PackedStringArray) -> void:
-	var g := r.gates
-	var total := 0.0
-	for w in g.crate_weight:
-		total += w
-	if total <= 0.0:
-		errors.append(FILE + "crate.weights: at least one reward must have a weight above 0")
-	if r.battle != null and g.crate_width > r.battle.lane_width:
-		errors.append(FILE + "crate.width: must fit the lane")
 
 
 static func _values(spec: GateTemplate.Spec) -> PackedFloat32Array:

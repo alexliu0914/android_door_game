@@ -84,5 +84,6 @@ static func emit_projectile(s: SimState, type: int, x: float, z: float, drift: f
 		s.unit_projectile_radius[type],
 		s.unit_damage[type] * ArmyOps.atk_factor(s),
 		s.unit_range[type] * (1.0 + s.range_bonus),
-		drift
+		drift,
+		s.battle.weapon_look[s.weapon_tier]
 	)

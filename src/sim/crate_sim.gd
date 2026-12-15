@@ -1,8 +1,9 @@
 class_name CrateSim
 extends RefCounted
-## Step 7': supply crates (P3-9, ARCHITECTURE.md 4.10). Places crates the schedule released, moves
-## them with the scroll, removes broken ones and those past despawn_z, and runs the short boosts
-## down. damage() is the crates' side of ProjectileSim; give_buff() is shared with tests.
+## Step 7': barrels (P3-9, P3-13, D22, ARCHITECTURE.md 4.11). Places the barrel rows the schedule
+## released, moves them with the scroll, knocks out soldiers that run into an unbroken barrel,
+## removes broken barrels and those past despawn_z, and runs the short boosts down. damage() is the
+## barrels' side of ProjectileSim; give_buff() and raise_weapon() are shared with tests.
 
 const GATE := SimRng.Stream.GATE
 
@@ -10,25 +11,32 @@ const GATE := SimRng.Stream.GATE
 static func run(s: SimState) -> void:
 	var c := s.crates
 	var dz := s.scroll_speed * SimState.DT
-	var i := c.count - 1
-	# Backwards, so a swap-remove never moves a crate that is still to be checked.
-	while i >= 0:
+	for i in c.count:
 		c.prev_z[i] = c.z[i]
 		c.z[i] += dz
+	if not s.invincible:
+		_crush(s)
+	var i := c.count - 1
+	# Backwards, so a swap-remove never moves a barrel that is still to be checked.
+	while i >= 0:
 		if c.hp[i] <= 0.0 or c.z[i] > s.battle.despawn_z:
 			c.remove(i)
 		i -= 1
 	_tick_buffs(s)
 
 
-## Puts released crates on the lane while there is room; the rest wait.
+## Puts released barrel rows on the lane while a whole row fits; the rest wait.
 static func flush(s: SimState) -> void:
-	while s.pending_crates > 0 and s.crates.count < CrateStore.CAPACITY:
-		_spawn(s)
+	while (
+		s.pending_crates > 0
+		and s.crates.count + s.registry.obstacles.row_max <= CrateStore.CAPACITY
+	):
+		_spawn_row(s)
 		s.pending_crates -= 1
+		s.barrel_lead = 0.0
 
 
-## A crate takes bullet damage; at 0 hp it pays its reward at once (it is removed in run()).
+## A barrel takes bullet damage; at 0 hp it pays its reward at once (it is removed in run()).
 static func damage(s: SimState, i: int, amount: float, x: float, z: float) -> void:
 	var c := s.crates
 	c.hp[i] -= amount
@@ -37,11 +45,19 @@ static func damage(s: SimState, i: int, amount: float, x: float, z: float) -> vo
 		return
 	c.hp[i] = 0.0
 	var kind := c.reward[i]
-	if kind == CrateReward.Kind.COUNT:
-		ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(c.amount[i]))
-	else:
-		give_buff(s, kind, c.amount[i], s.registry.gates.crate_buff_seconds)
+	match kind:
+		CrateReward.Kind.COUNT:
+			ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(c.amount[i]))
+		CrateReward.Kind.WEAPON:
+			raise_weapon(s)
+		CrateReward.Kind.SPD, CrateReward.Kind.ATK:
+			give_buff(s, kind, c.amount[i], s.registry.obstacles.buff_seconds)
 	s.events.push(SimEventBuffer.Kind.CRATE_BROKEN, c.x[i], c.z[i], c.amount[i], kind)
+
+
+## One weapon tier up, never past the last.
+static func raise_weapon(s: SimState) -> void:
+	s.weapon_tier = mini(s.weapon_tier + 1, s.battle.weapon_look.size() - 1)
 
 
 ## A boost of the same kind keeps the larger amount and starts its time again; they never stack.
@@ -55,6 +71,26 @@ static func give_buff(s: SimState, kind: int, amount: float, seconds: float) -> 
 			s.buff_atk_left = seconds
 
 
+## Soldiers touching an unbroken barrel fall; CleanupSim removes and refills them as for any death.
+static func _crush(s: SimState) -> void:
+	var c := s.crates
+	var so := s.soldiers
+	var half_depth := s.registry.obstacles.depth * 0.5
+	for i in c.count:
+		if c.hp[i] <= 0.0 or c.z[i] + half_depth < -s.max_unit_radius:
+			continue
+		var x0 := c.x[i] - c.half_width[i]
+		var x1 := c.x[i] + c.half_width[i]
+		var z0 := c.z[i] - half_depth
+		var z1 := c.z[i] + half_depth
+		for j in so.count:
+			var r := s.unit_radius[so.type_id[j]]
+			var sx := so.pos_x[j]
+			var sz := so.pos_z[j]
+			if sx + r > x0 and sx - r < x1 and sz + r > z0 and sz - r < z1:
+				so.hp[j] = 0.0
+
+
 static func _tick_buffs(s: SimState) -> void:
 	s.buff_spd_left = maxf(s.buff_spd_left - SimState.DT, 0.0)
 	if s.buff_spd_left <= 0.0:
@@ -64,29 +100,44 @@ static func _tick_buffs(s: SimState) -> void:
 		s.buff_atk = 0.0
 
 
-static func _spawn(s: SimState) -> void:
-	var def := s.registry.gates
-	var limit := s.half_lane() - def.crate_width * 0.5
-	var x := s.rng.range_float(GATE, -limit, limit)
-	var kind := _draw_reward(s, def)
-	var amount := def.crate_buff_amount
-	if kind == CrateReward.Kind.COUNT:
-		amount = maxf(1.0, roundf(def.crate_count_ratio * GateRowSim.effective_head_count(s)))
-	var hp := def.crate_hp_seconds * s.level.expected_power(s.progress())
-	s.crates.add(x, s.battle.spawn_z, hp, kind, amount)
+## A row of barrels evenly across the lane with a gap narrower than a soldier between them.
+static func _spawn_row(s: SimState) -> void:
+	var o := s.registry.obstacles
+	var n := s.rng.range_int(GATE, o.row_min, o.row_max)
+	var slot := s.battle.lane_width / float(n)
+	var half := o.barrel_width(s.battle.lane_width, n) * 0.5
+	var z := s.battle.spawn_z + s.scroll_speed * s.barrel_lead
+	var rewarded := s.crates_scheduled - s.pending_crates < o.early_rows
+	for k in n:
+		var x := -s.half_lane() + slot * (k + 0.5)
+		var hp := o.hp_base * s.hp_scale()
+		hp *= s.rng.range_float(GATE, 1.0 - o.hp_spread, 1.0 + o.hp_spread)
+		var kind := CrateReward.Kind.NONE
+		if rewarded or s.rng.next_float(GATE) < o.reward_chance:
+			kind = _draw_reward(s, o)
+		s.crates.add(x, half, z, maxf(hp, 1.0), kind, _amount(s, o, kind))
 
 
-static func _draw_reward(s: SimState, def: GatesDef) -> int:
+static func _amount(s: SimState, o: ObstaclesDef, kind: int) -> float:
+	match kind:
+		CrateReward.Kind.COUNT:
+			return maxf(1.0, roundf(o.count_ratio * GateRowSim.effective_head_count(s)))
+		CrateReward.Kind.SPD, CrateReward.Kind.ATK:
+			return o.buff_amount
+	return 0.0
+
+
+static func _draw_reward(s: SimState, o: ObstaclesDef) -> int:
 	var total := 0.0
-	for w in def.crate_weight:
+	for w in o.reward_weight:
 		total += w
 	var roll := s.rng.next_float(GATE) * total
-	var last := 0
+	var last := CrateReward.Kind.NONE
 	for kind in CrateReward.KIND_COUNT:
-		if def.crate_weight[kind] <= 0.0:
+		if o.reward_weight[kind] <= 0.0:
 			continue
 		last = kind
-		roll -= def.crate_weight[kind]
+		roll -= o.reward_weight[kind]
 		if roll < 0.0:
 			return kind
 	return last

@@ -59,6 +59,13 @@ var spd_bonus: float:
 var range_bonus: float:
 	get:
 		return _state.range_bonus
+## Index into battle.json's weapon_tiers (P3-14), and that tier's bullet look for the view.
+var weapon_tier: int:
+	get:
+		return _state.weapon_tier
+var weapon_look: int:
+	get:
+		return _state.battle.weapon_look[_state.weapon_tier]
 ## Short boosts from supply crates and the seconds they have left (P3-9).
 var buff_atk: float:
 	get:
@@ -170,6 +177,10 @@ var projectile_z: PackedFloat32Array:
 var projectile_visual_count: PackedInt32Array:
 	get:
 		return _state.projectiles.visual_count.slice(0, projectile_count)
+## The weapon look each bullet was fired with (P3-14).
+var projectile_look: PackedInt32Array:
+	get:
+		return _state.projectiles.look.slice(0, projectile_count)
 var projectile_prev_x: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_x.slice(0, projectile_count)

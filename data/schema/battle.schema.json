@@ -44,6 +44,19 @@
 			"fields": {
 				"window": { "type": "number", "min": 0.1, "max": 30 }
 			}
+		},
+		"weapon_tiers": {
+			"type": "array",
+			"min_items": 1,
+			"max_items": 8,
+			"items": {
+				"type": "object",
+				"fields": {
+					"damage": { "type": "number", "min": 0.1, "max": 100 },
+					"rate": { "type": "number", "min": 0.1, "max": 100 },
+					"look": { "type": "int", "min": 0, "max": 15 }
+				}
+			}
 		}
 	}
 }

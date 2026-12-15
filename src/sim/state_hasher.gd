@@ -30,6 +30,7 @@ static func _ints(s: SimState) -> PackedInt64Array:
 			s.rows_scheduled,
 			s.crates_scheduled,
 			s.pending_crates,
+			s.weapon_tier,
 			int(s.boss_active),
 			s.boss_phase,
 			s.boss_state,
@@ -69,6 +70,7 @@ static func _floats(s: SimState) -> PackedFloat64Array:
 			s.buff_atk_left,
 			s.buff_spd,
 			s.buff_spd_left,
+			s.barrel_lead,
 		]
 	)
 

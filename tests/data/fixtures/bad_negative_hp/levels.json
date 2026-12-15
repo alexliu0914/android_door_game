@@ -9,7 +9,7 @@
 			"end_power": 1800,
 			"waves": { "count": 20, "first_at": 3.0, "enemy": "grunt", "ttk": 3.7, "spread": 2.0 },
 			"gate_rows": { "count": 8, "first_at": 6.0, "interval": 16.0 },
-			"crates": { "count": 4, "first_at": 13.0, "interval": 32.0 },
+			"barrel_rows": { "count": 4, "first_at": 13.0, "interval": 32.0 },
 			"boss": { "id": "brute", "ttk": 25 }
 		}
 	]

@@ -32,11 +32,11 @@
 							"interval": { "type": "number", "min": 1, "max": 3600 }
 						}
 					},
-					"crates": {
+					"barrel_rows": {
 						"type": "object",
 						"fields": {
 							"count": { "type": "int", "min": 0, "max": 1000 },
-							"first_at": { "type": "number", "min": 0, "max": 3600 },
+							"first_at": { "type": "number", "min": -30, "max": 3600 },
 							"interval": { "type": "number", "min": 1, "max": 3600 }
 						}
 					},

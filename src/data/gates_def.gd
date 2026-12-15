@@ -14,15 +14,6 @@ var effect_round := PackedFloat32Array()
 ## Cap of the additive bonus; INF for effects that are not bonuses.
 var effect_cap := PackedFloat32Array()
 var templates: Array[GateTemplate] = []
-# crate (P3-9)
-var crate_width: float
-var crate_depth: float
-var crate_hp_seconds: float
-var crate_count_ratio: float
-var crate_buff_amount: float
-var crate_buff_seconds: float
-## Indexed by CrateReward.Kind.
-var crate_weight := PackedFloat32Array()
 
 
 static func from_dict(d: Dictionary) -> GatesDef:
@@ -38,22 +29,9 @@ static func from_dict(d: Dictionary) -> GatesDef:
 		def.effect_cap.append(e.get("cap", INF))
 	for t: Dictionary in d["templates"]:
 		def.templates.append(GateTemplate.from_dict(t))
-	def._read_crate(d["crate"] as Dictionary)
 	return def
 
 
 ## Cap of the additive bonus of an ATK, SPD or RANGE gate.
 func bonus_cap(kind: GateEffect.Kind) -> float:
 	return effect_cap[kind]
-
-
-func _read_crate(crate: Dictionary) -> void:
-	crate_width = crate["width"]
-	crate_depth = crate["depth"]
-	crate_hp_seconds = crate["hp_seconds"]
-	crate_count_ratio = crate["count_ratio"]
-	crate_buff_amount = crate["buff_amount"]
-	crate_buff_seconds = crate["buff_seconds"]
-	var weights := crate["weights"] as Dictionary
-	for key: String in ["count", "spd", "atk"]:
-		crate_weight.append(weights[key])

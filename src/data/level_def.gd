@@ -21,9 +21,10 @@ var wave_spread: float
 var row_count: int
 var row_first_at: float
 var row_interval: float
-var crate_count: int
-var crate_first_at: float
-var crate_interval: float
+var barrel_count: int
+## May be negative: a row due before the start is already that far along the lane.
+var barrel_first_at: float
+var barrel_interval: float
 var boss: int
 var boss_ttk: float
 
@@ -48,10 +49,10 @@ static func from_dict(
 	def.row_count = int(rows["count"])
 	def.row_first_at = rows["first_at"]
 	def.row_interval = rows["interval"]
-	var crates := d["crates"] as Dictionary
-	def.crate_count = int(crates["count"])
-	def.crate_first_at = crates["first_at"]
-	def.crate_interval = crates["interval"]
+	var barrels := d["barrel_rows"] as Dictionary
+	def.barrel_count = int(barrels["count"])
+	def.barrel_first_at = barrels["first_at"]
+	def.barrel_interval = barrels["interval"]
 	var boss_doc := d["boss"] as Dictionary
 	def.boss = boss_index
 	def.boss_ttk = boss_doc["ttk"]
@@ -88,8 +89,8 @@ func row_time(k: int) -> float:
 	return row_first_at + k * row_interval
 
 
-func crate_time(k: int) -> float:
-	return crate_first_at + k * crate_interval
+func barrel_time(k: int) -> float:
+	return barrel_first_at + k * barrel_interval
 
 
 ## Enemies in one wave: their total hit points are expected_power(p) x ttk, the same count at
