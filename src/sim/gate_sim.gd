@@ -55,6 +55,34 @@ static func _pass_row(s: SimState, row: int) -> void:
 
 ## Index of the gate of `row` the squad would take where it stands now.
 static func pick(s: SimState, row: int) -> int:
+	var narrowest := INF
+	for i in s.gates.count:
+		if s.gates.row[i] == row:
+			narrowest = minf(narrowest, s.gates.x_max[i] - s.gates.x_min[i])
+	# The generator keeps rows to gates the squad can choose between (GateRowSim.reachable_gates),
+	# but the army can outgrow that while the row is on its way. Once the formation is at least as
+	# wide as a gate, the outer gates can never win on overlap, so the squad's place within its
+	# reach stands for a place on the lane instead: fully left takes the leftmost gate.
+	if s.formation_extent >= narrowest:
+		return _pick_by_reach(s, row)
+	return _pick_by_overlap(s, row)
+
+
+static func _pick_by_reach(s: SimState, row: int) -> int:
+	var g := s.gates
+	var half := s.half_lane()
+	var reach := half - s.formation_extent
+	var x := 0.0 if reach <= 0.0 else clampf(s.squad_x / reach, -1.0, 1.0) * half
+	# The gate under x: the one starting furthest right but not right of x. The leftmost gate starts
+	# at the lane's edge, so there always is one.
+	var chosen := -1
+	for i in g.count:
+		if g.row[i] == row and g.x_min[i] <= x and (chosen < 0 or g.x_min[i] > g.x_min[chosen]):
+			chosen = i
+	return chosen
+
+
+static func _pick_by_overlap(s: SimState, row: int) -> int:
 	var g := s.gates
 	var lo := s.squad_x - s.formation_extent
 	var hi := s.squad_x + s.formation_extent

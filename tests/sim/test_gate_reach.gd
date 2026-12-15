@@ -65,3 +65,22 @@ func _picked_slot(st: SimState, squad_x: float) -> int:
 	var i := GateSim.pick(st, g.row[0])
 	st.squad_x = keep
 	return lefts.find(g.x_min[i])
+
+
+func test_a_row_that_became_too_narrow_for_the_army_still_lets_it_choose() -> void:
+	# The row was generated for a smaller army (three gates of 3 m), but the army grew to 300
+	# (3.7 m half-width) on the way. By overlap the middle gate would win everywhere; the pass-time
+	# fallback picks by where the squad stands within its reach instead.
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 299)
+	var st := SimTestKit.state(w)
+	for k in 3:
+		SimTestKit.put_gate(
+			w, GateEffect.Kind.COUNT, [k + 1.0], 0.0, Vector2(-4.5 + 3 * k, -1.5 + 3 * k)
+		)
+	var limit := st.half_lane() - st.formation_extent
+	assert_gt(st.formation_extent, 3.0, "wider than one gate")
+	var picked := []
+	for x: float in [-limit, 0.0, limit]:
+		st.squad_x = x
+		picked.append(st.gates.value(GateSim.pick(st, 0)))
+	assert_eq(picked, [1.0, 2.0, 3.0], "left, middle and right are all reachable")
