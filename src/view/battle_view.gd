@@ -49,6 +49,7 @@ func _ready() -> void:
 	_projectiles = _add_renderer(
 		_box(0.08, 0.08, 0.45), Color(1.0, 0.85, 0.3), ProjectileStore.CAPACITY, 0.7, true
 	)
+	_projectiles.set_custom_tint(true)
 	_marks = _make_marks()
 	add_child(_marks)
 	_gates = GateView.new()
@@ -107,7 +108,8 @@ func render(alpha: float) -> void:
 		w.projectile_prev_z,
 		alpha,
 		PackedFloat32Array(),
-		w.projectile_visual_count
+		w.projectile_visual_count,
+		w.projectile_look
 	)
 	_gates.render(w, alpha)
 	_crates.render(w, alpha)
