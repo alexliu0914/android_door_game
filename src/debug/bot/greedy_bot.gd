@@ -10,7 +10,8 @@ func choose_x(world: SimWorld) -> float:
 	var dodge := Bot.dodge_x(world)
 	if not is_nan(dodge):
 		return dodge
-	var through := BotLane.through_barrels(world, BotLane.best_barrel.bind(world))
+	var pick := func(row: PackedInt32Array) -> int: return BotLane.best_barrel(world, row)
+	var through := BotLane.through_barrels(world, pick)
 	if not is_nan(through):
 		return through
 	var row := Bot.next_row(world)

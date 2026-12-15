@@ -111,3 +111,13 @@ func test_a_bot_aims_where_the_sim_takes_its_gate_for_a_squeezed_army() -> void:
 		var centre := -3.0 + 3.0 * k
 		s.squad_x = Bot.squad_x_for_gate(w, centre, 3.0)
 		assert_eq(GateSim.pick(s, 0), gates[k], "aimed at the gate centred at %s" % centre)
+
+
+func test_greedy_shoots_through_the_barrel_that_pays_most() -> void:
+	var w := _world()
+	var crates := SimTestKit.state(w).crates
+	crates.add(-3.0, 1.4, -5.0, 5.0, CrateReward.Kind.NONE, 0.0)
+	crates.add(0.0, 1.4, -5.0, 5.0, CrateReward.Kind.COUNT, 3.0)
+	crates.add(3.0, 1.4, -5.0, 5.0, CrateReward.Kind.WEAPON, 1.0)
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	assert_almost_eq(bot.choose_x(w), 3.0, 1e-4, "the weapon upgrade")
