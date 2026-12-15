@@ -143,6 +143,50 @@ func test_spike_traps_and_their_hits_add_no_nodes_during_play() -> void:
 	assert_eq(_count_nodes(app), nodes_before, "traps and sprays come from the pools")
 
 
+func test_a_golden_ring_spreads_around_the_squad_only_for_a_gain() -> void:
+	var app := BATTLE_SCENE.instantiate() as BattleApp
+	add_child_autofree(app)
+	await wait_process_frames(3)
+	var view := app.get_node("BattleView") as BattleView
+	var vfx := app.get_node("BattleView/Vfx") as BattleVfx
+	var passes := [
+		[GateEffect.Kind.COUNT, -12.0, 0],
+		[GateEffect.Kind.MULTIPLY, 1.0, 0],
+		[GateEffect.Kind.COUNT, 0.0, 0],
+		[GateEffect.Kind.ATK, 0.2, 1],
+		[GateEffect.Kind.COUNT, 50.0, 2],
+		[GateEffect.Kind.MULTIPLY, 2.0, 2],
+	]
+	for p: Array in passes:
+		vfx.update(5.0)
+		var events := SimEventBuffer.new()
+		events.push(SimEventBuffer.Kind.GATE_PASSED, 0.0, -1.0, p[1], p[0])
+		view.consume_events(events, 0.001)
+		assert_eq(vfx.gold_live_count(), p[2], "gate kind %d value %s" % [p[0], p[1]])
+
+
+func test_a_big_gain_is_a_multiplier_or_soldiers_that_double_the_army() -> void:
+	assert_true(BattleView.is_big_gain(GateEffect.Kind.MULTIPLY, 1.5, 30))
+	assert_true(BattleView.is_big_gain(GateEffect.Kind.COUNT, 3.0, 4), "1 + 3 more than doubles")
+	assert_false(BattleView.is_big_gain(GateEffect.Kind.COUNT, 3.0, 40))
+	assert_true(BattleView.is_big_gain(GateEffect.Kind.COUNT, BattleView.BIG_GAIN_SOLDIERS, 200))
+	assert_false(BattleView.is_big_gain(GateEffect.Kind.SPD, 0.5, 10))
+
+
+func test_a_growth_gate_turns_blue_the_moment_its_value_crosses_zero() -> void:
+	var slot := GateSlot.new()
+	add_child_autofree(slot)
+	var span := Vector2(-2.0, 2.0)
+	var panel := slot.get_child(0) as MeshInstance3D
+	var material := panel.material_override as ShaderMaterial
+	slot.show_gate(1, GateEffect.Kind.COUNT, -1.0, true, span, -10.0, 0.4)
+	assert_eq(material.get_shader_parameter("tint"), GateSlot.NEGATIVE)
+	assert_eq(slot.value_label.text, "−1")
+	slot.show_gate(1, GateEffect.Kind.COUNT, 2.0, true, span, -10.0, 0.45)
+	assert_eq(material.get_shader_parameter("tint"), GateSlot.POSITIVE, "blue in the same frame")
+	assert_eq(slot.value_label.text, "+2")
+
+
 func _renderers(app: BattleApp) -> Array[EntityRenderer]:
 	var out: Array[EntityRenderer] = []
 	for child in app.get_node("BattleView").get_children():

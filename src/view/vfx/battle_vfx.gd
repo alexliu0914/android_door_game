@@ -1,10 +1,10 @@
 class_name BattleVfx
 extends Node3D
 ## The short effects of a battle (GAME_DESIGN.md 10): muzzle flashes, hit sparks, gate shards,
-## landing pillars and rings, explosions and spike hits. Each kind is one PopPool, created once
-## in _ready. A per-frame cap on muzzle flashes, sparks, blasts and spike hits keeps a
-## 300-soldier volley or a chain of barrels from flooding the pools; past it the extra ones add
-## nothing a player can see. Colours and sizes here are placeholders for P7.
+## landing pillars and rings, explosions, spike hits and the golden gate ring. Each kind is one
+## PopPool, created once in _ready. A per-frame cap on muzzle flashes, sparks, blasts and spike
+## hits keeps a 300-soldier volley or a chain of barrels from flooding the pools; past it the
+## extra ones add nothing a player can see. Colours and sizes here are placeholders for P7.
 
 const MUZZLE_CAPACITY := 256
 const MUZZLE_PER_FRAME := 48
@@ -20,6 +20,7 @@ const PILLAR_CAPACITY := 24
 const PILLARS_PER_FRAME := 10
 const RING_CAPACITY := 16
 const FIREBALL_CAPACITY := 8
+const GOLD_CAPACITY := 8
 ## A chain of explosive barrels can go off in one step; past this many in one frame the extra
 ## blasts add nothing a player can see.
 const EXPLOSIONS_PER_FRAME := 3
@@ -41,6 +42,7 @@ const BOSS_COLOR := Color(1.0, 0.8, 0.3, 1.0)
 const FIRE_COLOR := Color(1.0, 0.55, 0.15, 1.0)
 const BLAST_COLOR := Color(1.0, 0.85, 0.5, 0.9)
 const BLOOD_COLOR := Color(0.85, 0.05, 0.05, 1.0)
+const GOLD_COLOR := Color(1.0, 0.82, 0.25, 1.0)
 
 var _muzzle: PopPool
 var _sparks: PopPool
@@ -48,6 +50,7 @@ var _shards: PopPool
 var _pillars: PopPool
 var _rings: PopPool
 var _fireballs: PopPool
+var _gold: PopPool
 var _muzzles_this_frame: int = 0
 var _hits_this_frame: int = 0
 var _pillars_this_frame: int = 0
@@ -70,6 +73,7 @@ func _ready() -> void:
 	torus.rings = 20
 	torus.ring_segments = 6
 	_rings = _pool(torus, add, RING_CAPACITY, 0.0)
+	_gold = _pool(torus, add, GOLD_CAPACITY, 0.0)
 	var sphere := SphereMesh.new()
 	sphere.radial_segments = 12
 	sphere.rings = 6
@@ -152,6 +156,22 @@ func spike_hit(x: float, z: float) -> void:
 	_rings.spawn(pos, Vector3.ZERO, 0.25, Vector2(1.0, 1.0), 2.0, BLOOD_COLOR)
 
 
+## A gate that helped: a golden ring spreads out around the squad; a big gain (a multiplier, a
+## batch that at least doubles the army) gets a second, wider ring and a golden column.
+func gold_ring(x: float, z: float, big: bool) -> void:
+	var pos := Vector3(x, 0.12, z)
+	_gold.spawn(pos, Vector3.ZERO, 0.5, Vector2(2.0, 1.5), 3.0, GOLD_COLOR)
+	if big:
+		_gold.spawn(pos, Vector3.ZERO, 0.8, Vector2(3.0, 2.5), 4.0, GOLD_COLOR)
+		var column := pos + Vector3(0.0, 3.0, 0.0)
+		_pillars.spawn(column, Vector3.ZERO, 0.6, Vector2(2.5, 6.0), 0.2, GOLD_COLOR)
+
+
+## Golden rings alive right now.
+func gold_live_count() -> int:
+	return _gold.live_count()
+
+
 func _radial(pos: Vector3, count: int, speed: float, color: Color, size: float) -> void:
 	for k in count:
 		var a := _rng.randf() * TAU
@@ -202,7 +222,7 @@ func update(delta: float) -> void:
 
 
 func _all_pools() -> Array[PopPool]:
-	return [_muzzle, _sparks, _shards, _pillars, _rings, _fireballs]
+	return [_muzzle, _sparks, _shards, _pillars, _rings, _fireballs, _gold]
 
 
 func _pool(mesh: Mesh, material: Material, capacity: int, gravity: float) -> PopPool:

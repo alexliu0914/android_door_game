@@ -19,6 +19,9 @@ const MARK_MARGIN := 0.2
 const HITSTOP_SECONDS := 0.1
 ## A barrel blast jolts the camera lightly; the boss's charge is the heavy one.
 const EXPLOSION_SHAKE := 0.4
+## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
+## the army.
+const BIG_GAIN_SOLDIERS := 20.0
 
 var _world: SimWorld
 var _soldiers: EntityRenderer
@@ -38,6 +41,8 @@ var _flash := PackedFloat32Array()
 var _squad_flash := PackedFloat32Array()
 var _squad_flash_left: float = 0.0
 var _last_shots: int = 0
+## Depth of the formation behind its front row, kept from the last frame for the gate ring.
+var _squad_rear: float = 0.0
 
 @onready var _camera: BattleCamera = $Camera3D
 @onready var _lane: MeshInstance3D = $Lane
@@ -264,6 +269,27 @@ func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
 	_squad_flash_left = SQUAD_FLASH_SECONDS
 	_sfx.gate_passed(positive, kind == GateEffect.Kind.MULTIPLY)
 	Haptics.vibrate(Haptics.gate_pattern(kind, value))
+	if is_gain(kind, value) and _world != null:
+		var big := is_big_gain(kind, value, _world.soldier_count)
+		_vfx.gold_ring(_world.squad_x, _squad_rear * 0.5, big)
+
+
+## Whether a passed gate gave something (P3-18): a "+0" or "×1" is no reward.
+static func is_gain(kind: int, value: float) -> bool:
+	if kind == GateEffect.Kind.MULTIPLY:
+		return value > 1.0
+	return value > 0.0
+
+
+## A multiplier, or soldiers that at least double the army or number BIG_GAIN_SOLDIERS.
+## soldiers_after is the army once the gate applied.
+static func is_big_gain(kind: int, value: float, soldiers_after: int) -> bool:
+	match kind:
+		GateEffect.Kind.MULTIPLY:
+			return value > 1.0
+		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
+			return value >= minf(BIG_GAIN_SOLDIERS, maxf(soldiers_after - value, 1.0))
+	return false
 
 
 ## Keeps the whole formation on screen: the camera eases back as the army grows.
@@ -275,6 +301,7 @@ func _follow_camera(delta: float) -> void:
 	for i in xs.size():
 		rear = maxf(rear, zs[i])
 		half = maxf(half, absf(xs[i]))
+	_squad_rear = rear
 	_camera.follow(rear, half, delta)
 
 
