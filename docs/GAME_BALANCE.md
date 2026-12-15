@@ -64,7 +64,8 @@ P1 在 `data/enemies.json` 多了碰撞半徑 `radius`（普通敵人 0.35 m）�
 敵人實際接近軍團的速度是自身速度加上跑道捲動速度（`data/battle.json` 的 `arena.scroll_speed`，P1 為 2 m/s）。
 
 P1、P2 用 `battle.json` 的 `spawner` 以固定節奏生成敵人；P3-2 起改由 `levels.json` 的波次生成（第 6 節），`spawner` 已移除。
-生成位置在軍團中心左右 `waves.spread` m 內，z 在 `arena.spawn_z` 之後 0～`arena.spawn_depth`（2 m）之間隨機。
+生成位置在軍團中心左右 `waves.spread` m 內，z 在 `arena.spawn_z` 之後 0～`arena.spawn_depth`（8 m，P3 從 2 m 調大，
+讓一波敵人約 1.6 秒內陸續抵達，而不是同時撞上小隊）之間隨機。
 
 護甲：每次命中 `實際傷害 = max(1, 傷害 − 護甲)`。護甲 3 對重機槍兵（單發 8）減傷 37.5%，
 對狙擊兵（單發 150）幾乎無影響。
@@ -100,6 +101,8 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 - 15% 機率其中一扇替換成負面門（`v` 為負），並把相鄰的門提高到 `budget × 1.3`。
 - 初始值：`base_budget = 0.35`（每排約提升 35% 戰力），曲線在關卡前段較高、後段遞減到 0.15。
 - P3 的實作：`budget(p) = lerp(budget.base, budget.end, p)`，`p` 是門排生成當下的關卡進度（`gates.json`）。
+- **P3 bot 試玩後調整為 `base = 0.8`、`end = 0.4`**（見第 10 節）：0.35 時 3 人小隊每排門只多 1 人，8 排門最多約 6～10 倍，
+  追不上第一關敵人 20 倍的血量曲線，兩個 bot 都在 Boss 前全滅。
 
 ### 5.3 成長門
 
@@ -126,13 +129,13 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 | 欄位 | 值 | 說明 |
 | --- | --- | --- |
 | `rows.min_gates`／`max_gates`／`depth` | 2／3／0.6 m | 每排門數與門的厚度 |
-| `budget.base`／`end` | 0.35／0.15 | 預算隨關卡進度 `p` 從 `base` 線性降到 `end`（P2 以排數代替進度，P3 起用 `p`） |
+| `budget.base`／`end` | 0.8／0.4（P2 為 0.35／0.15） | 預算隨關卡進度 `p` 從 `base` 線性降到 `end`（P2 以排數代替進度，P3 起用 `p`） |
 | `budget.best_*`／`other_*` | 0.9～1.1／0.6～1.0 | 最好的門與其他門的價值帶 |
 | `budget.negative_chance`／`negative_neighbor`／`negative_value` | 0.15／1.3／−0.3 | 負面門與其鄰門的提高倍數 |
 | `growth.chance`／`max_levels` | 0.3／100 | 成長門機率；一扇門最多幾格（範圍太大時每格跨大一點） |
 | `growth.hp_per_level`／`reference_power` | 10／90 | 每格的基本傷害（普通步兵一發）；戰力超過 90 時依比例加大（5.3） |
 | `growth.start_ratio`／`full_ratio`／`negative_start_chance` | 0.3／1.6／0.5 | 起始與打滿的價值倍數；起始為負的機率 |
-| `effects.*.weight` | 人數 1、倍率 0.6、ATK 1、SPD 1、RANGE 0.5 | 抽效果的權重 |
+| `effects.*.weight` | 人數 1.5、倍率 0.8、ATK 1、SPD 1、RANGE 0.5、兵種 0.8（P2 為人數 1、倍率 0.6） | 抽效果的權重；P3 提高人數與倍率，讓軍團人數看得見地變多 |
 | `effects.*.round` | 1、0.1、0.05、0.05、0.05 | 取整單位 |
 | `effects.multiply.plain_max` | 1.9 | 非成長門的倍率上限（×2 以上只出現在成長門） |
 | `effects.atk/spd/range.cap` | 4.0／2.0／0.5 | 第 5.4 節的加成上限 |
@@ -196,7 +199,8 @@ P3 的實作（`data/levels.json`）：
 | --- | --- | --- |
 | `reference_power` | 90 | `hp_scale` 的分母（頂層欄位，所有關卡共用） |
 | `waves.count`／`first_at` | 20／3 s | 波次從 3 秒起平均鋪到 Boss 前：間隔 `(duration − first_at) ÷ count` = 7.35 秒 |
-| `waves.enemy`／`ttk` | `grunt`／4 s | 一波的總血量 = `expected_power(p) × ttk`，所以一波 `round(90 × 4 ÷ 30)` = 12 隻，每隻血量 = 30 × `hp_scale(p)` |
+| `start_power` | 70（文件原定 90） | 開局 3 人的戰力是 90，曲線從 70 起，前期稍微寬鬆；`hp_scale(0)` = 70 ÷ 90 ≈ 0.78 |
+| `waves.enemy`／`ttk` | `grunt`／3.5 s（原定 4） | 一波的總血量 = `expected_power(p) × ttk`，所以一波 `round(90 × 3.5 ÷ 30)` = 10 隻，每隻血量 = 30 × `hp_scale(p)` |
 | `waves.spread` | 2 m | 生成在軍團中心左右 2 m 內（站著不動會被正面撞上） |
 | `crates.count`／`first_at`／`interval` | 4／13 s／32 s | 補給箱在 13、45、77、109 秒生成（約 33、65、97、129 秒抵達），錯開門排的抵達時間 |
 | `gate_rows.count`／`first_at`／`interval` | 8／6 s／16 s | 門排在 6、22、…、118 秒生成，約 20 秒後抵達軍團；最後一排在 138 秒抵達，早於 Boss（資料驗證會檢查） |
@@ -214,16 +218,16 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 
 | 欄位 | 值 | 說明 |
 | --- | --- | --- |
-| `width`／`depth` | 2.4 m／1.6 m | Boss 的大小，也是子彈命中的範圍 |
-| `home_z`／`enter_speed` | −14 m／4 m/s | 從生成線走到軍團前方 14 m 處（普通步兵射程 18 m 打得到，霰彈兵 9 m 打不到） |
+| `width`／`depth` | 3.0 m／2.0 m | Boss 的大小，也是子彈命中的範圍；衝撞的預警帶與身體同寬 |
+| `home_z`／`enter_speed` | −9.5 m／4 m/s | 從生成線走到軍團前方 9.5 m 處（前緣 −8.5 m，霰彈兵 9 m 的射程也打得到） |
 | `phase_thresholds` | [0.5] | 血量 50% 以下進入第二階段 |
-| 第一階段 `telegraph`／`cooldown`／`charge_speed`／`strip_width`／`hit_ratio` | 1.2 s／3 s／24 m/s／2.4 m／0.25 | 休息 3 秒 → 在軍團當下的位置畫 2.4 m 寬的預警帶 1.2 秒 → 衝撞 |
-| 第二階段 | 0.9 s／2 s／30 m/s／3.0 m／0.25 | 預警較短（仍 ≥ 0.8 s）、更頻繁、更寬 |
+| 第一階段 `telegraph`／`cooldown`／`charge_speed`／`strip_width`／`hit_ratio` | 1.2 s／3 s／24 m/s／3.0 m／0.25 | 休息 3 秒 → 在軍團當下的位置畫 3 m 寬的預警帶 1.2 秒 → 衝撞 |
+| 第二階段 | 0.9 s／2 s／30 m/s／3.0 m／0.25 | 預警較短（仍 ≥ 0.8 s）、更頻繁 |
 | `charge_end_z`／`return_speed` | 1 m／8 m/s | 衝過軍團前緣 1 m 後退回原位 |
 
-- 衝撞命中：只看橫向，預警帶內的士兵由前排往後最多 `floor(場上人數 × hit_ratio)` 名倒下（「最多帶走 25%」取無條件捨去，
-  所以場上不到 4 人時衝撞不會帶走人）。倒下的士兵照常由預備隊補位。
-- 第一關 Boss 血量 1800 × 35 = 63000。
+- 衝撞命中：只看橫向，預警帶內的士兵由前排往後最多 `max(1, floor(場上人數 × hit_ratio))` 名倒下。「最多帶走 25%」取無條件捨去，
+  但至少 1 人：否則不到 4 人的小隊打不動 Boss、Boss 也帶不走人，一局永遠不會結束（bot 試玩發現）。倒下的士兵照常由預備隊補位。
+- 第一關 Boss 血量 1800 × 25 = 45000（`boss.ttk` 由 35 調為 25，見第 10 節）。
 
 ## 8. 永久成長
 
@@ -240,3 +244,29 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 4. 目標區間：`平庸 bot` 勝率 30～50%，`貪心 bot` 勝率 70～90%。差距代表選擇有意義。
 5. 手機上實際玩一輪，手感優先於 bot 數字。
 6. 以 `data(balance): ...` 提交，訊息寫明改了什麼、依據是什麼。
+
+## 10. P3 試玩紀錄（`tools/playtest.sh --level level_1 --seeds 40 --first-seed 101`）
+
+第 6、7 節的初始值在 bot 試玩下兩個 bot 都 0% 勝率（Boss 前全滅，最高人數中位數 3～4 人）。依下列順序調整，每一步都用 bot 量測：
+
+| 調整 | 原因 |
+| --- | --- |
+| `budget.base／end` 0.35／0.15 → 0.8／0.4 | 軍團成長太慢，追不上 20 倍的血量曲線 |
+| `arena.spawn_depth` 2 → 8 m | 一波 12 隻在 0.4 秒內同時撞上 3 人小隊，前期每波都折損一人 |
+| `start_power` 90 → 70、`waves.ttk` 4 → 3.5 | 前期仍常在第一扇門抵達前就崩盤 |
+| 人數門權重 1 → 1.5、倍率門 0.6 → 0.8 | 軍團人數成長看得見（greedy 最高人數中位數 15 → 29） |
+| Boss 寬 2.4 → 3.0 m、預警帶 = 身體寬、`home_z` −14 → −9.5、`boss.ttk` 35 → 25 | 寬隊形只有中間幾欄打得到窄 Boss、霰彈兵打不到，Boss 戰平均拖到 95 秒，部分局永遠打不完 |
+
+最終結果（40 個 seed，101～140）：
+
+| bot | 勝率 | 到達 Boss | 通關平均（秒） | Boss 前戰力中位數 | 最高人數中位數 |
+| --- | --- | --- | --- | --- | --- |
+| greedy | 85%（34/40） | 88% | 188 | 4594 | 29 |
+| mediocre | 42%（17/40） | 45% | 247 | 1853 | 6 |
+
+兩者都落在第 9 節的目標區間（greedy 70～90%、mediocre 30～50%）。站著不動（不移動）20 局全輸。仍有 1 局 greedy 在 600 秒內沒打完
+（軍團每次都閃開衝撞但火力不足），寫在 `BACKLOG.md`。
+
+成長門的成本：`level_hp` 同時隨「軍團戰力」與 `hp_scale(p)` 增加，而階梯格數也隨軍團戰力增加，所以打滿所需的全火力秒數大約隨 `hp_scale(p)²` 成長：
+以第一關、發育正常的軍團估算，開局約 0.4 秒、Boss 前約 7 秒（門在射程內約 9 秒）。後期的成長門要花大部分火力才打得滿，是刻意的取捨，
+但若手機上覺得後期成長門打不動，可以把 `level_hp` 裡的 `max(1, 戰力 ÷ reference_power)` 或 `hp_scale(p)` 擇一拿掉。
