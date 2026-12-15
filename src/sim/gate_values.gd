@@ -1,6 +1,6 @@
 class_name GateValues
 extends RefCounted
-## Gate numbers for the generator (D22, ARCHITECTURE.md 4.11): the room left under a bonus cap,
+## Gate numbers for the generator (D23, ARCHITECTURE.md 4.11): the room left under a bonus cap,
 ## the smallest multiplier that adds a soldier, and growth ladders between two values. Pure
 ## functions of the gates.json numbers and a few army figures, testable without a world.
 

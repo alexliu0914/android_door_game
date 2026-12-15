@@ -34,7 +34,7 @@ func test_squad_stays_inside_lane_after_long_drags() -> void:
 
 
 func test_camera_frames_squad_low_and_spawn_line_above_it() -> void:
-	# P3-12 (D22): the squad sits 15-20% above the bottom edge and the camera looks far up the
+	# P3-12 (D23): the squad sits 15-20% above the bottom edge and the camera looks far up the
 	# lane, so the enemies' spawn line is in the upper third.
 	var camera := _app.get_node("BattleView/Camera3D") as Camera3D
 	var screen := _app.get_viewport().get_visible_rect().size
@@ -148,7 +148,7 @@ func test_debug_invincibility_reaches_the_sim() -> void:
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
 	# 8 s of game time: the enemies reach the squad (8 m/s from 40 m), the first gate (at 9 s,
-	# which invincibility does not cover, D22 starts with one soldier) does not yet.
+	# which invincibility does not cover, D23 starts with one soldier) does not yet.
 	await wait_seconds(2.0)
 	assert_eq(_app.world().phase, SimWorld.Phase.RUNNING)
 	for hp in _app.world().soldier_hp:

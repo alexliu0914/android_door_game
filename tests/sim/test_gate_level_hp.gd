@@ -1,5 +1,5 @@
 extends GutTest
-## Damage a growth gate needs per level (D22, GAME_BALANCE.md section 11): the whole army's fire
+## Damage a growth gate needs per level (D23, GAME_BALANCE.md section 11): the whole army's fire
 ## fills any growth gate in about growth.fill_seconds (2 s in the test data), whatever its size or
 ## number of levels. Test rifles deal 20 DPS; scale.floor is 6.
 

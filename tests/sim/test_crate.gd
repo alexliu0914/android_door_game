@@ -1,5 +1,5 @@
 extends GutTest
-## Barrel rows (P3-13, D22, ARCHITECTURE.md 4.11): a row of barrels spans the lane, blocks
+## Barrel rows (P3-13, D23, ARCHITECTURE.md 4.11): a row of barrels spans the lane, blocks
 ## bullets and kills the soldiers that run into an unbroken barrel; a broken barrel pays its reward
 ## at once (soldiers, a weapon upgrade or a short boost). Test data: rows of 3 barrels of 10 hit
 ## points with 0.25 m gaps, 1 m deep, no rewards unless a test adds them. Weapon tier 1 doubles

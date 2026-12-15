@@ -1,5 +1,5 @@
 extends GutTest
-## The dense round formation and the squeeze at the lane edge (P3-15, D22, ARCHITECTURE.md
+## The dense round formation and the squeeze at the lane edge (P3-15, D23, ARCHITECTURE.md
 ## 4.11): soldiers fill a hexagonal disk outward from its centre, its front on z = 0, row_priority
 ## from front to back; pushed against a wall the squad may go further and its outer soldiers
 ## crowd inwards instead of leaving the lane. Test data with shape "circle", spacing 0.5.

@@ -1,5 +1,5 @@
 extends GutTest
-## Gate row generator v2 (D22, ARCHITECTURE.md 4.11, GAME_BALANCE.md section 11): rows come from
+## Gate row generator v2 (D23, ARCHITECTURE.md 4.11, GAME_BALANCE.md section 11): rows come from
 ## the weighted templates of gates.json, soldier numbers scale with the effective head count
 ## N = max(soldiers, scale.floor), and the row schedule comes from levels.json. Test gates.json
 ## has one template, a -1.5N .. +2.5N growth gate beside a plain +0.5N, and scale.floor 6.

@@ -1,5 +1,5 @@
 extends GutTest
-## Explosive barrels (P3-17, D22, ARCHITECTURE.md 4.11): breaking one blasts every barrel and
+## Explosive barrels (P3-17, D23, ARCHITECTURE.md 4.11): breaking one blasts every barrel and
 ## enemy within explosion.radius (2 m in the test data) for damage_ratio (3) x a barrel's base hit
 ## points (10 x hp_scale), so explosive barrels set off their neighbours in a chain.
 

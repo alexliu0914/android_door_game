@@ -26,7 +26,7 @@ static func run(s: SimState, input: SimInput) -> void:
 	for i in n:
 		px[i] = sx[i]
 		pz[i] = sz[i]
-		# Against the wall the outer soldiers crowd in rather than leave the lane (D22).
+		# Against the wall the outer soldiers crowd in rather than leave the lane (D23).
 		var edge := half - radius[types[i]]
 		sx[i] = clampf(squad_x + off_x[i], -edge, edge)
 		sz[i] = off_z[i]

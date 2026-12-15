@@ -1,6 +1,6 @@
 class_name HazardSim
 extends RefCounted
-## Step 7'': spike traps (P3-16, D22, ARCHITECTURE.md 4.11). Places the traps the schedule
+## Step 7'': spike traps (P3-16, D23, ARCHITECTURE.md 4.11). Places the traps the schedule
 ## released, moves them with the scroll, fells soldiers touching spikes that are out, and removes
 ## traps past despawn_z. Spikes never stop bullets.
 

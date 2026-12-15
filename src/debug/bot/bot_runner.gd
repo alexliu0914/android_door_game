@@ -4,7 +4,7 @@ extends RefCounted
 ## playtest summary needs.
 
 const BOTS: PackedStringArray = ["greedy", "mediocre"]
-## Seconds at which the army's size and weapon tier are recorded (the D22 pacing targets).
+## Seconds at which the army's size and weapon tier are recorded (the D23 pacing targets).
 const SNAPSHOTS: PackedInt32Array = [5, 15, 30, 60]
 
 

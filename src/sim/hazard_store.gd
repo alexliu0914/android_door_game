@@ -1,6 +1,6 @@
 class_name HazardStore
 extends RefCounted
-## Spike traps on the lane, structure of arrays (P3-16, D22, ARCHITECTURE.md 4.11).
+## Spike traps on the lane, structure of arrays (P3-16, D23, ARCHITECTURE.md 4.11).
 
 const CAPACITY := 8
 

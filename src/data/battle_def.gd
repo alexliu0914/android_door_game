@@ -23,9 +23,9 @@ var formation_aspect: float
 var formation_max_width_ratio: float
 ## Metres per second a soldier walks towards its formation slot.
 var formation_move_speed: float
-## SHAPE_ROWS: rows as wide as the aspect asks (P2); SHAPE_CIRCLE: a dense round formation (D22).
+## SHAPE_ROWS: rows as wide as the aspect asks (P2); SHAPE_CIRCLE: a dense round formation (D23).
 var formation_shape: int
-## Share of the formation's half-width that may be squeezed against the lane edge (D22).
+## Share of the formation's half-width that may be squeezed against the lane edge (D23).
 var squeeze_ratio: float
 ## Widest row that still fits formation_max_width_ratio of the lane (derived).
 var max_columns: int

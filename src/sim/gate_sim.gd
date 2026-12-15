@@ -98,7 +98,7 @@ static func _pick_by_reach(s: SimState, row: int) -> int:
 
 static func _pick_by_overlap(s: SimState, row: int) -> int:
 	var g := s.gates
-	# Squeezed against a wall the formation ends at the lane edge (D22).
+	# Squeezed against a wall the formation ends at the lane edge (D23).
 	var lo := maxf(s.squad_x - s.formation_extent, -s.half_lane())
 	var hi := minf(s.squad_x + s.formation_extent, s.half_lane())
 	var chosen := -1

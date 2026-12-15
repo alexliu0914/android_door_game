@@ -1,6 +1,6 @@
 class_name GateTemplate
 extends RefCounted
-## One row template of gates.json (D22, ARCHITECTURE.md 4.11): a designed trade-off of 1 to 3
+## One row template of gates.json (D23, ARCHITECTURE.md 4.11): a designed trade-off of 1 to 3
 ## gates, drawn by weight. Values of count, unit and divide tops are multiples of the army's
 ## effective head count N; multiply and bonus values are absolute.
 

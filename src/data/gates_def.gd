@@ -1,6 +1,6 @@
 class_name GatesDef
 extends RefCounted
-## data/gates.json: row templates, growth gate cost and per-effect rounding and caps (D22,
+## data/gates.json: row templates, growth gate cost and per-effect rounding and caps (D23,
 ## GAME_BALANCE.md section 11). The rhythm of the rows is in levels.json.
 
 var row_depth: float

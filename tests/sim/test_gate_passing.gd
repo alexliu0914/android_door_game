@@ -142,7 +142,7 @@ func test_a_multiply_gate_survives_float32_storage_of_its_factor() -> void:
 
 func test_a_count_gate_applies_the_number_it_shows_whatever_the_rounding_step() -> void:
 	# COUNT is applied as the whole number of soldiers the gate shows ("+1" for 1.4), not snapped
-	# to a rounding step. D22 fixed count.round at 1 in the schema, so the case is a fractional value.
+	# to a rounding step. D23 fixed count.round at 1 in the schema, so the case is a fractional value.
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 4)
 	SimTestKit.put_gate(w, COUNT, 1.4)
 	w.step(SimTestKit.input())

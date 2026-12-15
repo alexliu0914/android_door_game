@@ -22,7 +22,7 @@ func test_stress_formation_deeper_than_despawn_line_is_rejected() -> void:
 
 
 func test_formation_wider_than_lane_is_rejected() -> void:
-	# Only a row formation has full rows; D22 made the real data round, so this sets shape "rows".
+	# Only a row formation has full rows; D23 made the real data round, so this sets shape "rows".
 	var docs := _real_docs()
 	docs["battle"]["squad"]["shape"] = "rows"
 	docs["battle"]["squad"]["formation_max_width_ratio"] = 1.0
@@ -54,7 +54,7 @@ func test_unit_without_row_priority_is_rejected() -> void:
 
 
 func test_real_formation_is_round_and_fits_a_full_field_in_the_lane() -> void:
-	# D22: a dense round formation; 300 soldiers 0.42 m apart are about 7.6 m across.
+	# D23: a dense round formation; 300 soldiers 0.42 m apart are about 7.6 m across.
 	var b := DataRegistry.load_dir().battle
 	assert_eq(b.formation_shape, BattleDef.SHAPE_CIRCLE)
 	assert_lt(2.0 * b.circle_radius(300), b.lane_width)

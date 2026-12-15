@@ -45,7 +45,7 @@ var range_bonus: float = 0.0
 var formation_dirty: bool = false
 ## Half-width of the formation by slots (outermost slot plus radius), the lane clamp.
 var formation_extent: float = 0.0
-## Round formation (D22): hexagonal grid points nearest the centre first, enough for a full field.
+## Round formation (D23): hexagonal grid points nearest the centre first, enough for a full field.
 var circle_slots := PackedVector2Array()
 var pending_spawns: int = 0
 ## Seconds of the level so far; stops when the boss arrives. LevelDirector's schedule reads it.

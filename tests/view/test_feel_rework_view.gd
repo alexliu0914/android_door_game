@@ -1,5 +1,5 @@
 extends GutTest
-## The view side of the P3 feel rework (D22): bullet looks by weapon tier, barrels, spike traps,
+## The view side of the P3 feel rework (D23): bullet looks by weapon tier, barrels, spike traps,
 ## explosions, the golden gate ring and the low camera. Looks and feel are for the phone
 ## acceptance list; here: what the sim reports reaches the screen, and nothing adds nodes.
 

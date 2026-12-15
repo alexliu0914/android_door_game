@@ -1,6 +1,6 @@
 class_name GateRowSim
 extends RefCounted
-## Gate row generator v2 (D22, ARCHITECTURE.md 4.11, GAME_BALANCE.md section 11): a row is a
+## Gate row generator v2 (D23, ARCHITECTURE.md 4.11, GAME_BALANCE.md section 11): a row is a
 ## template from gates.json drawn by weight, its numbers scaled to the army's effective head
 ## count. LevelDirector decides when a row is due; every random draw goes through the GATE stream.
 
@@ -178,7 +178,7 @@ static func fire_power(s: SimState) -> float:
 
 
 ## Damage per level of a growth gate of `levels` levels: the whole army fills it in about
-## growth.fill_seconds of fire, whatever its size (D22). Crate boosts do not count: they end long
+## growth.fill_seconds of fire, whatever its size (D23). Crate boosts do not count: they end long
 ## before the gate arrives.
 static func level_hp(s: SimState, levels: int) -> float:
 	var g := s.registry.gates

@@ -1,5 +1,5 @@
 extends GutTest
-## Spike traps (P3-16, D22, ARCHITECTURE.md 4.11): placed by the level's schedule, they scroll
+## Spike traps (P3-16, D23, ARCHITECTURE.md 4.11): placed by the level's schedule, they scroll
 ## with the world; while their spikes are out, soldiers touching them fall. Some are always out,
 ## others cycle. They do not stop bullets. Test data: 2 m wide, 1 m deep, always out unless a test
 ## says otherwise; a cycle is 2 s, out for the first half.

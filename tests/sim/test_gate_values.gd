@@ -1,5 +1,5 @@
 extends GutTest
-## Gate numbers (D22, ARCHITECTURE.md 4.11): the room under a bonus cap, the smallest multiplier
+## Gate numbers (D23, ARCHITECTURE.md 4.11): the room under a bonus cap, the smallest multiplier
 ## that adds a soldier, and growth ladders between two values. The P2 value budget (v to amount)
 ## is gone; templates now give values directly.
 

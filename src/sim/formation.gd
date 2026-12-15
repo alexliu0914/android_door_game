@@ -1,7 +1,7 @@
 class_name Formation
 extends RefCounted
 ## Automatic formation (ARCHITECTURE.md 4.9, 4.11). relayout() hands out slots when the army
-## changed: rows (P2) or a dense round formation (D22), front on z = 0 either way, row_priority
+## changed: rows (P2) or a dense round formation (D23), front on z = 0 either way, row_priority
 ## front to back. walk() moves every soldier towards its slot at a fixed speed, so nobody teleports.
 
 

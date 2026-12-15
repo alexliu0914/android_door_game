@@ -1,6 +1,6 @@
 class_name ObstaclesDef
 extends RefCounted
-## data/obstacles.json: barrel rows on the lane (P3-13, D22, ARCHITECTURE.md 4.11). Rewards are
+## data/obstacles.json: barrel rows on the lane (P3-13, D23, ARCHITECTURE.md 4.11). Rewards are
 ## indexed by CrateReward.Kind.
 
 var row_min: int

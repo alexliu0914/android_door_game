@@ -1,5 +1,5 @@
 extends GutTest
-## data/gates.json (D22, GAME_BALANCE.md section 11): the real file matches the documented numbers,
+## data/gates.json (D23, GAME_BALANCE.md section 11): the real file matches the documented numbers,
 ## and each kind of template mistake is rejected with a message naming the field.
 
 
@@ -15,7 +15,7 @@ func test_real_gates_match_game_balance() -> void:
 
 
 func test_most_real_templates_hold_a_growth_gate_from_a_negative_start() -> void:
-	# D22: gates mostly start red and are shot blue.
+	# D23: gates mostly start red and are shot blue.
 	var weight := 0.0
 	var negative_growth := 0.0
 	for t in DataRegistry.load_dir().gates.templates:

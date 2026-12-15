@@ -1,6 +1,6 @@
 class_name BotLane
 extends RefCounted
-## What a bot reads off the lane beyond gates (D22): the next barrel row and where to break
+## What a bot reads off the lane beyond gates (D23): the next barrel row and where to break
 ## through it, spike traps to stay clear of, and how far a growth gate can still be shot up.
 
 ## Barrel rows and spikes closer than this many metres ahead are dealt with.

@@ -249,7 +249,7 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 			_on_hazard_event(kind, x, z, value)
 
 
-## Events of the D22 lane hazards: explosive barrels and spike traps.
+## Events of the D23 lane hazards: explosive barrels and spike traps.
 func _on_hazard_event(kind: int, x: float, z: float, value: float) -> void:
 	match kind:
 		SimEventBuffer.Kind.EXPLOSION:

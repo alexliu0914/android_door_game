@@ -1,6 +1,6 @@
 class_name CrateSim
 extends RefCounted
-## Step 7': barrels (P3-9, P3-13, D22, ARCHITECTURE.md 4.11). Places the barrel rows the schedule
+## Step 7': barrels (P3-9, P3-13, D23, ARCHITECTURE.md 4.11). Places the barrel rows the schedule
 ## released, moves them with the scroll, knocks out soldiers that run into an unbroken barrel,
 ## removes broken barrels and those past despawn_z, and runs the short boosts down. damage() is the
 ## barrels' side of ProjectileSim; give_buff() and raise_weapon() are shared with tests.

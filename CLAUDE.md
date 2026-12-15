@@ -6,7 +6,7 @@
 ## 1. 專案是什麼
 
 Battle Evolution（戰力進化）是一款個人自用的 Android 直式離線遊戲：
-玩家左右拖曳一支自動射擊的軍團，穿過強化門成長，消滅敵人波次並擊敗 Boss。
+玩家左右拖曳一支自動射擊的軍團，擊破救援桶擴編、穿過強化門選擇加成，消滅敵人波次並擊敗 Boss。
 
 - 引擎：Godot 4.x 穩定版，版本釘選在 `.godot-version`。語言：靜態型別 GDScript。
 - 不上架、不商業化。唯一的目標是「在使用者自己的手機上好玩」。
@@ -19,6 +19,9 @@ Battle Evolution（戰力進化）是一款個人自用的 Android 直式離線�
 4. `docs/GAME_BALANCE.md`：數值模型（改數值前必讀）。
 5. `docs/TEST_PLAN.md`：測試與驗收方式。
 6. `docs/DECISIONS.md`：已定案的決策，不要重新爭論。
+
+P2.5 起另讀 `docs/REFERENCE_GAMEPLAY.md`（四支參考影片的分析）。D22（救援桶）與 D23（P3 手感重構）更新成長主軸；P2.5 的主體已併入 P3，
+`docs/prompts/P2_5_KICKOFF.md` 只在決定另做救援短關時才當開工指令（對照見 `ROADMAP.md` 的 P2.5 節）。P1、P2 驗收紀錄仍描述當時版本。
 
 ## 2. 不可違反的規則
 
