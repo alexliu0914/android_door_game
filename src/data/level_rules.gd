@@ -46,13 +46,16 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 	if level.wave_count > 0 and level.wave_first_at >= level.duration:
 		errors.append(path + "waves.first_at: must be before duration")
 	_check_wave_size(r, level, path, errors)
-	# Gate rows must reach the squad before the boss stops the world: a row still on its way
-	# would be removed unseen.
 	var b := r.battle
 	if level.crate_count > 0 and level.crate_first_at >= level.duration:
 		errors.append(path + "crates.first_at: must be before duration")
-	if level.row_count > 0 and b.scroll_speed > 0.0:
-		var arrival := level.row_time(level.row_count - 1) - b.spawn_z / b.scroll_speed
+	if b.scroll_speed <= 0.0:
+		return
+	# Rows and crates must reach the squad before the boss stops the world and clears the lane: one
+	# still on its way would vanish unseen.
+	var travel := -b.spawn_z / b.scroll_speed
+	if level.row_count > 0:
+		var arrival := level.row_time(level.row_count - 1) + travel
 		if arrival > level.duration:
 			errors.append(
 				(
@@ -61,6 +64,15 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 						"gate_rows: the last row reaches the squad at %.1f s, after duration"
 						% arrival
 					)
+				)
+			)
+	if level.crate_count > 0:
+		var arrival := level.crate_time(level.crate_count - 1) + travel
+		if arrival > level.duration:
+			errors.append(
+				(
+					path
+					+ "crates: the last crate reaches the squad at %.1f s, after duration" % arrival
 				)
 			)
 

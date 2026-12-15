@@ -561,7 +561,7 @@ P1 的實作：
 | `data/bosses.json`（P3） | `data/schema/bosses.schema.json` | `Array[BossDef]`：Boss 尺寸、移動速度、各階段的預警與衝撞數值 |
 
 `battle.json` 在 P3 移除 `spawner`（由 `levels.json` 的波次取代），加入 `arena.spawn_depth`、`stress.enemy`、`combo.window`。
-關卡與 Boss 的跨檔規則（id 唯一、引用存在、最後一排門在 Boss 前抵達、Boss 的階段數 = 門檻數 + 1 且門檻遞減）在 `src/data/level_rules.gd`。
+關卡與 Boss 的跨檔規則（id 唯一、引用存在、最後一排門與最後一個補給箱都在 Boss 前抵達、一波大小不落在四捨五入的邊界、Boss 的階段數 = 門檻數 + 1 且門檻遞減）在 `src/data/level_rules.gd`。
 
 - 結構定義是本專案自訂的小型格式（不是完整的 JSON Schema），由 `src/data/schema_validator.gd` 解讀：
   `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤）、`array`（`min_items`、`max_items`、`items`）、
