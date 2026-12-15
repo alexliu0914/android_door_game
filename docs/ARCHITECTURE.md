@@ -600,6 +600,8 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
 - `levels.json` 的 `spikes` 時間表放置尖刺：x 範圍隨機、寬 `width_min`～`width_max`、深 `depth`，隨捲動前進，越過底線移除。
 - 以 `static_chance` 決定是常駐或週期伸縮（`period` 秒一循環，前 `on_fraction` 伸出，起始相位隨機）。伸出時重疊的士兵陣亡。
 - 尖刺不擋子彈。事件 `SPIKE_HIT`（x, z, value = 倒下人數）。
+- 門排、木桶排、尖刺都從 `spawn_z` 進場，所以資料驗證（`LevelRules`）要求任兩者的進場時間至少相隔
+  `max(barrels.depth, spikes.depth) ÷ scroll_speed` 秒，否則會疊在同一個 z。
 
 **子系統順序**：LevelDirector（多放木桶排與尖刺）→ Squad → Enemy → Boss → Weapon → Projectile → Gate → Crate（移動、碰撞、移除）
 → Hazard（移動、碰撞、移除）→ Cleanup。

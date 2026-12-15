@@ -307,7 +307,7 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 | `levels.json` | `barrel_rows` | 12 排，`first_at` −4 s，每 9 秒 | 第一排約第 4 秒抵達（前 5 秒點破），與門排交錯 |
 | `levels.json` | `gate_rows` | 11 排，`first_at` 1 s，每 9 秒 | 第一排約第 9 秒抵達 |
 | `levels.json` | `waves` | 16 波，`first_at` 6 s，`ttk` 6.3（一波 19 隻），`spread` 2.5 m | 後期敵人血量隨 `hp_scale` 到約 1 萬 |
-| `levels.json` | `spikes` | 8 個，`first_at` 15 s，每 10 秒 | |
+| `levels.json` | `spikes` | 8 個，`first_at` 17.5 s，每 10 秒 | 與門排、木桶排的進場時間至少差 0.5 秒（2.5 m）；15 s 起算時第 5 個會和第 55 秒的門排疊在一起（資料驗證會擋） |
 | `levels.json` | `boss.ttk` | 15 | Boss 血量 30000 × 15 = 45 萬 |
 | `obstacles.json` | `barrels.hp_base`／`hp_spread` | 14／±40% | 開局約 3～7，後期數千（與當時火力相比的比例相近） |
 | `obstacles.json` | `barrels.reward_chance`／`early_rows` | 0.5／2 | 前兩排一定有增援或武器 |
@@ -329,3 +329,7 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 和第 9 節的目標區間（greedy 70～90%、mediocre 30～50%）相比，現在偏簡單。D22 的重點是雪球的爽感，
 所以先以手機上的手感為準；若覺得太簡單，優先調 `waves.ttk`、`barrels.hp_base` 與尖刺的數量。
 mediocre 輸的 5 局，2 局死在第 9 秒（開局只有 1 人就選了負數門），3 局死在 54～90 秒（被尖刺或木桶削掉大半）。
+
+PR #3 審查後的修正（木桶與尖刺每個站位一次只倒一人、武器滿級後不再出武器桶、尖刺改從 17.5 秒起）之後，同一指令的結果：
+greedy 98%（39/40）、mediocre 85%（34/40），通關平均 143 s／144 s；勝率相近，但預備隊不再被單一障礙物抽乾，
+最高人數的中位數升到 3145／1336.5。數值未重新調整。

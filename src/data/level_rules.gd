@@ -66,6 +66,7 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 		_check_arrival(
 			level.spike_time(level.spike_count - 1) + travel, level, path + "spikes", errors
 		)
+	_check_spacing(r, level, path, errors)
 
 
 static func _check_arrival(
@@ -75,6 +76,48 @@ static func _check_arrival(
 		errors.append(
 			field + ": the last row reaches the squad at %.1f s, after duration" % arrival
 		)
+
+
+## Gate rows, barrel rows and spike traps all enter at spawn_z and scroll at one speed: two due
+## within an obstacle's depth of each other lie on top of one another all the way to the squad.
+static func _check_spacing(
+	r: DataRegistry, level: LevelDef, path: String, errors: PackedStringArray
+) -> void:
+	if r.obstacles == null:
+		return
+	var gap := maxf(r.obstacles.depth, r.obstacles.spike_depth) / r.battle.scroll_speed
+	var rows := PackedFloat32Array()
+	for k in level.row_count:
+		rows.append(level.row_time(k))
+	var barrels := PackedFloat32Array()
+	for k in level.barrel_count:
+		barrels.append(level.barrel_time(k))
+	var spikes := PackedFloat32Array()
+	for k in level.spike_count:
+		spikes.append(level.spike_time(k))
+	_check_apart(barrels, rows, gap, path + "barrel_rows: row", "gate row", errors)
+	_check_apart(spikes, rows, gap, path + "spikes: trap", "gate row", errors)
+	_check_apart(spikes, barrels, gap, path + "spikes: trap", "barrel row", errors)
+
+
+## Reports the first of `times` that is less than `gap` seconds from one of `others`.
+static func _check_apart(
+	times: PackedFloat32Array,
+	others: PackedFloat32Array,
+	gap: float,
+	subject: String,
+	other_name: String,
+	errors: PackedStringArray
+) -> void:
+	for k in times.size():
+		for j in others.size():
+			if absf(times[k] - others[j]) < gap:
+				var where := (
+					"%s %d enters at %.1f s, on top of %s %d"
+					% [subject, k, times[k], other_name, j]
+				)
+				errors.append("%s; keep them %.2f s apart" % [where, gap])
+				return
 
 
 ## reference_power x ttk / enemy hp is rounded to whole enemies; a quotient near .5 makes the

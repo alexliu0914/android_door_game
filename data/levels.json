@@ -10,7 +10,7 @@
 			"waves": { "count": 16, "first_at": 6.0, "enemy": "grunt", "ttk": 6.3, "spread": 2.5 },
 			"gate_rows": { "count": 11, "first_at": 1.0, "interval": 9.0 },
 			"barrel_rows": { "count": 12, "first_at": -4.0, "interval": 9.0 },
-			"spikes": { "count": 8, "first_at": 15.0, "interval": 10.0 },
+			"spikes": { "count": 8, "first_at": 17.5, "interval": 10.0 },
 			"boss": { "id": "brute", "ttk": 15 }
 		}
 	]
