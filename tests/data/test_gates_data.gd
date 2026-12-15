@@ -107,6 +107,15 @@ func test_a_bonus_cap_off_its_rounding_step_is_rejected() -> void:
 	_assert_rejected(docs, "gates.json: effects.atk.cap: must be a whole number of round steps")
 
 
+func test_a_plain_multiply_ceiling_off_its_rounding_step_is_rejected() -> void:
+	# The ceiling is shown as is but applied snapped: 1.86 on a 0.1 step shows x1.86 and gives x1.9.
+	var docs := _real_docs()
+	docs["gates"]["effects"]["multiply"]["plain_max"] = 1.86
+	_assert_rejected(
+		docs, "gates.json: effects.multiply.plain_max: must be a whole number of round steps"
+	)
+
+
 func _real_docs() -> Dictionary:
 	var docs := {}
 	for file in DataRegistry.FILES:

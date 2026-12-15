@@ -151,31 +151,40 @@ func _check_gates_rules() -> void:
 		"effects.range.amount",
 		"must be <= effects.range.cap"
 	)
-	# Gates apply bonuses snapped to their step, so an amount between steps would show one value
-	# and give another.
-	_require(
-		_is_whole_steps(g.range_amount, g.effect_round[GateEffect.Kind.RANGE]),
-		"effects.range.amount",
-		"must be a whole number of round steps"
-	)
 	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
-		var key: String = GateEffect.Kind.keys()[kind].to_lower()
 		_require(
 			g.effect_round[kind] <= g.effect_cap[kind],
-			"effects.%s.round" % key,
+			"effects.%s.round" % GateEffect.Kind.keys()[kind].to_lower(),
 			"must be <= its cap"
-		)
-		# The last gate before the cap is sized to the room left, which is a whole number of
-		# steps only if the cap is.
-		_require(
-			_is_whole_steps(g.effect_cap[kind], g.effect_round[kind]),
-			"effects.%s.cap" % key,
-			"must be a whole number of round steps"
 		)
 	# COUNT has no cap, so as long as it can be drawn a row never runs out of effects.
 	_require(
 		g.effect_weight[GateEffect.Kind.COUNT] > 0.0, "effects.count.weight", "must be above 0"
 	)
+	_check_gate_steps()
+
+
+## Gates apply values snapped to their effect's round step, so any configured value a gate can
+## show (a ceiling, a fixed amount, the room left under a cap) must already sit on a step, or it
+## would show one value and give another.
+func _check_gate_steps() -> void:
+	var g := gates
+	var mult := GateEffect.Kind.MULTIPLY
+	var rng := GateEffect.Kind.RANGE
+	var problem := "must be a whole number of round steps"
+	_require(
+		_is_whole_steps(g.multiply_plain_max, g.effect_round[mult]),
+		"effects.multiply.plain_max",
+		problem
+	)
+	_require(_is_whole_steps(g.range_amount, g.effect_round[rng]), "effects.range.amount", problem)
+	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
+		var key: String = GateEffect.Kind.keys()[kind].to_lower()
+		_require(
+			_is_whole_steps(g.effect_cap[kind], g.effect_round[kind]),
+			"effects.%s.cap" % key,
+			problem
+		)
 
 
 static func _is_whole_steps(value: float, step: float) -> bool:
