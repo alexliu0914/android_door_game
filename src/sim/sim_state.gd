@@ -53,6 +53,11 @@ var enemy_target := PackedInt32Array()
 var enemy_stop_z := PackedFloat32Array()
 ## Per projectile, the enemy its path hits this step or -1 (ProjectileSim scratch).
 var projectile_target := PackedInt32Array()
+## Per projectile, where its path ends this step (ProjectileSim scratch).
+var projectile_to_z := PackedFloat32Array()
+## Per projectile, the enemy grid cells its query covers: first and last column, first and last
+## band, 4 entries each (ProjectileSim scratch).
+var projectile_cells := PackedInt32Array()
 ## Per projectile, the growth gate its path reaches this step or -1 (ProjectileSim scratch).
 var projectile_gate := PackedInt32Array()
 ## Per projectile, the z the projectile has reached when it first touches that enemy
@@ -119,6 +124,8 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	projectile_target.resize(ProjectileStore.CAPACITY)
 	projectile_gate.resize(ProjectileStore.CAPACITY)
 	projectile_entry.resize(ProjectileStore.CAPACITY)
+	projectile_to_z.resize(ProjectileStore.CAPACITY)
+	projectile_cells.resize(ProjectileStore.CAPACITY * 4)
 	eating_gates.resize(GateStore.CAPACITY)
 	reserve_by_type.resize(registry.units.size())
 	var volley_cells := registry.units.size() * enemy_grid.columns
