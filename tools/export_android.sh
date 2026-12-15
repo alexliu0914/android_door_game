@@ -131,8 +131,10 @@ m = json.loads(sys.argv[1])
 problems = []
 if m["package"] != "com.personal.battleevolution":
     problems.append(f"package is {m['package']}")
-if m["permissions"]:
-    problems.append(f"APK requests permissions {m['permissions']}; CLAUDE.md rule 2.1 allows none")
+# VIBRATE is the only permission (DECISIONS.md D18); INTERNET and everything else stay forbidden.
+extra = [p for p in m["permissions"] if p != "android.permission.VIBRATE"]
+if extra:
+    problems.append(f"APK requests permissions {extra}; only android.permission.VIBRATE is allowed (D18)")
 for p in problems:
     print("error:", p, file=sys.stderr)
 sys.exit(1 if problems else 0)

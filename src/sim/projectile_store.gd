@@ -1,7 +1,7 @@
 class_name ProjectileStore
 extends RefCounted
-## Projectiles in flight, structure of arrays (ARCHITECTURE.md 4.3). When full, WeaponSim holds
-## fire instead of dropping shots (P1 stand-in for P2-6 volley merging).
+## Projectiles in flight, structure of arrays (ARCHITECTURE.md 4.3). When full, WeaponSim merges
+## a shot into a bullet of the same cell, or holds fire when there is none (4.9).
 
 const CAPACITY := 1500
 
@@ -17,6 +17,8 @@ var radius := PackedFloat32Array()
 var damage := PackedFloat32Array()
 ## Metres left before the projectile reaches the end of its range.
 var travel_left := PackedFloat32Array()
+## Shots this bullet stands for: 1, or more after volley merging (damage is already summed).
+var visual_count := PackedInt32Array()
 
 
 func _init() -> void:
@@ -37,6 +39,7 @@ func add(type: int, x: float, z: float, spd: float, rad: float, dmg: float, reac
 	radius[i] = rad
 	damage[i] = dmg
 	travel_left[i] = reach
+	visual_count[i] = 1
 	count += 1
 	return i
 
@@ -53,8 +56,9 @@ func remove(i: int) -> void:
 		radius[i] = radius[last]
 		damage[i] = damage[last]
 		travel_left[i] = travel_left[last]
+		visual_count[i] = visual_count[last]
 	count = last
 
 
 func arrays() -> Array:
-	return [type_id, pos_x, pos_z, prev_x, prev_z, speed, radius, damage, travel_left]
+	return [type_id, pos_x, pos_z, prev_x, prev_z, speed, radius, damage, travel_left, visual_count]

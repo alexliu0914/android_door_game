@@ -1,0 +1,21 @@
+class_name Haptics
+extends RefCounted
+## Phone vibration (GAME_DESIGN.md 10, DECISIONS.md D18). The only place that calls the device,
+## so everything else tests the pattern, not the buzz. A settings switch comes in P3-5.
+
+## Duration in milliseconds (x) and strength 0..1 (y) of the buzz for passing a gate.
+const GATE_POSITIVE := Vector2(28.0, 0.55)
+const GATE_NEGATIVE := Vector2(45.0, 0.8)
+## A multiplier is the big moment of a run: longer and full strength.
+const GATE_MULTIPLY := Vector2(90.0, 1.0)
+
+
+static func gate_pattern(kind: int, value: float) -> Vector2:
+	if kind == GateEffect.Kind.MULTIPLY:
+		return GATE_MULTIPLY
+	return GATE_POSITIVE if GateText.is_positive(kind, value) else GATE_NEGATIVE
+
+
+static func vibrate(pattern: Vector2) -> void:
+	# A no-op on desktop and in headless runs.
+	Input.vibrate_handheld(int(pattern.x), pattern.y)

@@ -7,6 +7,7 @@ extends CanvasLayer
 signal speed_selected(speed: float)
 signal invincible_toggled(enabled: bool)
 signal spawn_requested(count: int)
+signal gate_row_requested
 signal stress_toggled
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
@@ -67,7 +68,7 @@ func _build() -> void:
 	_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_panel.offset_left = 32
 	_panel.offset_right = -32
-	_panel.offset_top = 220
+	_panel.offset_top = 340
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.1, 0.14, 0.92)
 	style.set_content_margin_all(24)
@@ -89,6 +90,9 @@ func _build() -> void:
 	invincible.toggled.connect(func(on: bool) -> void: invincible_toggled.emit(on))
 	box.add_child(invincible)
 	box.add_child(_row(SPAWN_AMOUNTS.map(func(n: int) -> Button: return _spawn_button(n))))
+	var gate_row := UiKit.button("生成門排", 32)
+	gate_row.pressed.connect(func() -> void: gate_row_requested.emit())
+	box.add_child(gate_row)
 	var stress := UiKit.button("切換壓力測試場景", 32)
 	stress.pressed.connect(func() -> void: stress_toggled.emit())
 	box.add_child(stress)

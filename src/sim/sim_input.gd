@@ -6,6 +6,8 @@ extends RefCounted
 var lateral: float = 0.0
 ## Debug command: enemies to spawn this step (deferred like any spawn when the store is full).
 var spawn_enemies: int = 0
+## Debug command: spawn a gate row this step (BATTLE mode only; waits if the store is full).
+var spawn_gate_row: bool = false
 ## Debug command: soldiers take no damage during this step.
 var invincible: bool = false
 
@@ -13,3 +15,4 @@ var invincible: bool = false
 func clear_commands() -> void:
 	lateral = 0.0
 	spawn_enemies = 0
+	spawn_gate_row = false

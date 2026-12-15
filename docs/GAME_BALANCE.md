@@ -99,8 +99,11 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 
 ### 5.3 成長門
 
-- 每一級需要的傷害 = `gate_hp_per_step × hp_scale(p)`，所以打門的成本跟著敵人血量同步成長。
-- 初始值：打滿一扇成長門所需的火力，約等於同時段清掉 1.5 波敵人的火力。
+- 階梯是等差數列：從起始值到頂端，每格差一個取整單位（人數 1、倍率 0.1、能力 0.05）。
+  格數超過 `growth.max_levels` 時，每格改跨 `(頂端 − 起始) ÷ (max_levels − 1)` 再向上取到取整單位。
+- 每一格需要的傷害 = `growth.hp_per_level × max(1, 生成時的全隊戰力 ÷ growth.reference_power)`。
+  `hp_per_level` 是普通步兵一發的傷害，`reference_power` 是開局 3 人的戰力，所以小隊一發跳一格，
+  大軍一格要更多發，打滿的時間與軍團大小大致無關（D20）。P3 有 `hp_scale(p)` 後再乘上它，讓打門成本跟著敵人血量成長。
 - 打滿的成長門價值為 `budget × 1.6`；未打的初始價值為 `budget × 0.3`（或負值）。
 
 ### 5.4 加成上限
@@ -112,6 +115,53 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 | RANGE 加成總和 | +50% |
 
 到達上限後，生成器不再產生該種類的門。
+
+### 5.5 P2 初始值（`data/gates.json`、`data/battle.json`）
+
+| 欄位 | 值 | 說明 |
+| --- | --- | --- |
+| `rows.first_delay`／`interval` | 8 s／10 s | 第一排門與之後每排的間隔 |
+| `rows.min_gates`／`max_gates`／`depth` | 2／3／0.6 m | 每排門數與門的厚度 |
+| `budget.base`／`end`／`rows_to_end` | 0.35／0.15／15 | 預算從第 0 排線性降到第 15 排（P2 沒有關卡進度，以排數代替） |
+| `budget.best_*`／`other_*` | 0.9～1.1／0.6～1.0 | 最好的門與其他門的價值帶 |
+| `budget.negative_chance`／`negative_neighbor`／`negative_value` | 0.15／1.3／−0.3 | 負面門與其鄰門的提高倍數 |
+| `growth.chance`／`max_levels` | 0.3／100 | 成長門機率；一扇門最多幾格（範圍太大時每格跨大一點） |
+| `growth.hp_per_level`／`reference_power` | 10／90 | 每格的基本傷害（普通步兵一發）；戰力超過 90 時依比例加大（5.3） |
+| `growth.start_ratio`／`full_ratio`／`negative_start_chance` | 0.3／1.6／0.5 | 起始與打滿的價值倍數；起始為負的機率 |
+| `effects.*.weight` | 人數 1、倍率 0.6、ATK 1、SPD 1、RANGE 0.5 | 抽效果的權重 |
+| `effects.*.round` | 1、0.1、0.05、0.05、0.05 | 取整單位 |
+| `effects.multiply.plain_max` | 1.9 | 非成長門的倍率上限（×2 以上只出現在成長門） |
+| `effects.atk/spd/range.cap` | 4.0／2.0／0.5 | 第 5.4 節的加成上限 |
+| `effects.range.amount`／`v` | 0.2／0.2 | RANGE 門每扇 +20%，固定估值 0.2 |
+| `volley.merge_threshold`（`battle.json`） | 3 | 同一兵種、同一欄、同一步內的前 3 發各自產生子彈，之後的併入該格本步最後一發（傷害相加）。範圍 1～1500（子彈容量）；調大只會讓子彈更多、不會改變總傷害，調小會讓密集隊形的子彈變少。合併的子彈一次命中，護甲只扣一次，所以對高護甲敵人的有效傷害略高於不合併 |
+
+隊形（`battle.json` 的 `squad`）：`formation_spacing` 0.5 m、`formation_aspect` 2.0（欄數 ÷ 排數）、
+`formation_max_width_ratio` 0.8（9 m 跑道最寬 15 欄）、`formation_move_speed` 4 m/s。
+`units.json` 的 `row_priority`：盾牌 1、霰彈 2、普通步兵 3、重機槍 4、火箭 5、狙擊 6（P2 只有普通步兵）。
+
+### 5.6 生成器 v1 的實際做法（`GateRowSim`、`GateValues`）
+
+- 一排的門數會因軍團寬度而減少：以目前的數值，場上人數約 38 人以上（估算成長後的隊形達 13 欄、半寬 3 m）時，
+  一排最多 2 扇門，否則左右兩扇永遠選不到（PR #2 審查指出）。
+
+每排依序抽樣（全部走 `GATE` 亂數串流）：門數 `min_gates..max_gates`；是否有負面門與它的位置；
+各門的效果（依權重、同排不重複、已到上限或剩餘空間小於一個取整單位的加成不抽、負面門固定為人數門）；
+最好的門（不會是負面門）；各門的 `v`；是否有成長門與它是哪一扇。
+
+- 預算 `budget(i)` 從第 0 排的 `base` 線性降到第 `rows_to_end` 排的 `end`，之後持平。
+- 人數門 `N = round(v × 場上基礎 DPS ÷ 普通步兵 DPS)`，正值至少 +1，負值至多 −1。基礎 DPS 不含加成，只算場上士兵。
+- 倍率門 `M = 1 + v` 取整到 0.1，至少 1.1；一般門最多 `plain_max`（1.9），×2 以上只出現在成長門階梯。
+- ATK、SPD `a = v × (1 + 目前加成)` 取整到 0.05，至少 0.05，最多剩餘空間。RANGE 固定 +0.2（剩餘空間不足時取剩餘空間）。
+- 負面門 `v = budget × negative_value`；左右相鄰的門 `v = budget × negative_neighbor`（取代原本的價值帶）。
+- 成長門階梯：從 `budget × start_ratio`（人數門有 `negative_start_chance` 的機率改從 `budget × negative_value` 起）
+  到 `budget × full_ratio` 等分成 `steps` 階，每階各自換算並取整。取整後相同或倒退的階，推到前一階加一個取整單位；
+  有上限的加成若頂端超過剩餘空間，就把頂端壓到剩餘空間再往下推，仍放不下就不做成長門。
+  階梯因此嚴格遞增，但實際端點可能比 `full_ratio` 的理論值略高（被往上推時）或略低（被上限壓低時）。
+
+倍率門的乘積無條件捨去，所以 3 名士兵時 ×1.3 以下原本沒有效果。因此一般倍率門的倍率至少是「能多 1 人」的最小值
+（依取整單位向上取，例如 3 人時至少 ×1.4）；連這個值都超過 `plain_max` 時（例如只剩 1 人）不抽倍率門。
+小隊時倍率門的實際價值會略高於預算，這是刻意的：一扇什麼都不做的門比略強的門更糟。成長門的較低階仍可能不加人。
+如果驗收覺得不對，調整方向是讓生成器依人數少給或不給倍率門，那屬於數值決定，U2 沒有做。
 
 ## 6. 關卡曲線
 

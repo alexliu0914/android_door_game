@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://src/app/battle_app.gd" id="1_app"]
 [ext_resource type="Script" path="res://src/view/battle_view.gd" id="2_view"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/ui/hud/battle_hud.gd" id="5_hud"]
 [ext_resource type="Script" path="res://src/ui/result/fail_panel.gd" id="6_fail"]
 [ext_resource type="Script" path="res://src/debug/debug_menu.gd" id="7_debug"]
+[ext_resource type="Script" path="res://src/view/battle_camera.gd" id="8_camera"]
 
 [sub_resource type="Environment" id="Environment_sky"]
 background_mode = 1
@@ -45,6 +46,7 @@ transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 10, 0)
 script = ExtResource("2_view")
 
 [node name="Camera3D" type="Camera3D" parent="BattleView"]
+script = ExtResource("8_camera")
 transform = Transform3D(1, 0, 0, 0, 0.766044, 0.642788, 0, -0.642788, 0.766044, 0, 13, 9)
 keep_aspect = 0
 fov = 52.0

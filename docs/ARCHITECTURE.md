@@ -149,12 +149,25 @@ P1 實際呼叫的子系統（依上表順序，檔案在 `src/sim/`）：
 | 1 | `SpawnerSim` | `LevelDirector` 的暫代品：依 `data/battle.json` 的 `spawner` 以固定節奏生成普通敵人。P3-2 由 `LevelDirector` 取代 |
 | 2 | `SquadSim` | 套用 `SimInput.lateral`、把軍團限制在跑道內、依固定方陣更新士兵位置；之後重建士兵的分桶 |
 | 3 | `EnemySim` | 敵人推進；接觸士兵就停下近戰；越過底線就移除。之後重建敵人的分桶 |
-| 5 | `WeaponSim` | 士兵開火計時；射程內（子彈路徑上的欄）有敵人才開火 |
+| 5 | `WeaponSim` | 士兵開火計時；冷卻好就開火，不看前方有沒有敵人（D19） |
 | 6 | `ProjectileSim` | 投射物移動、分桶命中判定、扣血 |
 | 8 | `CleanupSim` | 移除血量歸零的敵人與士兵並產生事件；士兵與預備隊都歸零時判定 `LOST` |
 | 8′ | `StressSim` | 只在 `STRESS` 模式：把敵人與投射物補到 `data/battle.json` 的 `stress` 目標數量 |
 
 各子系統是只有靜態函式的類別，操作同一個 `SimState`（全部可變狀態的容器，只有 `sim/` 內部使用）。
+
+P2 加入的子系統與改動（完整設計見 4.9）：
+
+| 順序 | 子系統 | P2 的職責 |
+| --- | --- | --- |
+| 1 | `SpawnerSim` | 不變 |
+| 1′ | `GateRowSim`（新） | 門排生成器 v1：依 `data/gates.json` 的節奏與價值預算產生一排門（P2-1、P2-9） |
+| 2 | `SquadSim` | 加上自動隊形：需要時重排隊形格位，士兵以固定速度走向自己的格位（P2-4） |
+| 3 | `EnemySim` | 不變 |
+| 5 | `WeaponSim` | 套用全隊加成；同一兵種、同一欄、同一步的開火超過門檻時合併成一發（P2-6） |
+| 6 | `ProjectileSim` | 成長門會擋下並吃掉子彈；命中判定改用敵人本步的移動線段（P2-3、P2-6） |
+| 7 | `GateSim`（新） | 門隨捲動前進；門排到達軍團前緣時判定穿過哪一扇並套用效果（P2-1、P2-2） |
+| 8 | `CleanupSim` | 士兵陣亡時從預備隊補上（P2-5） |
 
 ### 4.3 實體儲存
 
@@ -183,7 +196,7 @@ P1 的欄位（每個 Store 都另有 `prev_x`、`prev_z`：上一步的位置�
 | --- | --- |
 | `SoldierStore` | `type_id`、`pos_x`、`pos_z`、`offset_x`、`offset_z`（方陣中相對軍團中心的位置）、`hp`、`fire_timer` |
 | `EnemyStore` | `type_id`、`pos_x`、`pos_z`、`hp`、`state`（`ADVANCING`／`MELEE`）、`last_hit_step`（最後被命中的步數，閃白用） |
-| `ProjectileStore` | `type_id`（發射的兵種）、`pos_x`、`pos_z`、`speed`、`damage`、`travel_left`（剩餘射程） |
+| `ProjectileStore` | `type_id`（發射的兵種）、`pos_x`、`pos_z`、`speed`、`damage`、`travel_left`（剩餘射程）；P2 加 `visual_count`（這一發代表幾發射擊，一般為 1） |
 
 刪除一律用 swap-remove（最後一列搬到被刪的位置），所以索引不穩定：任何子系統都不得跨步保存索引。
 
@@ -193,7 +206,7 @@ P1 到達容量時的行為（`tests/sim/test_capacity.gd` 逐條測試）：
 | --- | --- | --- |
 | `SoldierStore` | `add()` 拒絕並回傳 `-1`；`SimWorld` 把多出的人數記入**預備隊**計數 | 預備隊的補位是 P2-5，P1 只保證人數不會消失 |
 | `EnemyStore` | 該次生成**延後**：計入 `pending_spawns`，之後每步在有空位時依序生成 | 延後的敵人仍用生成當下的規則決定位置 |
-| `ProjectileStore` | **暫行做法：延後開火。** 士兵的開火計時維持在「已就緒」，不產生投射物，`projectile_overflow` 計數加一；下一步有空位就立刻開火 | 這會讓滿載時的總火力被容量限制。正式做法是 P2-6 的彈幕合併（傷害守恆），屆時取代本規則 |
+| `ProjectileStore` | P1 是延後開火。**P2 起改為合併**：同一兵種、同一欄、同一步內，前 `merge_threshold` 發各自產生，之後的傷害併入該格本步最後一發（`visual_count` 加一）；容量滿時，該格本步已有子彈就併入，還沒有才延後開火並計入 `projectile_overflow` | 總傷害守恆，見 4.9 |
 
 ### 4.4 命中判定
 
@@ -212,7 +225,8 @@ P1 的實作（`src/sim/column_grid.gd`）：
   z 範圍由 `arena.spawn_z`、`arena.despawn_z` 決定。
 - 重建用計數排序（兩次線性掃描加一次前綴和），不配置記憶體。敵人與士兵各一個 grid。
 - 投射物以「上一步位置到本步位置」的線段判定，不會因為移動太快而穿過敵人；
-  同時命中多隻時取路徑上最先碰到的那一隻。血量已歸零（本步稍早被打死）的敵人不再被命中。
+  同時命中多隻時取路徑上最先碰到的那一隻。P2-6 起敵人也用本步的移動線段（`prev_z` 到 `pos_z`），
+  見 4.9「U3 實作與上述設計的差異」。血量已歸零（本步稍早被打死）的敵人不再被命中。
   最後一步的線段截短到剩餘射程，射程外的敵人不會被打到。
 - 近戰也用 grid：敵人只檢查所在欄與相鄰欄、z 在接觸距離內的士兵。
   若這一步的移動會讓敵人整個越過某個士兵的接觸範圍（速度快、半徑小時可能發生），
@@ -262,6 +276,149 @@ P1 的實作：`SimRng` 有 `SPAWN`、`ENEMY`、`GATE`、`CRIT` 四個串流，�
 - 保證範圍：同一個建置版本、同一平台上，相同 `RunConfig` 加相同輸入序列得到相同 `state_hash()`。
 - 不保證跨平台逐位元相同（浮點實作可能不同）。確定性測試的基準雜湊以 CI 的 Linux 環境為準。
 
+### 4.9 P2：門、軍團與彈幕合併
+
+設計時比較過兩種門的表示法：每扇門一個 `RefCounted` 物件，或是和其他實體一樣的 `GateStore` 結構陣列。
+門很少（同時最多幾排），但每步每發子彈都要對門做判定，所以採用 `GateStore`，和其他 Store 一致，
+子彈的熱迴圈只讀 Packed 陣列。
+
+**門的資料（`GateStore`，容量 12，到達容量時該排延後到下一步再生成）**
+
+| 欄位 | 說明 |
+| --- | --- |
+| `row` | 所屬門排的編號；一排只能拿一扇，穿過後整排移除 |
+| `effect` | `GateEffect` 列舉：`COUNT`（人數 ±N）、`MULTIPLY`（×M）、`ATK`、`SPD`、`RANGE` |
+| `x_min`、`x_max` | 門在跑道上的橫向範圍；同一排的門鋪滿跑道 |
+| `z`、`prev_z` | 門排的位置，隨捲動速度朝軍團前進 |
+| `base`、`step`、`levels`、`level` | 門的數值階梯（等差數列，D20）：第 `level` 格的值是 `base + level × step`，共 `levels` 格 |
+| `level_hp` | 成長門每升一格所需的傷害，生成時依全隊戰力決定（`GAME_BALANCE.md` 5.3） |
+| `damage` | 成長門累積、尚未升格的傷害 |
+
+**每扇門都有一條數值階梯**：一般門的階梯只有一格（`levels = 1`），成長門有很多格，每格差一個取整單位
+（例如 `−50, −49, …, +30`，D20）。所以「成長門」不是另一種門，而是 `levels > 1` 的門；套用效果時一律讀
+`base + level × step`。這樣穿門與套用效果只有一條路徑，不用為成長門另外分支。
+階梯是等差數列，所以只存三個數，不存每一格的值；一扇門最多 `growth.max_levels` 格。
+
+**子彈與門**：只有成長門擋子彈。子彈的移動線段若碰到成長門的範圍，且門比路徑上的第一個敵人更早被碰到，
+子彈就被門吃掉，傷害累積到 `damage`；每滿 `level_hp` 升一格，一發傷害夠多（合併的子彈）可以一次升好幾格
+（到頂後不再吃子彈）。`level_hp` 隨生成時的全隊戰力變大，小隊大約一發一格。
+穿透與爆炸是 P4 的兵種特性，屆時再定義它們與門的互動。
+
+**穿門**：門排的 `z` 到達軍團前緣（`z ≥ 0`）時，選與軍團橫向範圍重疊最多的那一扇
+（軍團中心落在哪扇門通常就是那扇；壓在交界時取重疊較多者），套用效果，移除整排。
+若軍團在門排抵達前長得比一扇門還寬（生成時的估算只算一次倍率，但路上可能還有兩排門），
+外側的門就永遠贏不了重疊比較。這時改用保底：把軍團中心在「可移動範圍」內的位置等比例對應到整條跑道，
+取那個位置下的門，所以推到最左一定拿到最左那扇。一般情況不會觸發。
+
+**軍團狀態（`SimState`）**
+
+| 狀態 | 說明 |
+| --- | --- |
+| `reserve_by_type` | 每個兵種的預備隊人數（取代 P1 的單一 `reserve` 計數）。`SimWorld.reserve_count` 是總和 |
+| `atk_bonus`、`spd_bonus`、`range_bonus` | 全隊加成，**加法疊加**，上限來自 `data/gates.json`（`GAME_BALANCE.md` 5.4） |
+| `formation_dirty` | 人數變動（穿門、陣亡、補位）時設為 true；`SquadSim` 下一次執行時重排格位後清除 |
+
+效果的套用集中在 `ArmyOps`（只有靜態函式）：
+
+- `add_soldiers(type, n)`：先放上場，場上滿了進預備隊。
+- `remove_soldiers(n)`：**先扣預備隊，再從隊形最後排扣場上士兵**（負面門懲罰的是總人數，不先削弱火力）。
+- `multiply(m)`：每個兵種的總人數（場上加預備隊）乘以 `m`，無條件捨去，新增的人用 `add_soldiers`。
+- 加成：`atk_bonus += a` 後套用上限，其餘同理。
+- 陣亡補位（`CleanupSim`）：預備隊有同兵種就補同兵種，沒有就補普通步兵（`squad.unit`），
+  再沒有就補預備隊裡任何一種（實作加的第三條，否則場上空了、預備隊還有人時遊戲永遠不會結束），預備隊全空才不補。
+  補位是**就地替換**：新兵站在陣亡者的位置、血量補滿，同兵種時沒有人需要移動；換了兵種才標 `formation_dirty`。
+
+武器套用加成：單發傷害 × (1 + `atk_bonus`)、冷卻 ÷ (1 + `spd_bonus`)、射程 × (1 + `range_bonus`)。
+HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
+
+**自動隊形（`SoldierStore` 新增 `slot_x`、`slot_z`）**
+
+- 欄數 = `clamp(ceil(sqrt(n × formation_aspect)), 1, 最大欄數)`，最大欄數由「跑道寬 × `formation_max_width_ratio`」與間距決定；
+  人數再多就增加排數。資料在 `data/battle.json` 的 `squad`。
+- 重排時，士兵依 `row_priority`（`units.json`）由前到後排；同優先度依目前位置（先前後、再左右）對應到格位，
+  所以補位時只有附近的人移動，不會整隊交叉換位。
+- `offset_x`、`offset_z` 每步以 `formation_move_speed` 朝 `slot_x`、`slot_z` 移動，不瞬移。新加入的士兵直接出現在自己的格位
+  （view 用 `SOLDIERS_ADDED` 事件畫落地效果）。
+- 重排只在 `formation_dirty` 時做（需要排序，會配置暫存陣列），不在每步的熱迴圈裡。
+  例外：`ArmyOps.add_soldiers` 放上場的新兵要「直接出現在格位」，所以它在加人後立刻呼叫 `Formation.relayout`
+  （新兵排在同優先度舊兵之後），不等下一步。扣人、陣亡無補位只標 `formation_dirty`。
+- 欄數的上限 `max_columns = floor(跑道寬 × formation_max_width_ratio ÷ 間距) + 1`（9 m、0.8、0.5 m 得 15 欄），
+  `BattleDef.columns_for(n)`、`rows_for(n)` 是模擬與資料驗證共用的公式。
+  跑道限制取「最外側格位加半徑」（`SimState.formation_extent`）與「士兵目前偏移加半徑」兩者較寬者：
+  只看格位時，隊形縮窄瞬間外側士兵還在走回來，會被推出跑道；只看偏移時，隊形變寬會讓限制逐步收緊。
+- 開局軍團走 `ArmyOps.add_soldiers`，但 `SimWorld` 建立後清掉事件，所以開局不產生 `SOLDIERS_ADDED`。
+- 其他細節：`remove_soldiers` 扣預備隊時依兵種索引由小到大；`add_bonus` 的結果限制在 `[0, 上限]`
+  （負值只能抵銷已有加成）；`multiply` 的乘積加 1e-6 再捨去（避免 45 × 1.4 變 62），倍率小於 1 不移除人。
+  `GateEffect` 放在 `src/data/`，因為 `GatesDef` 與模擬層共用。
+
+**彈幕合併（`ProjectileStore` 新增 `visual_count`）**
+
+- `WeaponSim` 用一個「兵種 × 欄」的暫存表，記錄本步該格已產生的子彈索引與發數。
+- 該格本步的前 `merge_threshold` 發各自產生；之後的開火併入該格本步最後一發：`damage` 相加、`visual_count` 加一。
+  本步內子彈只會新增不會移除，所以索引在 `WeaponSim` 執行期間有效。
+- 子彈容量滿時同樣先併入該格本步的子彈；該格本步還沒有子彈才延後開火（見 4.3）。
+- 合併的子彈命中時一次造成全部傷害。總傷害守恆：`tests/sim/` 以「同一目標承受的總傷害，合併前後相同」驗證。
+- 子彈命中判定同時改用敵人本步的移動線段（`prev_z` 到 `pos_z`），寬相、窄相與重新查詢都一樣，
+  解決 `BACKLOG.md` 記錄的相對移動穿越問題。
+
+**事件（新增）**：`SHOT_FIRED`（x, z, value = 1, ival = 兵種；每個開火的士兵每次齊射一個，合併與否都一樣）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
+`GATE_GREW`（x, z, value = 新數值, ival = 效果）、`SOLDIERS_ADDED`（x, z, value = 放上場的人數, ival = 兵種；全進預備隊時不產生）、
+`SOLDIER_LANDED`（每個上場的新兵一筆，x, z = 它站的位置，ival = 兵種）。
+view 用它們做槍口閃光、穿門閃光與音效、手機震動、新兵落地效果；命中火花沿用 `ENEMY_HIT`。
+
+**門排生成器 v1（`GateRowSim`，用 `GATE` 亂數串流）**
+
+依 `GAME_BALANCE.md` 第 5 節。P2 還沒有關卡進度，所以預算依「第幾排」從 `base` 線性降到 `end`。每排：
+
+1. 決定 2～3 扇門，各自抽不同的效果。已到上限的加成不再抽。
+   門數不超過還能抽的效果數，也不超過軍團選得到的門數：每扇門寬「跑道寬 ÷ 門數」，
+   隊形半寬達到這個寬度時最外側的門贏不了相鄰的門，所以改少一扇（隊形以「場上人數 × 一般倍率上限」估算，
+   因為門排生成後約 20 秒才抵達）。只剩一扇門時不產生負面門。
+2. 一扇是「最好的門」，價值落在預算 × `best_band`；其他落在預算 × `other_band`。
+3. 依 `GAME_BALANCE.md` 5.1 把價值換回數值（例如人數門 `N = v × 全隊基礎 DPS ÷ 30`），依該效果的取整單位取整。
+4. 有 `negative_chance` 的機率把其中一扇換成負面門，並把相鄰的門提高到預算 × `negative_neighbor`。
+5. 有 `growth.chance` 的機率把其中一扇做成成長門：階梯從預算 × `start_ratio`（可為負）到預算 × `full_ratio`；
+   `×2` 以上的倍率只會出現在成長門的階梯上。
+
+Debug Menu 的「生成門排」走 `SimInput.spawn_gate_row`，讓手機驗收不必等門自然出現。
+
+**U2 實作與上述設計的差異**（`GateStore`、`GateRowSim`、`GateSim`、成長門吃子彈）：
+
+- 階梯的存放：D20 起改為等差數列（`base`、`step`、`levels`），不再有扁平的 `ladder` 陣列與固定長度的分段。
+- 放不下的門排：生成前檢查「現有門數 + `max_gates` ≤ 容量」，否則該排留在 `pending_gate_rows`，之後每步重試；
+  期間不消耗亂數。這比「依實際門數判斷」保守，但亂數抽樣數不會取決於容量。
+- 穿門平手：先看誰包含軍團中心，再取 `x_min` 較小者。不用「索引較小」，因為 swap-remove 會打亂同排門的索引，x 不會。
+- `state_hash()` 在所有模式都雜湊門區塊（門、階梯、排計時器、已生成排數、等待中的排數）。
+- 成長門的判定：子彈的 x（中心點，不含半徑）落在 `[x_min, x_max]`，且本步線段與 `z ± depth / 2` 區間相交。
+  「先碰到誰」比較兩者的進入點：門是 `min(z_子彈, 門頂)`，敵人是 `min(z_子彈, z_敵人 + 子彈半徑 + 敵人半徑)`，
+  門的進入點大於或等於敵人的就是門先（平手給門）。比較在敵人重新查找之後才做。
+- 成長門的限制：`RANGE` 不能是成長門（數值固定，階梯無法嚴格遞增）；負面門不長成成長門；
+  有上限的加成若連兩格都放不下，該扇改成一般門（頂端壓到剩餘空間）。到頂時 `damage` 歸零。
+- 格數超過 `growth.max_levels` 時（`GateValues.build_ladder`）：每格跨度為 `(頂端 − 起始) ÷ (max_levels − 1)` 向上取到取整單位，
+  格數是跨度放得進去的最大整數，所以最高一格可能比算出的頂端低不到一個步長；頂端因此不會超過加成上限。
+- `level_hp` 由 `GateRowSim.level_hp` 在生成時算出：`hp_per_level × max(1, ArmyOps.power ÷ reference_power)`，
+  用與 HUD 相同的戰力（場上士兵含 ATK、SPD 加成）。一次 `feed` 可升多格，只推一個 `GATE_GREW`（值為升完後的值）。
+- 表現層：成長門說明改為「SHOOT UP」（門上文字是 Label3D，不得用中日韓字元，CI 沒有對應字型）（不再顯示 `Lv x/y`，最多 100 格只是雜訊），進度條顯示整扇門的比例；
+  `GATE_GREW` 的滴答聲每 0.07 秒最多一聲，避免連發時變成嗡嗡聲。
+- 負面門的「鄰門」指同排左右相鄰的門（索引差 1），三扇門時最遠的一扇不提高。
+- 人數門的 `N` 用生成當下（門在 `spawn_z`，離軍團約 40 m）的場上基礎 DPS 計算，不是穿門當下。
+- `GATE_PASSED`、`GATE_GREW` 的 `x` 是門的中心。事件種類接在 `SOLDIERS_ADDED` 之後。
+- `SimWorld.gate_progress` 是整扇門打滿的比例 `level ÷ (levels − 1)`（D20 前是單一階內的進度）；一般門回傳 1.0。
+
+**U3 實作與上述設計的差異**（彈幕合併、命中判定改用敵人線段）：
+
+- `SHOT_FIRED` 的 `value` 固定為 1，不是 `visual_count`：每個開火的士兵一個事件，view 才能為每個射手畫槍口閃光；
+  合併後的密度由 `SimWorld.projectile_visual_count` 讀。多發兵種（`shots` > 1）一次齊射仍只一個事件。
+- 暫存表是三個 `SimState` 陣列（戳記、發數、最後一發索引），用 `volley_epoch` 戳記判斷「本步是否已用過」，不必每步清空。
+- 合併進去的射擊沿用「載體子彈」的位置：同一欄（0.5 m）內的射擊，命中判定用最後一發的 x，
+  所以合併可能讓一發原本會偏出命中範圍的射擊命中（反之亦然）。總傷害守恆指「同一目標承受的總傷害」，
+  前提是這些射擊本來就會命中。
+- 合併的子彈一次命中，護甲（每次命中扣一次）只扣一次，所以對高護甲敵人的有效傷害略高於不合併。
+- 命中判定：碰撞條件是 `e.prev_z ≤ z_from + rr` 且 `e.pos_z ≥ z_to − rr`（敵人與子彈在同一步內同時移動，
+  相對距離線性變化）。「先碰到誰」用子彈碰到敵人當下的 z（`_contact_z`），z 較大的先碰到；
+  靜止的敵人是 `ez + rr`，和 U2 的公式相同。成長門與敵人的比較改用這個 z（`projectile_entry`），門的進入點不變。
+  寬相的下界不變，上界多加「單步最大敵人位移」`SimState.max_enemy_step = (最大敵人速度 + 捲動速度) × DT`。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
@@ -278,7 +435,8 @@ P1 的實作：
 | --- | --- | --- |
 | `data/units.json` | `data/schema/units.schema.json` | `Array[UnitDef]`，索引即 `type_id` |
 | `data/enemies.json` | `data/schema/enemies.schema.json` | `Array[EnemyDef]` |
-| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、P1 生成器（`spawner`）、壓力情境（`stress`） |
+| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、P1 生成器（`spawner`）、彈幕合併門檻（`volley`，P2）、壓力情境（`stress`） |
+| `data/gates.json`（P2） | `data/schema/gates.schema.json` | `GatesDef`：門排節奏、價值預算、成長門、各效果的取整單位與加成上限 |
 
 - 結構定義是本專案自訂的小型格式（不是完整的 JSON Schema），由 `src/data/schema_validator.gd` 解讀：
   `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤）、`array`（`min_items`、`max_items`、`items`）、
@@ -310,6 +468,18 @@ P1 的實作：
 | 音效 | `src/view/audio/sfx_bank.gd`、`sfx_player.gd` | 佔位音效在啟動時用程式合成；播放器是物件池。槍聲最多每 0.07 秒一聲；同一幀的擊殺合併成一聲，音高隨數量上升 |
 | HUD 與面板 | `src/ui/hud/`、`src/ui/result/fail_panel.gd` | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、失敗畫面 |
 | Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關 |
+
+P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改模擬狀態）：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| 門 | `src/view/gates/gate_view.gd`、`gate_slot.gd`、`gate_text.gd`、`assets/shaders/gate_panel.gdshader` | 固定 12 個 `GateSlot` 節點（`GateStore.CAPACITY`），每幀依 `gate_*` 唯讀屬性定位，z 在 `prev_z`、`z` 之間插值。一扇門是一個半透明 quad：shader 畫邊框與成長門的進度條，兩個 `Label3D` 顯示數值（`+12`、`−8`、`×1.5`、`+20%`）與說明（`ATK`、成長門的 `SHOOT UP`）。藍色為有利、紅色為代價（只有負的人數門）；成長門有金色粗框與進度條。文字與顏色只在內容改變時更新。`GATE_GREW` 讓該門彈跳一下（縮放與提亮） |
+| 短效特效 | `src/view/vfx/pop_pool.gd`、`battle_vfx.gd` | `PopPool` 是一個 `MultiMeshInstance3D`，用環狀池放槍口閃光、命中火花、門碎片、新兵光柱與落地光環，池滿時蓋掉最舊的；每個特效自己位移、縮放、淡出。槍口閃光每幀最多 48 個、命中火花每幀最多 12 次命中，300 人齊射不會塞滿池。`GATE_PASSED` 時門已不在世界裡，所以 `GateView.remember()` 在每幀事件處理完後記下當時各門的左右邊界，碎片依此鋪滿門寬 |
+| 全隊閃光 | `src/view/battle_view.gd`、`assets/shaders/unit_flash.gdshader` | `GATE_PASSED` 後 0.22 秒內，士兵的 custom data `r` 由 1 線性降到 0；shader 的 `flash_color` 在有利門為白、代價門為紅 |
+| 加重子彈 | `src/view/entity_renderer.gd` | `projectile_visual_count` 大於 1 的子彈依 `sqrt(count)` 變粗、變長（上限 3 倍） |
+| 音效與震動 | `src/view/audio/`、`src/view/haptics.gd` | 穿門音（有利：上行三音；代價：低沉下行；倍率門升調）、成長刻度聲、新兵落地聲，皆由程式合成。`Haptics` 是唯一呼叫 `Input.vibrate_handheld` 的地方（有利 28 ms、代價 45 ms、倍率 90 ms 且全強度）；需要 `VIBRATE` 權限（D18），設定開關在 P3-5 |
+| 相機 | `src/view/battle_camera.gd` | 隊形很深時（300 人約 22 排、深 10.5 m）沿視線方向平滑後拉，剛好讓最後一排與最寬處留在畫面內（最後一排不低於畫面高度 90%，最寬處不超過半寬 92%）。沿視線後拉不改變俯角，且能看到更遠的敵人與門。小隊伍不後拉，原本的取景不變 |
+| 數字格式 | `src/ui/text_format.gd` | HUD 與門標示共用：最多一位小數、`−` 用減號字元 |
 
 ## 7. 永久成長與存檔
 
@@ -361,4 +531,4 @@ bot 與重播也產生同樣的 `SimInput`，所以模擬不知道也不在乎�
   `build-tools/36.1.0`、`platforms/android-36`、`cmdline-tools/latest`、`platform-tools`，
   版本寫在 `tools/lib/common.sh`。CI 用 `sdkmanager` 安裝；無法連到 `dl.google.com` 的環境，
   `tools/export_android.sh` 改用系統的 `apksigner` 與 `adb`（見該腳本開頭說明）。
-- 匯出後 `tools/export_android.sh` 會讀 APK 的 manifest，套件名稱不符或要求任何權限即失敗。
+- 匯出後 `tools/export_android.sh` 會讀 APK 的 manifest，套件名稱不符或要求 `VIBRATE` 以外的權限即失敗（D18）。

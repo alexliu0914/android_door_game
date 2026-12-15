@@ -9,8 +9,10 @@
 	"squad": {
 		"unit": "rifle",
 		"start_soldiers": 1,
-		"formation_columns": 16,
-		"formation_spacing": 0.5
+		"formation_spacing": 0.5,
+		"formation_aspect": 2.0,
+		"formation_max_width_ratio": 0.8,
+		"formation_move_speed": 4.0
 	},
 	"spawner": {
 		"enemy": "dummy",
@@ -21,6 +23,9 @@
 		"batch_growth": 0,
 		"max_batch": 1,
 		"aim_spread": 0.0
+	},
+	"volley": {
+		"merge_threshold": 3
 	},
 	"stress": {
 		"soldiers": 40,

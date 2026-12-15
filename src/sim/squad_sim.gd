@@ -1,33 +1,23 @@
 class_name SquadSim
 extends RefCounted
-## Step 2: squad movement inside the lane and a fixed block formation (automatic formation is
-## P2-4). Rebuilds the soldier grid for EnemySim's contact queries.
-
-
-## Places n soldiers in rows of formation_columns, front row at z = 0, rows centred on the
-## squad. Soldiers beyond SoldierStore.CAPACITY go to the reserve.
-static func deploy(s: SimState, type: int, n: int) -> void:
-	var placed := mini(n, SoldierStore.CAPACITY - s.soldiers.count)
-	s.reserve += n - placed
-	var columns := s.battle.formation_columns
-	var spacing := s.battle.formation_spacing
-	var hp := s.registry.units[type].hp
-	for i in placed:
-		var row := i / columns
-		var in_row := mini(columns, placed - row * columns)
-		var off_x := (i - row * columns - (in_row - 1) * 0.5) * spacing
-		var off_z := row * spacing
-		s.soldiers.add(type, s.squad_x + off_x, off_z, off_x, off_z, hp)
+## Step 2: squad movement inside the lane and the automatic formation (Formation). Rebuilds the
+## soldier grid for EnemySim's contact queries.
 
 
 static func run(s: SimState, input: SimInput) -> void:
+	if s.formation_dirty:
+		Formation.relayout(s, s.soldiers.count)
+	Formation.walk(s)
 	var so := s.soldiers
 	var n := so.count
 	var off_x := so.offset_x
 	var off_z := so.offset_z
+	# The wider of the slots and where soldiers stand now: slots alone would let a shrinking
+	# formation's outer soldiers, still walking in, past the wall; positions alone would tighten
+	# the clamp step by step while a growing formation walks out.
+	var extent := s.formation_extent
 	var types := so.type_id
 	var radius := s.unit_radius
-	var extent := 0.0
 	for i in n:
 		extent = maxf(extent, absf(off_x[i]) + radius[types[i]])
 	var limit := maxf(s.half_lane() - extent, 0.0)

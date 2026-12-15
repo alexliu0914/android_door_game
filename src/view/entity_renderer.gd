@@ -6,6 +6,8 @@ extends MultiMeshInstance3D
 ## first value is the hit flash read by assets/shaders/unit_flash.gdshader.
 
 const STRIDE := 16
+## Largest scale of a merged bullet, so a huge volley stays a bullet and not a wall.
+const MAX_HEAVY := 3.0
 
 var _buffer := PackedFloat32Array()
 var _capacity: int = 0
@@ -37,7 +39,12 @@ func setup(mesh_resource: Mesh, color: Color, capacity: int, height: float, glow
 		_buffer[o + 10] = 1.0
 
 
-## flash may be empty, meaning no instance flashes.
+func set_flash_color(color: Color) -> void:
+	(material_override as ShaderMaterial).set_shader_parameter("flash_color", color)
+
+
+## flash and counts may be empty, meaning no instance flashes and none is heavy. counts is how
+## many shots an instance stands for: a merged bullet is drawn thicker and longer by sqrt(count).
 func draw(
 	n: int,
 	x: PackedFloat32Array,
@@ -45,11 +52,13 @@ func draw(
 	px: PackedFloat32Array,
 	pz: PackedFloat32Array,
 	alpha: float,
-	flash: PackedFloat32Array
+	flash: PackedFloat32Array,
+	counts: PackedInt32Array = PackedInt32Array()
 ) -> void:
 	var count := mini(n, _capacity)
 	var buf := _buffer
 	var has_flash := not flash.is_empty()
+	var has_counts := not counts.is_empty()
 	var y := _height
 	for i in count:
 		var o := i * STRIDE
@@ -57,5 +66,10 @@ func draw(
 		buf[o + 7] = y
 		buf[o + 11] = lerpf(pz[i], z[i], alpha)
 		buf[o + 12] = flash[i] if has_flash else 0.0
+		if has_counts:
+			var heavy := clampf(sqrt(float(counts[i])), 1.0, MAX_HEAVY)
+			buf[o] = heavy
+			buf[o + 5] = heavy
+			buf[o + 10] = 1.0 + (heavy - 1.0) * 0.8
 	multimesh.buffer = buf
 	multimesh.visible_instance_count = count

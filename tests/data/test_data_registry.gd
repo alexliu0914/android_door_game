@@ -67,6 +67,23 @@ func test_value_above_store_capacity_is_rejected() -> void:
 	_assert_rejected(docs, "battle.json: stress.soldiers: must be <= 300")
 
 
+func test_volley_threshold_is_loaded_from_battle_json() -> void:
+	var registry := DataRegistry.load_dir()
+	assert_eq(registry.battle.merge_threshold, 3)
+
+
+func test_volley_threshold_below_one_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["volley"]["merge_threshold"] = 0
+	_assert_rejected(docs, "battle.json: volley.merge_threshold: must be >= 1")
+
+
+func test_volley_threshold_above_store_capacity_is_rejected() -> void:
+	var docs := _real_docs()
+	docs["battle"]["volley"]["merge_threshold"] = 1501
+	_assert_rejected(docs, "battle.json: volley.merge_threshold: must be <= 1500")
+
+
 func test_duplicate_id_is_rejected() -> void:
 	var docs := _real_docs()
 	var units := docs["units"]["units"] as Array
@@ -84,22 +101,6 @@ func test_bad_id_format_is_rejected() -> void:
 	var docs := _real_docs()
 	docs["units"]["units"][0]["id"] = "Assault Guy"
 	_assert_rejected(docs, "units.json: units[0].id: expected an id")
-
-
-func test_starting_formation_deeper_than_despawn_line_is_rejected() -> void:
-	var docs := _real_docs()
-	docs["battle"]["squad"]["start_soldiers"] = 300
-	docs["battle"]["squad"]["formation_columns"] = 4
-	docs["battle"]["stress"]["soldiers"] = 1
-	_assert_rejected(
-		docs, "battle.json: arena.despawn_z: must lie behind the deepest formation row"
-	)
-
-
-func test_formation_wider_than_lane_is_rejected() -> void:
-	var docs := _real_docs()
-	docs["battle"]["squad"]["formation_columns"] = 40
-	_assert_rejected(docs, "battle.json: squad.formation_columns: a full row is")
 
 
 func test_every_error_is_reported_at_once() -> void:
