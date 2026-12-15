@@ -108,7 +108,8 @@ func test_every_gate_is_drawn_with_its_text() -> void:
 		assert_eq(slots[i].value_label.text, GateText.value_text(kind, w.gate_value[i]))
 		var unit := w.gate_unit[i]
 		var unit_label := w.unit_label(unit) if unit >= 0 else ""
-		var caption := GateText.caption_text(kind, w.gate_is_growth[i], unit_label)
+		var sealed := w.gate_seal_hp[i] > 0.0
+		var caption := GateText.caption_text(kind, w.gate_is_growth[i], unit_label, sealed)
 		assert_eq(slots[i].caption_label.text, caption)
 		assert_eq(slots[i].caption_label.visible, not caption.is_empty())
 		var centre := (w.gate_x_min[i] + w.gate_x_max[i]) * 0.5
