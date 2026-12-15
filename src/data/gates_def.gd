@@ -34,6 +34,10 @@ var effect_cap := PackedFloat32Array()
 var multiply_plain_max: float
 var range_amount: float
 var range_value: float
+## Unit ids a unit gate may add (effects.unit.units) and, once DataRegistry resolved them, their
+## type indices.
+var unit_gate_ids := PackedStringArray()
+var unit_gate_types := PackedInt32Array()
 
 
 static func from_dict(d: Dictionary) -> GatesDef:
@@ -70,7 +74,7 @@ func bonus_cap(kind: GateEffect.Kind) -> float:
 
 
 func _read_effects(effects: Dictionary) -> void:
-	for key: String in ["count", "multiply", "atk", "spd", "range"]:
+	for key: String in ["count", "multiply", "atk", "spd", "range", "unit"]:
 		var e := effects[key] as Dictionary
 		effect_weight.append(e["weight"])
 		effect_round.append(e["round"])
@@ -78,3 +82,5 @@ func _read_effects(effects: Dictionary) -> void:
 	multiply_plain_max = effects["multiply"]["plain_max"]
 	range_amount = effects["range"]["amount"]
 	range_value = effects["range"]["v"]
+	for id: String in effects["unit"]["units"]:
+		unit_gate_ids.append(id)

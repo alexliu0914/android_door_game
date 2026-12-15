@@ -20,6 +20,8 @@ class Army:
 	var atk_bonus: float
 	var spd_bonus: float
 	var range_bonus: float
+	## Base DPS of one soldier of the unit a UNIT gate adds (set per gate by the generator).
+	var gate_unit_dps: float
 
 	func bonus(kind: GateEffect.Kind) -> float:
 		match kind:
@@ -37,11 +39,13 @@ static func remaining_cap(def: GatesDef, kind: GateEffect.Kind, army: Army) -> f
 	return def.effect_cap[kind] - army.bonus(kind)
 
 
-## An effect may be drawn unless it is a bonus with less room left than one rounding step, or a
-## multiply whose smallest useful factor is above plain_max.
+## An effect may be drawn unless it is a bonus with less room left than one rounding step, a
+## multiply whose smallest useful factor is above plain_max, or a unit gate with no unit to add.
 static func is_available(def: GatesDef, kind: GateEffect.Kind, army: Army) -> bool:
 	if kind == GateEffect.Kind.MULTIPLY:
 		return min_multiply(def, army) <= def.multiply_plain_max + EPSILON
+	if kind == GateEffect.Kind.UNIT:
+		return not def.unit_gate_types.is_empty()
 	return remaining_cap(def, kind, army) + EPSILON >= def.effect_round[kind]
 
 
@@ -67,6 +71,8 @@ static func raw_amount(def: GatesDef, kind: GateEffect.Kind, v: float, army: Arm
 	match kind:
 		GateEffect.Kind.COUNT:
 			return float(roundi(v * _count_ratio(army)))
+		GateEffect.Kind.UNIT:
+			return float(roundi(v * _unit_ratio(army)))
 		GateEffect.Kind.MULTIPLY:
 			return snappedf(1.0 + v, step)
 		GateEffect.Kind.RANGE:
@@ -83,6 +89,13 @@ static func _count_ratio(army: Army) -> float:
 	return army.field_dps / army.unit_dps
 
 
+## Soldiers of the gate's unit per unit of v: the field's DPS in that unit's soldiers.
+static func _unit_ratio(army: Army) -> float:
+	if army.gate_unit_dps <= 0.0:
+		return float(army.total_soldiers)
+	return army.field_dps / army.gate_unit_dps
+
+
 ## The amount of a plain (single level) gate: at least one rounding step of effect, at least one
 ## soldier, a negative COUNT at least -1, plain multiplies below plain_max, bonuses within the cap.
 static func plain_amount(def: GatesDef, kind: GateEffect.Kind, v: float, army: Army) -> float:
@@ -91,6 +104,8 @@ static func plain_amount(def: GatesDef, kind: GateEffect.Kind, v: float, army: A
 	match kind:
 		GateEffect.Kind.COUNT:
 			return minf(amount, -1.0) if v < 0.0 else maxf(amount, 1.0)
+		GateEffect.Kind.UNIT:
+			return maxf(amount, 1.0)
 		GateEffect.Kind.MULTIPLY:
 			return clampf(maxf(amount, min_multiply(def, army)), 1.0 + step, def.multiply_plain_max)
 		GateEffect.Kind.RANGE:
@@ -150,6 +165,8 @@ static func _ladder_level(def: GatesDef, kind: GateEffect.Kind, v: float, army: 
 			if v > 0.0:
 				return maxf(amount, 1.0)
 			return minf(amount, -1.0) if v < 0.0 else 0.0
+		GateEffect.Kind.UNIT:
+			return maxf(amount, 1.0)
 		GateEffect.Kind.MULTIPLY:
 			return maxf(amount, 1.0 + step)
 		_:

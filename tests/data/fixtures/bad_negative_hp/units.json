@@ -12,7 +12,9 @@
 			"row_priority": 3,
 			"radius": 0.2,
 			"projectile_speed": 30.0,
-			"projectile_radius": 0.1
+			"projectile_radius": 0.1,
+			"spread_deg": 0.0,
+			"label": "RIFLE"
 		}
 	]
 }

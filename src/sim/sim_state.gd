@@ -4,6 +4,9 @@ extends RefCounted
 ## see SimWorld's read-only properties instead.
 
 const DT := 1.0 / 60.0
+## Most shots one volley can have (units.schema.json shots max): the pellet axis of the volley
+## table and of unit_drift.
+const MAX_SHOTS := 16
 
 var registry: DataRegistry
 var battle: BattleDef
@@ -77,7 +80,8 @@ var projectile_entry := PackedFloat32Array()
 var eating_gates := PackedInt32Array()
 var eating_count: int = 0
 
-## WeaponSim volley scratch, one entry per (unit type, enemy grid column) cell. A cell is live
+## WeaponSim volley scratch, one entry per (unit type, pellet, enemy grid column) cell; pellet
+## is the shot's place in a fan (0 for every shot of a unit without spread). A cell is live
 ## for this step when its stamp equals volley_epoch, so nothing needs clearing between steps.
 ## Shots fired into the cell so far, and the projectile index of its last bullet.
 var volley_stamp := PackedInt32Array()
@@ -104,6 +108,10 @@ var unit_shots := PackedInt32Array()
 var unit_row_priority := PackedInt32Array()
 var unit_projectile_speed := PackedFloat32Array()
 var unit_projectile_radius := PackedFloat32Array()
+## Per (unit type, pellet): sideways drift of that pellet of a volley, tan of its angle in the fan.
+var unit_drift := PackedFloat32Array()
+## Per unit type: 1 if its volley fans out (each pellet has its own volley cell), else 0.
+var unit_fans := PackedInt32Array()
 var enemy_radius := PackedFloat32Array()
 ## Metres an enemy of each type advances in one step: (speed + scroll) x DT.
 var enemy_step := PackedFloat32Array()
@@ -140,7 +148,7 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	projectile_cells.resize(ProjectileStore.CAPACITY * 4)
 	eating_gates.resize(GateStore.CAPACITY)
 	reserve_by_type.resize(registry.units.size())
-	var volley_cells := registry.units.size() * enemy_grid.columns
+	var volley_cells := registry.units.size() * MAX_SHOTS * enemy_grid.columns
 	volley_stamp.resize(volley_cells)
 	volley_shots.resize(volley_cells)
 	volley_last.resize(volley_cells)
@@ -167,6 +175,14 @@ func set_scroll_speed(speed: float) -> void:
 		enemy_step[i] = (registry.enemies[i].speed + speed) * DT
 
 
+## Pellet k of a volley of `shots` spreads evenly from -spread/2 to +spread/2.
+static func _pellet_drift(def: UnitDef, k: int) -> float:
+	if def.shots <= 1 or def.spread_deg <= 0.0 or k >= def.shots:
+		return 0.0
+	var angle := -def.spread_deg * 0.5 + k * def.spread_deg / float(def.shots - 1)
+	return tan(deg_to_rad(angle))
+
+
 func _cache_definitions() -> void:
 	for def in registry.units:
 		unit_radius.append(def.radius)
@@ -178,6 +194,9 @@ func _cache_definitions() -> void:
 		unit_row_priority.append(def.row_priority)
 		unit_projectile_speed.append(def.projectile_speed)
 		unit_projectile_radius.append(def.projectile_radius)
+		unit_fans.append(1 if def.spread_deg > 0.0 and def.shots > 1 else 0)
+		for k in MAX_SHOTS:
+			unit_drift.append(_pellet_drift(def, k))
 		max_unit_radius = maxf(max_unit_radius, def.radius)
 		max_projectile_radius = maxf(max_projectile_radius, def.projectile_radius)
 	for def in registry.enemies:

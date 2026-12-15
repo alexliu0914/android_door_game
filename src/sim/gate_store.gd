@@ -11,6 +11,8 @@ var count: int = 0
 ## Which gate row it belongs to; a row yields exactly one gate when passed.
 var row := PackedInt32Array()
 var effect := PackedInt32Array()
+## Unit type a UNIT gate adds; -1 for every other gate.
+var unit := PackedInt32Array()
 var x_min := PackedFloat32Array()
 var x_max := PackedFloat32Array()
 var z := PackedFloat32Array()
@@ -49,6 +51,7 @@ func add(
 	var i := count
 	row[i] = p_row
 	effect[i] = kind
+	unit[i] = -1
 	x_min[i] = x0
 	x_max[i] = x1
 	z[i] = gz
@@ -68,6 +71,7 @@ func remove(i: int) -> void:
 	if i != last:
 		row[i] = row[last]
 		effect[i] = effect[last]
+		unit[i] = unit[last]
 		x_min[i] = x_min[last]
 		x_max[i] = x_max[last]
 		z[i] = z[last]
@@ -96,4 +100,4 @@ func can_grow(i: int) -> bool:
 
 
 func arrays() -> Array:
-	return [row, effect, x_min, x_max, z, prev_z, base, step, levels, level, level_hp, damage]
+	return [row, effect, unit, x_min, x_max, z, prev_z, base, step, levels, level, level_hp, damage]

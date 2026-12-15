@@ -187,6 +187,10 @@ var gate_value: PackedFloat32Array:
 		for i in gate_count:
 			out.append(_state.gates.value(i))
 		return out
+## Unit type each UNIT gate adds; -1 for other gates.
+var gate_unit: PackedInt32Array:
+	get:
+		return _state.gates.unit.slice(0, gate_count)
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []
@@ -245,6 +249,11 @@ func step(input: SimInput) -> void:
 	if s.config.mode == RunConfig.Mode.STRESS:
 		StressSim.run(s)
 	s.scroll_distance += s.scroll_speed * DT
+
+
+## English name of a unit type for 3D labels ("SHOTGUN").
+func unit_label(type: int) -> String:
+	return _state.registry.units[type].label
 
 
 func state_hash() -> int:

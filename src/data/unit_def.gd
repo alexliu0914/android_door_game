@@ -14,6 +14,10 @@ var row_priority: int
 var radius: float
 var projectile_speed: float
 var projectile_radius: float
+## Total angle in degrees a multi-shot volley fans out over; 0 fires every shot straight ahead.
+var spread_deg: float
+## English name for 3D labels such as unit gates (Label3D has no CJK font).
+var label: String
 
 
 static func from_dict(d: Dictionary) -> UnitDef:
@@ -30,4 +34,6 @@ static func from_dict(d: Dictionary) -> UnitDef:
 	def.radius = d["radius"]
 	def.projectile_speed = d["projectile_speed"]
 	def.projectile_radius = d["projectile_radius"]
+	def.spread_deg = d["spread_deg"]
+	def.label = d["label"]
 	return def

@@ -40,6 +40,10 @@
 P1 在 `data/units.json` 多了三個欄位：碰撞半徑 `radius`（普通步兵 0.2 m）、子彈速度
 `projectile_speed`（30 m/s）、子彈半徑 `projectile_radius`（0.1 m）。其他兵種在 P3、P4 加入時再定。
 
+P3 加入霰彈兵（`shotgun`），數值照上表；`radius`、`projectile_speed`、`projectile_radius` 與普通步兵相同（0.2 m、30 m/s、0.1 m）。
+新增兩個欄位：`spread_deg`（扇形總角度：霰彈兵 30，單發兵種 0）與 `label`（門上的英文兵種名：`RIFLE`、`SHOTGUN`）。
+5 發子彈平均分布在 −15°、−7.5°、0°、7.5°、15°，射程以往前的距離計算（9 m），所以最外側的子彈在射程盡頭偏離中線約 2.4 m。
+
 ## 4. 敵人初始值
 
 血量為基礎值，實際血量 = 基礎值 × 關卡的 `hp_scale(p)`（見第 6 節）。
@@ -133,6 +137,7 @@ budget(i) = base_budget × budget_curve(p)      p = 關卡進度 0..1
 | `effects.multiply.plain_max` | 1.9 | 非成長門的倍率上限（×2 以上只出現在成長門） |
 | `effects.atk/spd/range.cap` | 4.0／2.0／0.5 | 第 5.4 節的加成上限 |
 | `effects.range.amount`／`v` | 0.2／0.2 | RANGE 門每扇 +20%，固定估值 0.2 |
+| `effects.unit.weight`／`round`／`units`（P3） | 0.8／1／`["shotgun"]` | 兵種門的權重與可加入的兵種；人數 `N = round(v × 場上基礎 DPS ÷ 該兵種 DPS)`，至少 1，可做成成長門 |
 | `volley.merge_threshold`（`battle.json`） | 3 | 同一兵種、同一欄、同一步內的前 3 發各自產生子彈，之後的併入該格本步最後一發（傷害相加）。範圍 1～1500（子彈容量）；調大只會讓子彈更多、不會改變總傷害，調小會讓密集隊形的子彈變少。合併的子彈一次命中，護甲只扣一次，所以對高護甲敵人的有效傷害略高於不合併 |
 
 隊形（`battle.json` 的 `squad`）：`formation_spacing` 0.5 m、`formation_aspect` 2.0（欄數 ÷ 排數）、

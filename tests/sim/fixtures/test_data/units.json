@@ -12,7 +12,9 @@
 			"row_priority": 3,
 			"radius": 0.2,
 			"projectile_speed": 20.0,
-			"projectile_radius": 0.1
+			"projectile_radius": 0.1,
+			"spread_deg": 0.0,
+			"label": "RIFLE"
 		},
 		{
 			"id": "guard",
@@ -26,7 +28,9 @@
 			"row_priority": 1,
 			"radius": 0.2,
 			"projectile_speed": 20.0,
-			"projectile_radius": 0.1
+			"projectile_radius": 0.1,
+			"spread_deg": 0.0,
+			"label": "GUARD"
 		},
 		{
 			"id": "heavy",
@@ -40,7 +44,25 @@
 			"row_priority": 4,
 			"radius": 0.2,
 			"projectile_speed": 20.0,
-			"projectile_radius": 0.1
+			"projectile_radius": 0.1,
+			"spread_deg": 0.0,
+			"label": "HEAVY"
+		},
+		{
+			"id": "scatter",
+			"name": "test scatter",
+			"hp": 150,
+			"damage": 4,
+			"shots": 5,
+			"fire_rate": 1.0,
+			"range": 6.0,
+			"power_cost": 2.0,
+			"row_priority": 2,
+			"radius": 0.2,
+			"projectile_speed": 20.0,
+			"projectile_radius": 0.1,
+			"spread_deg": 30.0,
+			"label": "SCATTER"
 		}
 	]
 }

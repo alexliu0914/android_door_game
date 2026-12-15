@@ -19,6 +19,8 @@ var damage := PackedFloat32Array()
 var travel_left := PackedFloat32Array()
 ## Shots this bullet stands for: 1, or more after volley merging (damage is already summed).
 var visual_count := PackedInt32Array()
+## Sideways metres per metre flown along -z: tan of the pellet's angle in a fan, 0 when straight.
+var drift := PackedFloat32Array()
 
 
 func _init() -> void:
@@ -26,7 +28,16 @@ func _init() -> void:
 		array.resize(CAPACITY)
 
 
-func add(type: int, x: float, z: float, spd: float, rad: float, dmg: float, reach: float) -> int:
+func add(
+	type: int,
+	x: float,
+	z: float,
+	spd: float,
+	rad: float,
+	dmg: float,
+	reach: float,
+	p_drift: float = 0.0
+) -> int:
 	if count >= CAPACITY:
 		return -1
 	var i := count
@@ -40,6 +51,7 @@ func add(type: int, x: float, z: float, spd: float, rad: float, dmg: float, reac
 	damage[i] = dmg
 	travel_left[i] = reach
 	visual_count[i] = 1
+	drift[i] = p_drift
 	count += 1
 	return i
 
@@ -57,8 +69,21 @@ func remove(i: int) -> void:
 		damage[i] = damage[last]
 		travel_left[i] = travel_left[last]
 		visual_count[i] = visual_count[last]
+		drift[i] = drift[last]
 	count = last
 
 
 func arrays() -> Array:
-	return [type_id, pos_x, pos_z, prev_x, prev_z, speed, radius, damage, travel_left, visual_count]
+	return [
+		type_id,
+		pos_x,
+		pos_z,
+		prev_x,
+		prev_z,
+		speed,
+		radius,
+		damage,
+		travel_left,
+		visual_count,
+		drift
+	]

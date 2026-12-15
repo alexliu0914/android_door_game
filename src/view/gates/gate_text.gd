@@ -17,17 +17,20 @@ const GROWTH_CAPTION := "SHOOT UP"
 
 static func value_text(kind: int, value: float) -> String:
 	match kind:
-		GateEffect.Kind.COUNT:
+		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
 			return TextFormat.signed_count(value)
 		GateEffect.Kind.MULTIPLY:
 			return "×" + TextFormat.trim(value)
 	return "+" + TextFormat.percent(value)
 
 
-static func caption_text(kind: int, growth: bool) -> String:
+## unit_label names the unit a UNIT gate adds ("SHOTGUN"); other gates ignore it.
+static func caption_text(kind: int, growth: bool, unit_label: String = "") -> String:
 	var parts: PackedStringArray = []
 	if BONUS_NAMES.has(kind):
 		parts.append(BONUS_NAMES[kind])
+	if kind == GateEffect.Kind.UNIT:
+		parts.append(unit_label)
 	if growth:
 		parts.append(GROWTH_CAPTION)
 	return " ".join(parts)

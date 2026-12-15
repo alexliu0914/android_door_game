@@ -169,6 +169,7 @@ static func _resolve(s: SimState) -> void:
 	var ppx := p.prev_x
 	var ppz := p.prev_z
 	var travel := p.travel_left
+	var drift := p.drift
 	var targets := s.projectile_target
 	var ehp := s.enemies.hp
 	var dt := SimState.DT
@@ -196,6 +197,8 @@ static func _resolve(s: SimState) -> void:
 			p.remove(i)
 		else:
 			pz[i] = z - step
+			# A fan pellet drifts sideways; this step's hit test used its x at the step's start.
+			px[i] = x + drift[i] * step
 			travel[i] -= step
 		i -= 1
 

@@ -21,6 +21,9 @@ const POP_SCALE := 0.3
 
 var value_label: Label3D
 var caption_label: Label3D
+## Name of the unit a UNIT gate adds, set before show_gate.
+var unit_label: String = ""
+var _shown_unit_label: String = ""
 
 var _panel: MeshInstance3D
 var _material: ShaderMaterial
@@ -65,7 +68,13 @@ func show_gate(
 		or GateText.is_positive(kind, value) != GateText.is_positive(_kind, _value)
 		or (growth and progress != _progress)
 	)
-	var text_changed := kind != _kind or value != _value or growth != _growth or width != _width
+	var text_changed := (
+		kind != _kind
+		or value != _value
+		or growth != _growth
+		or width != _width
+		or unit_label != _shown_unit_label
+	)
 	_kind = kind
 	_value = value
 	_growth = growth
@@ -105,7 +114,8 @@ func _apply_text() -> void:
 	var value := GateText.value_text(_kind, _value)
 	value_label.text = value
 	value_label.pixel_size = _pixel_size(value.length(), MAX_EM)
-	var caption := GateText.caption_text(_kind, _growth)
+	_shown_unit_label = unit_label
+	var caption := GateText.caption_text(_kind, _growth, unit_label)
 	caption_label.text = caption
 	caption_label.visible = not caption.is_empty()
 	caption_label.pixel_size = _pixel_size(caption.length(), MAX_EM * 0.6)

@@ -8,7 +8,7 @@ const BAD_DIR := "res://tests/data/fixtures/bad_negative_hp"
 func test_real_data_is_valid() -> void:
 	var registry := DataRegistry.load_dir()
 	assert_eq(registry.errors, PackedStringArray())
-	assert_eq(registry.units.size(), 1)
+	assert_eq(registry.units.size(), 2)
 	assert_eq(registry.enemies.size(), 1)
 
 
@@ -18,6 +18,21 @@ func test_real_data_matches_game_balance_tables() -> void:
 	assert_eq(
 		[assault.hp, assault.damage, assault.fire_rate, assault.attack_range],
 		[100.0, 10.0, 3.0, 18.0]
+	)
+	var shotgun := registry.units[registry.unit_index("shotgun")]
+	assert_eq(
+		[
+			shotgun.hp,
+			shotgun.damage,
+			shotgun.shots,
+			shotgun.fire_rate,
+			shotgun.attack_range,
+			shotgun.power_cost,
+			shotgun.row_priority,
+			shotgun.spread_deg,
+		],
+		[150.0, 8.0, 5, 1.5, 9.0, 2.0, 2, 30.0],
+		"GAME_BALANCE.md 3: shotgun"
 	)
 	var grunt := registry.enemies[registry.enemy_index("grunt")]
 	assert_eq([grunt.hp, grunt.speed, grunt.armor, grunt.melee_dps], [30.0, 3.0, 0.0, 20.0])
@@ -90,7 +105,7 @@ func test_duplicate_id_is_rejected() -> void:
 	var docs := _real_docs()
 	var units := docs["units"]["units"] as Array
 	units.append((units[0] as Dictionary).duplicate())
-	_assert_rejected(docs, "units.json: units[1].id: duplicate id 'assault'")
+	_assert_rejected(docs, "units.json: units[%d].id: duplicate id 'assault'" % (units.size() - 1))
 
 
 func test_unknown_reference_is_rejected() -> void:

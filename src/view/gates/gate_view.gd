@@ -29,7 +29,9 @@ func render(w: SimWorld, alpha: float) -> void:
 	var values := w.gate_value
 	var growth := w.gate_is_growth
 	var progress := w.gate_progress
+	var units := w.gate_unit
 	for i in n:
+		_slots[i].unit_label = w.unit_label(units[i]) if units[i] >= 0 else ""
 		_slots[i].show_gate(
 			rows[i],
 			kinds[i],

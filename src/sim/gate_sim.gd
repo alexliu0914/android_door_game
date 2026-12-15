@@ -121,7 +121,7 @@ static func _apply(s: SimState, i: int) -> void:
 	# fractional values are snapped back to their step. COUNT is generated as whole soldiers, not
 	# in steps, so it is only rounded to the nearest soldier.
 	var value := g.value(i)
-	if g.effect[i] == GateEffect.Kind.COUNT:
+	if g.effect[i] == GateEffect.Kind.COUNT or g.effect[i] == GateEffect.Kind.UNIT:
 		value = roundf(value)
 	else:
 		value = snappedf(value, s.registry.gates.effect_round[g.effect[i]])
@@ -131,6 +131,8 @@ static func _apply(s: SimState, i: int) -> void:
 				ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(value))
 			elif value < 0.0:
 				ArmyOps.remove_soldiers(s, roundi(-value))
+		GateEffect.Kind.UNIT:
+			ArmyOps.add_soldiers(s, g.unit[i], roundi(value))
 		GateEffect.Kind.MULTIPLY:
 			ArmyOps.multiply(s, value)
 		var kind:

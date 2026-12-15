@@ -115,6 +115,11 @@ func _build(docs: Dictionary) -> void:
 		battle = BattleDef.from_dict(battle_doc, unit, enemy)
 		_check_battle_rules()
 	gates = GatesDef.from_dict(docs["gates"] as Dictionary)
+	for k in gates.unit_gate_ids.size():
+		var type := unit_index(gates.unit_gate_ids[k])
+		if type < 0:
+			errors.append("gates.json: effects.unit.units[%d]: no such id in units.json" % k)
+		gates.unit_gate_types.append(type)
 	_check_gates_rules()
 	for d: Dictionary in docs["bosses"]["bosses"]:
 		bosses.append(BossDef.from_dict(d))

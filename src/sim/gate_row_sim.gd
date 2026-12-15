@@ -32,9 +32,17 @@ static func army_figures(s: SimState) -> GateValues.Army:
 
 
 static func spawn_row(s: SimState) -> void:
+	_place_row(s, _plan_row(s))
+	s.gate_rows_spawned += 1
+
+
+## Draws everything about the next row, in a fixed order so the random sequence only depends on
+## what was drawn before.
+static func _plan_row(s: SimState) -> RowPlan:
 	var def := s.registry.gates
 	var budget := row_budget(def, s.progress())
 	var army := army_figures(s)
+	var plan := RowPlan.new()
 	# A row never holds more gates than there are distinct effects left to draw (capped bonuses
 	# drop out), so no effect repeats. The draw comes first so the random sequence is unchanged.
 	var n := mini(s.rng.range_int(GATE, def.min_gates, def.max_gates), _drawable_count(def, army))
@@ -43,33 +51,51 @@ static func spawn_row(s: SimState) -> void:
 	# A negative gate needs a non-negative neighbour to dodge to; a lone gate is never negative.
 	if s.rng.next_float(GATE) < def.negative_chance and n >= 2:
 		negative = s.rng.range_int(GATE, 0, n - 1)
-	var kinds := _draw_effects(s, def, army, n, negative)
+	plan.kinds = _draw_effects(s, def, army, n, negative)
+	plan.units = _draw_units(s, def, plan.kinds)
 	var best := _draw_best(s, n, negative)
-	var amounts := PackedFloat32Array()
-	amounts.resize(n)
+	plan.amounts.resize(n)
 	for i in n:
 		var v := _gate_v(s, def, budget, i, best, negative)
-		amounts[i] = GateValues.plain_amount(def, kinds[i] as GateEffect.Kind, v, army)
-	var grown := _try_growth(s, def, budget, army, kinds, negative)
+		_aim_army_at(s, army, plan.units[i])
+		plan.amounts[i] = GateValues.plain_amount(def, plan.kinds[i] as GateEffect.Kind, v, army)
+	plan.grown = _try_growth(s, def, budget, army, plan, negative)
+	return plan
+
+
+static func _place_row(s: SimState, plan: RowPlan) -> void:
+	var n := plan.kinds.size()
 	var width := s.battle.lane_width / float(n)
+	var row := s.gate_rows_spawned
+	var z := s.battle.spawn_z
 	for i in n:
 		var x0 := -s.half_lane() + width * i
-		if i == grown.index:
-			var l := grown.ladder
-			s.gates.add(
-				s.gate_rows_spawned,
-				kinds[i],
-				x0,
-				x0 + width,
-				s.battle.spawn_z,
-				l.base,
-				l.step,
-				l.levels,
-				level_hp(s)
+		var gate: int
+		if i == plan.grown.index:
+			var l := plan.grown.ladder
+			gate = s.gates.add(
+				row, plan.kinds[i], x0, x0 + width, z, l.base, l.step, l.levels, level_hp(s)
 			)
 		else:
-			s.gates.add(s.gate_rows_spawned, kinds[i], x0, x0 + width, s.battle.spawn_z, amounts[i])
-	s.gate_rows_spawned += 1
+			gate = s.gates.add(row, plan.kinds[i], x0, x0 + width, z, plan.amounts[i])
+		s.gates.unit[gate] = plan.units[i]
+
+
+## The unit each UNIT gate adds, drawn among effects.unit.units; -1 for other gates.
+static func _draw_units(s: SimState, def: GatesDef, kinds: PackedInt32Array) -> PackedInt32Array:
+	var units := PackedInt32Array()
+	for kind in kinds:
+		var unit := -1
+		if kind == GateEffect.Kind.UNIT:
+			var choices := def.unit_gate_types
+			unit = choices[s.rng.range_int(GATE, 0, choices.size() - 1)]
+		units.append(unit)
+	return units
+
+
+## A UNIT gate's value converts through the DPS of the unit it adds.
+static func _aim_army_at(s: SimState, army: GateValues.Army, unit: int) -> void:
+	army.gate_unit_dps = s.unit_dps[unit] if unit >= 0 else 0.0
 
 
 ## Damage a growth gate made now needs per level: the base damage of one ordinary soldier's
@@ -176,13 +202,9 @@ static func _gate_v(
 ## With growth.chance one non-negative gate that can grow becomes a growth gate. Returns its
 ## index (-1 for none) and ladder.
 static func _try_growth(
-	s: SimState,
-	def: GatesDef,
-	budget: float,
-	army: GateValues.Army,
-	kinds: PackedInt32Array,
-	negative: int
+	s: SimState, def: GatesDef, budget: float, army: GateValues.Army, plan: RowPlan, negative: int
 ) -> GrowthPick:
+	var kinds := plan.kinds
 	var pick := GrowthPick.new()
 	if s.rng.next_float(GATE) >= def.growth_chance:
 		return pick
@@ -198,6 +220,7 @@ static func _try_growth(
 		return pick
 	var index := candidates[s.rng.range_int(GATE, 0, candidates.size() - 1)]
 	var kind := kinds[index] as GateEffect.Kind
+	_aim_army_at(s, army, plan.units[index])
 	var v_start := budget * def.growth_start_ratio
 	if kind == GateEffect.Kind.COUNT:
 		# A lone gate cannot be avoided, so it never starts negative. The roll is drawn either way
@@ -216,3 +239,13 @@ class GrowthPick:
 	extends RefCounted
 	var index: int = -1
 	var ladder: GateValues.Ladder
+
+
+## One row before it is placed: per gate its effect, unit (UNIT gates) and plain amount, and the
+## gate that grows, if any.
+class RowPlan:
+	extends RefCounted
+	var kinds := PackedInt32Array()
+	var units := PackedInt32Array()
+	var amounts := PackedFloat32Array()
+	var grown: GrowthPick
