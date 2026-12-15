@@ -3,6 +3,8 @@ extends Node3D
 ## One pooled gate on screen: a translucent wall with a big value label and a caption. The
 ## view moves it every frame but only touches text and material when something changed, so a
 ## gate costs almost nothing while it scrolls. Growth gates get a gold frame and a progress bar.
+## A sealed gate (P3-8) is a dark steel wall with a bar of the seal's hit points left, until the
+## seal breaks and it looks like the plain gate it became.
 
 const HEIGHT := 3.0
 const FONT_SIZE := 128
@@ -16,6 +18,12 @@ const POSITIVE_EDGE := Color(0.65, 0.88, 1.0)
 const NEGATIVE := Color(1.0, 0.2, 0.2, 0.42)
 const NEGATIVE_EDGE := Color(1.0, 0.65, 0.6)
 const GROWTH_EDGE := Color(1.0, 0.85, 0.25)
+const SEALED := Color(0.16, 0.17, 0.21, 0.8)
+const SEALED_EDGE := Color(0.72, 0.74, 0.8)
+const SEAL_BAR := Color(1.0, 0.45, 0.2)
+const PLAIN_BAR := Color(1.0, 0.85, 0.25)
+## The reward still shows through the seal, dimmed.
+const SEALED_TEXT := Color(0.75, 0.75, 0.8)
 const POP_SECONDS := 0.22
 const POP_SCALE := 0.3
 
@@ -38,6 +46,8 @@ var _value: float = 0.0
 var _growth: bool = false
 var _width: float = 0.0
 var _progress: float = -2.0
+# Seal hit points left as a fraction, or -1 for an open gate.
+var _seal: float = -1.0
 
 
 func _init() -> void:
@@ -53,9 +63,17 @@ func _init() -> void:
 	visible = false
 
 
-## progress, how far up its ladder the gate stands, is only used by growth gates.
+## progress, how far up its ladder the gate stands, is only used by growth gates. seal is the
+## seal's hit points left as a fraction, or -1 when the gate is open.
 func show_gate(
-	row: int, kind: int, value: float, growth: bool, span: Vector2, z: float, progress: float
+	row: int,
+	kind: int,
+	value: float,
+	growth: bool,
+	span: Vector2,
+	z: float,
+	progress: float,
+	seal: float = -1.0
 ) -> void:
 	if row != _row or span.x != _x_min:
 		_row = row
@@ -67,6 +85,7 @@ func show_gate(
 		or growth != _growth
 		or GateText.is_positive(kind, value) != GateText.is_positive(_kind, _value)
 		or (growth and progress != _progress)
+		or seal != _seal
 	)
 	var text_changed := (
 		kind != _kind
@@ -74,12 +93,14 @@ func show_gate(
 		or growth != _growth
 		or width != _width
 		or unit_label != _shown_unit_label
+		or (seal >= 0.0) != (_seal >= 0.0)
 	)
 	_kind = kind
 	_value = value
 	_growth = growth
 	_width = width
 	_progress = progress
+	_seal = seal
 	if look_changed:
 		_apply_look()
 	if text_changed:
@@ -99,15 +120,30 @@ func tick(delta: float) -> void:
 	_material.set_shader_parameter("glow", _pop)
 
 
+## Whether the slot shows a gate that is still sealed.
+func is_sealed() -> bool:
+	return visible and _seal >= 0.0
+
+
 func _apply_look() -> void:
 	var positive := GateText.is_positive(_kind, _value)
+	var sealed := _seal >= 0.0
 	_panel.scale = Vector3(_width, HEIGHT, 1.0)
 	_material.set_shader_parameter("size", Vector2(_width, HEIGHT))
-	_material.set_shader_parameter("tint", POSITIVE if positive else NEGATIVE)
+	var tint := POSITIVE if positive else NEGATIVE
 	var edge := POSITIVE_EDGE if positive else NEGATIVE_EDGE
-	_material.set_shader_parameter("edge_color", GROWTH_EDGE if _growth else edge)
-	_material.set_shader_parameter("border", 0.16 if _growth else 0.07)
-	_material.set_shader_parameter("progress", _progress if _growth else -1.0)
+	var bar := _progress if _growth else -1.0
+	if _growth:
+		edge = GROWTH_EDGE
+	if sealed:
+		tint = SEALED
+		edge = SEALED_EDGE
+		bar = _seal
+	_material.set_shader_parameter("tint", tint)
+	_material.set_shader_parameter("edge_color", edge)
+	_material.set_shader_parameter("border", 0.16 if _growth or sealed else 0.07)
+	_material.set_shader_parameter("progress", bar)
+	_material.set_shader_parameter("bar_color", SEAL_BAR if sealed else PLAIN_BAR)
 
 
 func _apply_text() -> void:
@@ -115,7 +151,9 @@ func _apply_text() -> void:
 	value_label.text = value
 	value_label.pixel_size = _pixel_size(value.length(), MAX_EM)
 	_shown_unit_label = unit_label
-	var caption := GateText.caption_text(_kind, _growth, unit_label)
+	var sealed := _seal >= 0.0
+	value_label.modulate = SEALED_TEXT if sealed else Color.WHITE
+	var caption := GateText.caption_text(_kind, _growth, unit_label, sealed)
 	caption_label.text = caption
 	caption_label.visible = not caption.is_empty()
 	caption_label.pixel_size = _pixel_size(caption.length(), MAX_EM * 0.6)

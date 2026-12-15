@@ -1,8 +1,8 @@
 class_name BattleView
 extends Node3D
-## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, ground
-## markings that scroll with the world, and the pooled effects, sounds and vibration driven by
-## sim events. Reads the world through its public read-only properties only.
+## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, crates
+## and boss, ground markings that scroll with the world, and the pooled effects, sounds and
+## vibration driven by sim events. Reads the world through its public read-only properties only.
 
 const FLASH_SECONDS := 0.05
 ## How long the whole squad flashes after a gate.
@@ -13,6 +13,9 @@ const MARK_SPACING := 4.0
 const MARK_COUNT := 24
 ## Gap between a mark's end and the lane edge.
 const MARK_MARGIN := 0.2
+## The short pause when the boss changes phase (GAME_DESIGN.md 10). Presentation only: the app
+## holds the sim clock, so the same inputs still give the same run.
+const HITSTOP_SECONDS := 0.1
 
 var _world: SimWorld
 var _soldiers: EntityRenderer
@@ -20,6 +23,9 @@ var _enemies: EntityRenderer
 var _projectiles: EntityRenderer
 var _marks: MultiMeshInstance3D
 var _gates: GateView
+var _crates: CrateView
+var _boss: BossView
+var _hitstop_left: float = 0.0
 var _vfx: BattleVfx
 var _particles: KillParticles
 var _sfx: SfxPlayer
@@ -47,6 +53,12 @@ func _ready() -> void:
 	_gates = GateView.new()
 	_gates.name = "Gates"
 	add_child(_gates)
+	_crates = CrateView.new()
+	_crates.name = "Crates"
+	add_child(_crates)
+	_boss = BossView.new()
+	_boss.name = "Boss"
+	add_child(_boss)
 	_vfx = BattleVfx.new()
 	_vfx.name = "Vfx"
 	add_child(_vfx)
@@ -62,6 +74,7 @@ func bind(world: SimWorld) -> void:
 	_world = world
 	_last_shots = world.shots_fired
 	_squad_flash_left = 0.0
+	_hitstop_left = 0.0
 	_camera.reset()
 	_gates.remember(world)
 	(_lane.mesh as PlaneMesh).size.x = world.lane_width
@@ -92,6 +105,8 @@ func render(alpha: float) -> void:
 		w.projectile_visual_count
 	)
 	_gates.render(w, alpha)
+	_crates.render(w, alpha)
+	_boss.render(w, alpha)
 	var scroll := w.scroll_distance + w.scroll_speed * SimWorld.DT * (alpha - 1.0)
 	_marks.position.z = fposmod(scroll, MARK_SPACING)
 
@@ -107,11 +122,18 @@ func consume_events(events: SimEventBuffer, delta: float) -> void:
 	_squad_flash_left = maxf(_squad_flash_left - delta, 0.0)
 	_squad_flash.fill(_squad_flash_left / SQUAD_FLASH_SECONDS if _squad_flash_left > 0.0 else 0.0)
 	_gates.tick(delta)
+	_boss.tick(delta)
+	_hitstop_left = maxf(_hitstop_left - delta, 0.0)
 	_vfx.update(delta)
 	if _world != null:
 		_gates.remember(_world)
 		_follow_camera(delta)
 	_sfx.flush(delta)
+
+
+## True during the short pause of a boss phase change; the app does not advance the sim then.
+func in_hitstop() -> bool:
+	return _hitstop_left > 0.0
 
 
 ## World units per viewport pixel at the squad's depth, so a drag moves the squad as far on
@@ -149,6 +171,48 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_sfx.soldiers_landed()
 		SimEventBuffer.Kind.SOLDIER_LANDED:
 			_vfx.soldier_landed(x, z)
+		_:
+			_on_object_event(events.kind[i], x, z, events.value[i], events.ival[i])
+
+
+## Events of the P3 lane objects and the boss.
+func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) -> void:
+	match kind:
+		SimEventBuffer.Kind.OBJECT_HIT:
+			_vfx.hit(x, z)
+			_boss.hit_at(x, z, _world)
+		SimEventBuffer.Kind.SEAL_BROKEN:
+			_vfx.seal_shatter(_gates.span_of_passed(x, ival), z)
+			_gates.pop_gate_at(x, z)
+			_sfx.play(SfxPlayer.OneShot.SEAL)
+			Haptics.vibrate(Haptics.BREAK)
+		SimEventBuffer.Kind.GATE_SEALED_PASSED:
+			_vfx.dud(_gates.span_of_passed(x, ival), z)
+			_sfx.play(SfxPlayer.OneShot.DULL)
+		SimEventBuffer.Kind.CRATE_BROKEN:
+			_vfx.crate_burst(x, z, CrateSlot.COLORS.get(ival, Color.WHITE))
+			_sfx.play(SfxPlayer.OneShot.CRATE)
+			Haptics.vibrate(Haptics.BREAK)
+		SimEventBuffer.Kind.BOSS_TELEGRAPH:
+			_boss.telegraph_started(value)
+			_sfx.play(SfxPlayer.OneShot.WARNING)
+		SimEventBuffer.Kind.BOSS_CHARGE_HIT:
+			_sfx.play(SfxPlayer.OneShot.BOOM)
+			_camera.shake(0.8 if value > 0.0 else 0.3)
+			if value > 0.0:
+				Haptics.vibrate(Haptics.CHARGE_HIT)
+		SimEventBuffer.Kind.BOSS_PHASE_CHANGED:
+			_hitstop_left = HITSTOP_SECONDS
+			_boss.flash()
+			_camera.shake(1.0)
+			_sfx.play(SfxPlayer.OneShot.BOOM)
+			Haptics.vibrate(Haptics.BOSS_PHASE)
+		SimEventBuffer.Kind.RUN_ENDED:
+			if ival == SimWorld.Phase.WON:
+				_vfx.boss_burst(x, z, _world.boss.width if _world != null else 2.0)
+				_camera.shake(1.0)
+				_sfx.play(SfxPlayer.OneShot.VICTORY)
+				Haptics.vibrate(Haptics.BOSS_DEFEATED)
 
 
 func _gate_passed(x: float, z: float, value: float, kind: int) -> void:

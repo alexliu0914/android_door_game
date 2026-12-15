@@ -12,17 +12,23 @@ const SPARK_CAPACITY := 384
 const SPARK_HITS_PER_FRAME := 12
 const SPARKS_PER_HIT := 2
 const SPARK_LIFE := 0.2
-const SHARD_CAPACITY := 96
+const SHARD_CAPACITY := 128
 const SHARD_COUNT := 16
 const SHARD_LIFE := 0.7
 const PILLAR_CAPACITY := 24
 const PILLARS_PER_FRAME := 10
-const RING_CAPACITY := 4
+const RING_CAPACITY := 8
 const MUZZLE_COLOR := Color(1.0, 0.88, 0.4, 1.0)
 const SPARK_COLOR := Color(1.0, 0.95, 0.6, 1.0)
 const GOOD_COLOR := Color(0.35, 0.65, 1.0, 0.9)
 const BAD_COLOR := Color(1.0, 0.3, 0.25, 0.9)
 const LAND_COLOR := Color(0.6, 0.9, 1.0, 0.55)
+const STEEL_COLOR := Color(0.78, 0.8, 0.88, 0.95)
+const DUD_COLOR := Color(0.45, 0.45, 0.5, 0.7)
+const DUD_SHARDS := 5
+const CRATE_SHARDS := 12
+const BOSS_SHARDS := 48
+const BOSS_COLOR := Color(1.0, 0.8, 0.3, 1.0)
 
 var _muzzle: PopPool
 var _sparks: PopPool
@@ -73,13 +79,42 @@ func hit(x: float, z: float) -> void:
 
 ## The gate between span.x and span.y at z breaks into falling shards.
 func gate_shatter(span: Vector2, z: float, positive: bool) -> void:
-	var color := GOOD_COLOR if positive else BAD_COLOR
-	for k in SHARD_COUNT:
+	_shatter(span, z, GOOD_COLOR if positive else BAD_COLOR, SHARD_COUNT, 0.3)
+
+
+## A seal breaks off its gate in steel-grey shards; the gate itself stays.
+func seal_shatter(span: Vector2, z: float) -> void:
+	_shatter(span, z, STEEL_COLOR, SHARD_COUNT, 0.26)
+	var centre := (span.x + span.y) * 0.5
+	_rings.spawn(Vector3(centre, 1.5, z), Vector3.ZERO, 0.3, Vector2(2.0, 1.0), 2.0, STEEL_COLOR)
+
+
+## A sealed gate passed unbroken: a few dull grey flakes, nothing like a reward.
+func dud(span: Vector2, z: float) -> void:
+	_shatter(span, z, DUD_COLOR, DUD_SHARDS, 0.2)
+
+
+## A supply crate bursts open in the colour of its reward.
+func crate_burst(x: float, z: float, color: Color) -> void:
+	_shatter(Vector2(x - 0.6, x + 0.6), z, color, CRATE_SHARDS, 0.22)
+	_rings.spawn(Vector3(x, 0.4, z), Vector3.ZERO, 0.35, Vector2(1.5, 1.0), 2.5, color)
+
+
+## The boss goes down in a big golden burst.
+func boss_burst(x: float, z: float, width: float) -> void:
+	_shatter(Vector2(x - width, x + width), z, BOSS_COLOR, BOSS_SHARDS, 0.45)
+	for k in 2:
+		var size := Vector2(3.0 + 2.0 * k, 1.0)
+		_rings.spawn(Vector3(x, 0.5 + k, z), Vector3.ZERO, 0.7, size, 3.5, BOSS_COLOR)
+
+
+func _shatter(span: Vector2, z: float, color: Color, count: int, size: float) -> void:
+	var centre := (span.x + span.y) * 0.5
+	for k in count:
 		var x := _rng.randf_range(span.x, span.y)
 		var pos := Vector3(x, _rng.randf_range(0.3, 2.0), z)
-		var centre := (span.x + span.y) * 0.5
 		var v := Vector3((x - centre) * 1.2, _rng.randf_range(2.0, 6.0), _rng.randf_range(1.0, 4.0))
-		_shards.spawn(pos, v, SHARD_LIFE, Vector2(0.3, 0.3), 0.3, color)
+		_shards.spawn(pos, v, SHARD_LIFE, Vector2(size, size), 0.3, color)
 
 
 ## New soldiers drop in: a ring on the squad for the batch...

@@ -40,13 +40,37 @@ func test_placeholder_sounds_are_short_and_not_silent() -> void:
 		SfxBank.gate_good(),
 		SfxBank.gate_bad(),
 		SfxBank.gate_tick(),
-		SfxBank.landing()
+		SfxBank.landing(),
+		SfxBank.crate_break(),
+		SfxBank.seal_break(),
+		SfxBank.dull(),
+		SfxBank.warning(),
+		SfxBank.boom(),
+		SfxBank.victory(),
 	]:
 		assert_between(wav.get_length(), 0.05, 0.3)
 		var loudest := 0
 		for i in range(0, wav.data.size(), 2):
 			loudest = maxi(loudest, absi(wav.data.decode_s16(i)))
 		assert_gt(loudest, 8000)
+
+
+func test_a_burst_of_one_rare_event_plays_its_sound_once() -> void:
+	var sfx := SfxPlayer.new()
+	add_child_autofree(sfx)
+	var players := sfx.find_children("*", "AudioStreamPlayer", false, false)
+	var before := _playing(players)
+	for k in 5:
+		sfx.play(SfxPlayer.OneShot.CRATE)
+	assert_eq(_playing(players) - before, 1)
+
+
+func _playing(players: Array[Node]) -> int:
+	var n := 0
+	for p in players:
+		if (p as AudioStreamPlayer).playing:
+			n += 1
+	return n
 
 
 func test_perf_monitor_measures_after_warmup_and_freezes_result() -> void:

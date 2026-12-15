@@ -80,7 +80,9 @@ func world() -> SimWorld:
 
 
 func _process(delta: float) -> void:
-	_accumulator += minf(delta, MAX_FRAME_DELTA) * game_speed
+	# A boss phase change holds the sim clock for a moment (presentation only, see BattleView).
+	if not _view.in_hitstop():
+		_accumulator += minf(delta, MAX_FRAME_DELTA) * game_speed
 	var steps := 0
 	while _accumulator >= SimWorld.DT and steps < MAX_STEPS_PER_FRAME:
 		_sim_input.lateral = _input.consume_lateral_delta(SimWorld.DT)
@@ -101,7 +103,7 @@ func _process(delta: float) -> void:
 		_accumulator = minf(_accumulator, SimWorld.DT)
 	var t1 := Time.get_ticks_usec()
 	# A finished run no longer steps, so there is nothing to interpolate towards.
-	var running := _world.phase == SimWorld.Phase.RUNNING
+	var running := _world.phase == SimWorld.Phase.RUNNING or _world.phase == SimWorld.Phase.BOSS
 	_view.render(_accumulator / SimWorld.DT if running else 1.0)
 	_events = _world.drain_events(_events)
 	_view.consume_events(_events, delta)
