@@ -82,6 +82,49 @@ func test_big_hits_are_gold_and_larger() -> void:
 	assert_gt(big.pixel_size, normal.pixel_size)
 
 
+func test_a_steady_stream_on_one_target_stays_white() -> void:
+	# Merged hits pile up in one number; the pile is not a big hit.
+	for k in 15:
+		for j in 3:
+			_numbers.add_hit(0.1, -10.0, 10.0)
+		_numbers.flush(0.016)
+	var shown := _shown()
+	assert_eq(shown.size(), 1)
+	assert_eq(shown[0].text, "450")
+	assert_eq(Color(shown[0].modulate, 1.0), DamageNumbers.NORMAL_COLOR)
+
+
+func test_a_heavy_single_hit_in_a_stream_turns_its_number_gold() -> void:
+	# A long fight of steady hits must not raise the bar so far that a real heavy hit stays white.
+	for k in 120:
+		_numbers.add_hit(0.1, -10.0, 10.0)
+		_numbers.flush(0.016)
+	_numbers.add_hit(0.1, -10.0, 100.0)
+	_numbers.flush(0.016)
+	var gold := 0
+	for label in _shown():
+		if Color(label.modulate, 1.0) == DamageNumbers.BIG_COLOR:
+			gold += 1
+	assert_eq(gold, 1, "the number the heavy hit joined")
+
+
+func test_clearing_forgets_what_a_typical_hit_was() -> void:
+	for k in 30:
+		_numbers.add_hit(0.1, -10.0, 1000.0)
+		_numbers.flush(0.1)
+	_numbers.clear()
+	for k in 5:
+		_numbers.add_hit(-6.0 + 2.0 * k, -10.0, 10.0)
+		_numbers.flush(0.016)
+	_numbers.add_hit(6.0, -20.0, 100.0)
+	_numbers.flush(0.016)
+	for label in _shown():
+		if label.text == "100":
+			assert_eq(Color(label.modulate, 1.0), DamageNumbers.BIG_COLOR)
+			return
+	fail_test("the 100 hit is not shown")
+
+
 func test_numbers_fade_away() -> void:
 	_numbers.add_hit(0.0, -10.0, 5.0)
 	_numbers.flush(0.016)

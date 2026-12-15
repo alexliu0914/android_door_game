@@ -56,7 +56,12 @@ var _sum_z := PackedFloat32Array()
 var _hits := PackedInt32Array()
 var _touched := PackedInt32Array()
 var _touched_count: int = 0
+## Typical damage of one hit lately, the bar a hit must clear threefold to be gold.
 var _typical: float = 0.0
+## Heaviest single hit per bucket this frame.
+var _max := PackedFloat32Array()
+## Whether each number has taken a big hit; it stays gold while it floats.
+var _big := PackedByteArray()
 
 
 func _ready() -> void:
@@ -80,8 +85,9 @@ func _ready() -> void:
 	_pz.resize(MAX_SHOWN)
 	_pending.resize(MAX_SHOWN)
 	_young.resize(MAX_SHOWN)
+	_big.resize(MAX_SHOWN)
 	var buckets := COLUMNS * BANDS
-	for array: Variant in [_sum, _sum_x, _sum_z, _hits, _touched]:
+	for array: Variant in [_sum, _sum_x, _sum_z, _hits, _touched, _max]:
 		array.resize(buckets)
 
 
@@ -97,6 +103,7 @@ func add_hit(x: float, z: float, damage: float) -> void:
 		_touched_count += 1
 	_hits[b] += 1
 	_sum[b] += damage
+	_max[b] = maxf(_max[b], damage)
 	_sum_x[b] += x
 	_sum_z[b] += z
 
@@ -124,7 +131,9 @@ func flush(delta: float) -> void:
 				_start(slot, ax, az)
 		if slot >= 0:
 			_pending[slot] += _sum[b]
+			_judge(slot, _max[b], _sum[b] / n)
 		_hits[b] = 0
+		_max[b] = 0.0
 		_sum[b] = 0.0
 		_sum_x[b] = 0.0
 		_sum_z[b] = 0.0
@@ -151,6 +160,9 @@ func clear() -> void:
 	_sum.fill(0.0)
 	_sum_x.fill(0.0)
 	_sum_z.fill(0.0)
+	_max.fill(0.0)
+	_big.fill(0)
+	_typical = 0.0
 	_age.fill(SPENT)
 	_pending.fill(0.0)
 	for label in _labels:
@@ -175,6 +187,7 @@ func _free_slot() -> int:
 func _start(i: int, x: float, z: float) -> void:
 	_age[i] = 0.0
 	_value[i] = 0.0
+	_big[i] = 0
 	_px[i] = x
 	_pz[i] = z
 	_young[_young_count] = i
@@ -183,12 +196,19 @@ func _start(i: int, x: float, z: float) -> void:
 	_labels[i].visible = true
 
 
+## Single hits, not the merged total, decide gold: a pile of ordinary hits is not a big hit, and
+## the bar follows the typical single hit, so a long fight does not raise it out of reach.
+func _judge(i: int, heaviest: float, mean: float) -> void:
+	if _typical <= 0.0:
+		_typical = mean
+	if heaviest >= BIG_RATIO * _typical:
+		_big[i] = 1
+	_typical = lerpf(_typical, mean, TYPICAL_RATE)
+
+
 func _show_value(i: int, value: float) -> void:
 	_value[i] = value
-	if _typical <= 0.0:
-		_typical = value
-	var big := value >= BIG_RATIO * _typical
-	_typical = lerpf(_typical, value, TYPICAL_RATE)
+	var big := _big[i] == 1
 	var label := _labels[i]
 	label.text = str(maxi(roundi(value), 1))
 	label.modulate = BIG_COLOR if big else NORMAL_COLOR
