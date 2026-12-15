@@ -201,10 +201,10 @@ func test_merging_conserves_the_damage_the_target_takes() -> void:
 
 
 func _growth_gate_world(threshold: int) -> SimState:
-	var s := _volley(_same_column(6), threshold, {"gates.growth.hp_per_step": 20.0})
+	var s := _volley(_same_column(6), threshold, {})
 	s.enemies.pos_z[0] = -6.0
 	s.enemy_grid.rebuild(s.enemies.pos_x, s.enemies.pos_z, s.enemies.count)
-	s.gates.add(0, GateEffect.Kind.COUNT, -4.5, 4.5, -2.0, PackedFloat32Array([-2, 0, 2, 4, 6]))
+	s.gates.add(0, GateEffect.Kind.COUNT, -4.5, 4.5, -2.0, -2.0, 2.0, 5, 20.0)
 	return s
 
 
@@ -217,7 +217,7 @@ func test_a_merged_bullet_raises_a_growth_gate_by_several_levels() -> void:
 		ProjectileSim.run(s)
 	assert_eq(s.projectiles.count, 0)
 	assert_eq(s.gates.level[0], 3, "60 damage at 20 per level")
-	assert_eq(s.events.count_of(SimEventBuffer.Kind.GATE_GREW), 3)
+	assert_eq(s.events.count_of(SimEventBuffer.Kind.GATE_GREW), 1, "one tick for the one bullet")
 	assert_eq(s.enemies.hp[0], 1000000.0, "the gate ate it, nothing reached the enemy")
 
 

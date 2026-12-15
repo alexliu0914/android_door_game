@@ -104,37 +104,42 @@ static func can_grow(kind: GateEffect.Kind) -> bool:
 	return kind != GateEffect.Kind.RANGE
 
 
-## Fills a strictly increasing ladder of `steps` values from value v_start to v_full (linear in
-## v), each converted like a plain gate except that a multiply is not held below plain_max and a
-## COUNT may cross zero. Levels the rounding made equal are pushed up by one step. A bonus whose
-## top would pass the cap is pulled down from the top instead; returns false (leaving `out`
-## unspecified) when that leaves no room for `steps` distinct positive levels.
+## A growth gate's value ladder (D20): level k applies base + k x step, k = 0 .. levels - 1.
+class Ladder:
+	extends RefCounted
+	var base: float
+	var step: float
+	var levels: int
+
+
+## Fills `out` with the arithmetic ladder from value v_start to v_full (linear in v), each end
+## converted like a plain gate except that a multiply is not held below plain_max and a COUNT may
+## cross zero. The ladder climbs one rounding unit per level; when that would take more than
+## growth.max_levels levels, the step grows to (end - start) / (max_levels - 1) rounded up to a
+## whole number of rounding units, and the top is the last level that fits under the end. A
+## bonus's end is capped by the room left. Returns false (leaving `out` unspecified) when fewer
+## than two distinct levels fit; the gate then stays plain.
 static func build_ladder(
-	def: GatesDef,
-	kind: GateEffect.Kind,
-	v_start: float,
-	v_full: float,
-	army: Army,
-	out: PackedFloat32Array
+	def: GatesDef, kind: GateEffect.Kind, v_start: float, v_full: float, army: Army, out: Ladder
 ) -> bool:
-	var steps := def.growth_steps
-	var step := unit_step(def, kind)
-	out.resize(steps)
-	for k in steps:
-		var v := lerpf(v_start, v_full, float(k) / float(maxi(steps - 1, 1)))
-		out[k] = _ladder_level(def, kind, v, army)
-		if k > 0:
-			out[k] = maxf(out[k], snappedf(out[k - 1] + step, step))
-	if def.effect_cap[kind] == INF:
-		return true
-	var top := snappedf(remaining_cap(def, kind, army), step)
-	if top > remaining_cap(def, kind, army) + EPSILON:
-		top -= step
-	if out[steps - 1] > top + EPSILON:
-		out[steps - 1] = top
-		for k in range(steps - 2, -1, -1):
-			out[k] = minf(out[k], snappedf(out[k + 1] - step, step))
-	return out[0] + EPSILON >= step
+	var unit := unit_step(def, kind)
+	var start := _ladder_level(def, kind, v_start, army)
+	var end := maxf(_ladder_level(def, kind, v_full, army), start)
+	if def.effect_cap[kind] != INF:
+		var top := snappedf(remaining_cap(def, kind, army), unit)
+		if top > remaining_cap(def, kind, army) + EPSILON:
+			top -= unit
+		end = minf(end, top)
+	var span := end - start
+	if span + EPSILON < unit:
+		return false
+	var step := unit
+	if span / unit + 1.0 > float(def.growth_max_levels) + EPSILON:
+		step = ceilf(span / float(def.growth_max_levels - 1) / unit - EPSILON) * unit
+	out.base = start
+	out.step = step
+	out.levels = floori(span / step + EPSILON) + 1
+	return true
 
 
 static func _ladder_level(def: GatesDef, kind: GateEffect.Kind, v: float, army: Army) -> float:

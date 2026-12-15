@@ -65,12 +65,31 @@ static func spawn_row(s: SimState) -> void:
 	var grown := _try_growth(s, def, budget, army, kinds, negative)
 	var width := s.battle.lane_width / float(n)
 	for i in n:
-		var values := PackedFloat32Array([amounts[i]])
-		if i == grown.index:
-			values = grown.ladder
 		var x0 := -s.half_lane() + width * i
-		s.gates.add(s.gate_rows_spawned, kinds[i], x0, x0 + width, s.battle.spawn_z, values)
+		if i == grown.index:
+			var l := grown.ladder
+			s.gates.add(
+				s.gate_rows_spawned,
+				kinds[i],
+				x0,
+				x0 + width,
+				s.battle.spawn_z,
+				l.base,
+				l.step,
+				l.levels,
+				level_hp(s)
+			)
+		else:
+			s.gates.add(s.gate_rows_spawned, kinds[i], x0, x0 + width, s.battle.spawn_z, amounts[i])
 	s.gate_rows_spawned += 1
+
+
+## Damage a growth gate made now needs per level: the base damage of one ordinary soldier's
+## bullet, more for a stronger army so that a big army does not max a gate in an instant
+## (GAME_BALANCE.md 5.3). P3's hp_scale(p) multiplies in later.
+static func level_hp(s: SimState) -> float:
+	var g := s.registry.gates
+	return g.growth_hp_per_level * maxf(1.0, ArmyOps.power(s) / g.growth_reference_power)
 
 
 ## Effects of the row's gates: distinct, drawn by weight among those still available. A negative
@@ -197,7 +216,7 @@ static func _try_growth(
 		var negative_start := s.rng.next_float(GATE) < def.growth_negative_start_chance
 		if negative_start and kinds.size() >= 2:
 			v_start = budget * def.negative_value
-	var ladder := PackedFloat32Array()
+	var ladder := GateValues.Ladder.new()
 	if GateValues.build_ladder(def, kind, v_start, budget * def.growth_full_ratio, army, ladder):
 		pick.index = index
 		pick.ladder = ladder
@@ -207,4 +226,4 @@ static func _try_growth(
 class GrowthPick:
 	extends RefCounted
 	var index: int = -1
-	var ladder := PackedFloat32Array()
+	var ladder: GateValues.Ladder

@@ -14,9 +14,9 @@ const RIGHT := Vector2(1.5, 4.5)
 
 
 func _row_of_three(w: SimWorld, z: float, row: int = 0) -> void:
-	SimTestKit.put_gate(w, COUNT, [2.0], z, LEFT, row)
-	SimTestKit.put_gate(w, COUNT, [5.0], z, MIDDLE, row)
-	SimTestKit.put_gate(w, COUNT, [9.0], z, RIGHT, row)
+	SimTestKit.put_gate(w, COUNT, 2.0, z, LEFT, row)
+	SimTestKit.put_gate(w, COUNT, 5.0, z, MIDDLE, row)
+	SimTestKit.put_gate(w, COUNT, 9.0, z, RIGHT, row)
 
 
 func _passed(w: SimWorld) -> SimEventBuffer:
@@ -50,14 +50,14 @@ func test_a_squad_on_the_border_takes_the_gate_it_overlaps_more() -> void:
 
 func test_an_exact_tie_goes_to_the_gate_containing_the_centre_then_the_left_one() -> void:
 	var w := SimTestKit.world()
-	SimTestKit.put_gate(w, COUNT, [4.0], 0.0, Vector2(-4.5, 0.0))
-	SimTestKit.put_gate(w, COUNT, [8.0], 0.0, Vector2(0.0, 4.5))
+	SimTestKit.put_gate(w, COUNT, 4.0, 0.0, Vector2(-4.5, 0.0))
+	SimTestKit.put_gate(w, COUNT, 8.0, 0.0, Vector2(0.0, 4.5))
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 1 + 4, "centre on the border lies in both, so the left one")
 	# A tie that only one gate wins by containing the centre: the squad is zero width.
 	var w2 := SimTestKit.world()
-	SimTestKit.put_gate(w2, COUNT, [4.0], 0.0, Vector2(-4.5, 0.5))
-	SimTestKit.put_gate(w2, COUNT, [8.0], 0.0, Vector2(0.5, 4.5))
+	SimTestKit.put_gate(w2, COUNT, 4.0, 0.0, Vector2(-4.5, 0.5))
+	SimTestKit.put_gate(w2, COUNT, 8.0, 0.0, Vector2(0.5, 4.5))
 	SimTestKit.state(w2).squad_x = 1.0
 	SimTestKit.state(w2).soldiers.count = 0
 	SimTestKit.state(w2).formation_extent = 0.0
@@ -78,7 +78,7 @@ func test_one_row_gives_one_gate_and_is_removed() -> void:
 
 func test_the_event_reports_centre_effect_and_applied_value() -> void:
 	var w := SimTestKit.world()
-	SimTestKit.put_gate(w, ATK, [0.25], 0.0, MIDDLE)
+	SimTestKit.put_gate(w, ATK, 0.25, 0.0, MIDDLE)
 	w.step(SimTestKit.input())
 	var events := _passed(w)
 	var k := 0
@@ -91,7 +91,7 @@ func test_the_event_reports_centre_effect_and_applied_value() -> void:
 
 func test_gates_scroll_and_a_row_passes_when_it_reaches_the_front() -> void:
 	var w := SimTestKit.world({"battle.arena.scroll_speed": 6.0})
-	SimTestKit.put_gate(w, COUNT, [3.0], -0.35)
+	SimTestKit.put_gate(w, COUNT, 3.0, -0.35)
 	w.step(SimTestKit.input())
 	assert_almost_eq(w.gate_z[0], -0.25, 1e-5)
 	assert_almost_eq(w.gate_prev_z[0], -0.35, 1e-5)
@@ -104,17 +104,17 @@ func test_gates_scroll_and_a_row_passes_when_it_reaches_the_front() -> void:
 
 func test_count_gates_add_and_remove_soldiers() -> void:
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 9)
-	SimTestKit.put_gate(w, COUNT, [6.0], 0.0)
+	SimTestKit.put_gate(w, COUNT, 6.0, 0.0)
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 16)
-	SimTestKit.put_gate(w, COUNT, [-4.0], 0.0)
+	SimTestKit.put_gate(w, COUNT, -4.0, 0.0)
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 12)
 
 
 func test_a_negative_gate_larger_than_the_army_ends_the_run() -> void:
 	var w := SimTestKit.world()
-	SimTestKit.put_gate(w, COUNT, [-5.0], 0.0)
+	SimTestKit.put_gate(w, COUNT, -5.0, 0.0)
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 0)
 	assert_eq(w.phase, SimWorld.Phase.LOST)
@@ -122,7 +122,7 @@ func test_a_negative_gate_larger_than_the_army_ends_the_run() -> void:
 
 func test_a_multiply_gate_multiplies_the_army() -> void:
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 9)
-	SimTestKit.put_gate(w, MULT, [1.5])
+	SimTestKit.put_gate(w, MULT, 1.5)
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 15)
 
@@ -131,11 +131,11 @@ func test_a_multiply_gate_survives_float32_storage_of_its_factor() -> void:
 	# The ladder is float32: x1.3 is stored as 1.2999999523, and 30 x that floors to 38.
 	# The fixture starts with 1 soldier, so 29 extra make 30.
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 29)
-	SimTestKit.put_gate(w, MULT, [1.3])
+	SimTestKit.put_gate(w, MULT, 1.3)
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 39)
 	var w2 := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 44)
-	SimTestKit.put_gate(w2, MULT, [1.4])
+	SimTestKit.put_gate(w2, MULT, 1.4)
 	w2.step(SimTestKit.input())
 	assert_eq(w2.soldier_total, 63)
 
@@ -143,17 +143,17 @@ func test_a_multiply_gate_survives_float32_storage_of_its_factor() -> void:
 func test_a_count_gate_applies_the_number_it_shows_whatever_the_rounding_step() -> void:
 	# COUNT is generated as whole soldiers; with count.round 10, snapping +1 to the step gave 0.
 	var w := SimTestKit.world({"gates.effects.count.round": 10}, RunConfig.Mode.BATTLE, 1, 4)
-	SimTestKit.put_gate(w, COUNT, [1.0])
+	SimTestKit.put_gate(w, COUNT, 1.0)
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 6)
 
 
 func test_bonus_gates_add_to_the_team_bonuses() -> void:
 	var w := SimTestKit.world()
-	SimTestKit.put_gate(w, ATK, [0.5], 0.0, Vector2(-4.5, 4.5), 0)
-	SimTestKit.put_gate(w, ATK, [0.25], 0.0, Vector2(-4.5, 4.5), 1)
-	SimTestKit.put_gate(w, SPD, [0.4], 0.0, Vector2(-4.5, 4.5), 2)
-	SimTestKit.put_gate(w, RANGE, [0.2], 0.0, Vector2(-4.5, 4.5), 3)
+	SimTestKit.put_gate(w, ATK, 0.5, 0.0, Vector2(-4.5, 4.5), 0)
+	SimTestKit.put_gate(w, ATK, 0.25, 0.0, Vector2(-4.5, 4.5), 1)
+	SimTestKit.put_gate(w, SPD, 0.4, 0.0, Vector2(-4.5, 4.5), 2)
+	SimTestKit.put_gate(w, RANGE, 0.2, 0.0, Vector2(-4.5, 4.5), 3)
 	w.step(SimTestKit.input())
 	assert_almost_eq(w.atk_bonus, 0.75, 1e-5, "additive")
 	assert_almost_eq(w.spd_bonus, 0.4, 1e-5)
@@ -163,7 +163,7 @@ func test_bonus_gates_add_to_the_team_bonuses() -> void:
 
 func test_a_gate_applies_its_current_ladder_level() -> void:
 	var w := SimTestKit.world()
-	var g := SimTestKit.put_gate(w, COUNT, [-3.0, 1.0, 6.0])
+	var g := SimTestKit.put_growth_gate(w, COUNT, -3.0, 4.5, 3, 30.0)
 	SimTestKit.state(w).gates.level[g] = 2
 	w.step(SimTestKit.input())
 	assert_eq(w.soldier_total, 7)
@@ -171,15 +171,14 @@ func test_a_gate_applies_its_current_ladder_level() -> void:
 
 func test_removing_a_row_keeps_the_other_rows_ladders_intact() -> void:
 	var w := SimTestKit.world({"battle.arena.scroll_speed": 6.0})
-	SimTestKit.put_gate(w, COUNT, [1.0], 0.0, LEFT, 0)
-	SimTestKit.put_gate(w, COUNT, [1.0, 2.0, 3.0], -5.0, MIDDLE, 1)
-	SimTestKit.put_gate(w, COUNT, [4.0, 5.0, 6.0, 7.0], -5.0, RIGHT, 1)
+	SimTestKit.put_gate(w, COUNT, 1.0, 0.0, LEFT, 0)
+	SimTestKit.put_growth_gate(w, COUNT, 1.0, 1.0, 3, 11.0, -5.0, MIDDLE, 1)
+	SimTestKit.put_growth_gate(w, COUNT, 4.0, 1.0, 4, 22.0, -5.0, RIGHT, 1)
 	w.step(SimTestKit.input())
 	assert_eq(w.gate_count, 2)
 	assert_eq(w.gate_levels, PackedInt32Array([4, 3]), "swap-remove moved the last gate")
 	var st := SimTestKit.state(w)
-	assert_eq(
-		st.gates.ladder.slice(st.gates.ladder_start[0], st.gates.ladder_start[0] + 4),
-		PackedFloat32Array([4.0, 5.0, 6.0, 7.0])
-	)
+	assert_eq(SimTestKit.ladder_of(st.gates, 0), PackedFloat32Array([4.0, 5.0, 6.0, 7.0]))
+	assert_eq(st.gates.level_hp[0], 22.0, "the moved gate keeps its own damage per level")
+	assert_eq(st.gates.level_hp[1], 11.0)
 	assert_eq(w.gate_value, PackedFloat32Array([4.0, 1.0]))

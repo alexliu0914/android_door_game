@@ -11,7 +11,6 @@ func _arena() -> SimState:
 		"enemies.enemies.0.radius": 0.05,
 		"enemies.enemies.0.speed": 30.0,
 		"battle.arena.scroll_speed": 20.0,
-		"gates.growth.hp_per_step": 20.0,
 	}
 	return SimState.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), SimTestKit.registry(o))
 
@@ -65,7 +64,7 @@ func test_the_enemy_the_bullet_meets_first_takes_the_hit() -> void:
 
 
 func _gate(s: SimState, z: float) -> void:
-	s.gates.add(0, GateEffect.Kind.COUNT, -4.5, 4.5, z, PackedFloat32Array([-2, 0, 2, 4, 6]))
+	s.gates.add(0, GateEffect.Kind.COUNT, -4.5, 4.5, z, -2.0, 2.0, 5, 20.0)
 
 
 func test_a_gate_met_before_the_moving_enemy_eats_the_bullet() -> void:

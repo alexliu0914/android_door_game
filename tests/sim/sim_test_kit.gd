@@ -85,14 +85,38 @@ static func drain(w: SimWorld) -> SimEventBuffer:
 	return w.drain_events(SimEventBuffer.new())
 
 
-## Puts a gate straight into the store (rows are what the generator makes; rule tests want exact
-## gates). Returns its index.
+## Puts a plain gate (one level, `value`) straight into the store (rows are what the generator
+## makes; rule tests want exact gates). Returns its index.
 static func put_gate(
 	w: SimWorld,
 	kind: GateEffect.Kind,
-	values: Array,
+	value: float,
 	z: float = 0.0,
 	x_range: Vector2 = Vector2(-4.5, 4.5),
 	row: int = 0
 ) -> int:
-	return state(w).gates.add(row, kind, x_range.x, x_range.y, z, PackedFloat32Array(values))
+	return state(w).gates.add(row, kind, x_range.x, x_range.y, z, value)
+
+
+## Puts a growth gate whose value is base + level x step for `levels` levels, each level taking
+## level_hp of bullet damage. Returns its index.
+static func put_growth_gate(
+	w: SimWorld,
+	kind: GateEffect.Kind,
+	base: float,
+	step: float,
+	levels: int,
+	level_hp: float,
+	z: float = 0.0,
+	x_range: Vector2 = Vector2(-4.5, 4.5),
+	row: int = 0
+) -> int:
+	return state(w).gates.add(row, kind, x_range.x, x_range.y, z, base, step, levels, level_hp)
+
+
+## Every value of gate i's ladder, lowest first.
+static func ladder_of(g: GateStore, i: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for k in g.levels[i]:
+		out.append(g.base[i] + k * g.step[i])
+	return out

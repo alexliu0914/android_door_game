@@ -23,8 +23,6 @@ var negative_neighbor: float
 var negative_value: float
 # growth
 var growth_chance: float
-var growth_steps: int
-var growth_hp_per_step: float
 var growth_max_levels: int
 var growth_hp_per_level: float
 var growth_reference_power: float
@@ -62,8 +60,6 @@ static func from_dict(d: Dictionary) -> GatesDef:
 	def.negative_value = budget["negative_value"]
 	var growth := d["growth"] as Dictionary
 	def.growth_chance = growth["chance"]
-	def.growth_steps = int(growth["steps"])
-	def.growth_hp_per_step = growth["hp_per_step"]
 	def.growth_max_levels = int(growth["max_levels"])
 	def.growth_hp_per_level = growth["hp_per_level"]
 	def.growth_reference_power = growth["reference_power"]

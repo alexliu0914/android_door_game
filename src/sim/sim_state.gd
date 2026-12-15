@@ -111,7 +111,7 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	rng = SimRng.new(p_config.run_seed)
 	spawn_timer = battle.first_delay
 	gate_timer = registry.gates.first_delay
-	gates = GateStore.new(registry.gates.growth_steps)
+	gates = GateStore.new()
 	var z_from := battle.spawn_z - battle.aim_spread - 1.0
 	var z_to := battle.despawn_z + 1.0
 	soldier_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, SoldierStore.CAPACITY)

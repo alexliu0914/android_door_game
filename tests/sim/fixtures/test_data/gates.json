@@ -20,8 +20,6 @@
 	},
 	"growth": {
 		"chance": 0.3,
-		"steps": 5,
-		"hp_per_step": 80,
 		"max_levels": 100,
 		"hp_per_level": 10,
 		"reference_power": 90,

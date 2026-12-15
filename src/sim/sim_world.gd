@@ -182,15 +182,14 @@ var gate_level: PackedInt32Array:
 ## Number of levels of each gate's ladder (1 for a plain gate).
 var gate_levels: PackedInt32Array:
 	get:
-		return _state.gates.ladder_len.slice(0, gate_count)
-## Progress of a growth gate towards its next level, 0 to 1; 1 at the top level and for plain gates.
+		return _state.gates.levels.slice(0, gate_count)
+## How far up its ladder each gate stands, level / (levels - 1), 0 to 1; 1 for plain gates.
 var gate_progress: PackedFloat32Array:
 	get:
 		var out := PackedFloat32Array()
-		var step := _state.registry.gates.growth_hp_per_step
+		var g := _state.gates
 		for i in gate_count:
-			var growing := _state.gates.can_grow(i)
-			out.append(clampf(_state.gates.damage[i] / step, 0.0, 1.0) if growing else 1.0)
+			out.append(float(g.level[i]) / float(g.levels[i] - 1) if g.is_growth(i) else 1.0)
 		return out
 
 var _state: SimState

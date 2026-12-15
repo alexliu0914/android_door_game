@@ -17,7 +17,7 @@ func _make_row(w: SimWorld) -> Array:
 	var g := st.gates
 	var by_x := {}
 	for i in g.count:
-		by_x[g.x_min[i]] = g.ladder.slice(g.ladder_start[i], g.ladder_start[i] + g.ladder_len[i])
+		by_x[g.x_min[i]] = SimTestKit.ladder_of(g, i)
 	while g.count > 0:
 		g.remove(g.count - 1)
 	var xs := by_x.keys()

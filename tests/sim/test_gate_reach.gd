@@ -75,7 +75,7 @@ func test_a_row_that_became_too_narrow_for_the_army_still_lets_it_choose() -> vo
 	var st := SimTestKit.state(w)
 	for k in 3:
 		SimTestKit.put_gate(
-			w, GateEffect.Kind.COUNT, [k + 1.0], 0.0, Vector2(-4.5 + 3 * k, -1.5 + 3 * k)
+			w, GateEffect.Kind.COUNT, k + 1.0, 0.0, Vector2(-4.5 + 3 * k, -1.5 + 3 * k)
 		)
 	var limit := st.half_lane() - st.formation_extent
 	assert_gt(st.formation_extent, 3.0, "wider than one gate")

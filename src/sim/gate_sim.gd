@@ -20,15 +20,18 @@ static func run(s: SimState) -> void:
 		i = _first_arrived(g)
 
 
-## A growth gate takes `damage` of bullet damage and rises a level per growth.hp_per_step; a
-## big merged volley can raise several levels at once. At the top level the gate takes no more.
+## A growth gate takes `damage` of bullet damage and rises a level per its level_hp; a big merged
+## volley can raise several levels at once, with one GATE_GREW for the whole feed. At the top
+## level the gate takes no more.
 static func feed(s: SimState, i: int, damage: float) -> void:
 	var g := s.gates
-	var step := s.registry.gates.growth_hp_per_step
+	var level_hp := g.level_hp[i]
+	var before := g.level[i]
 	g.damage[i] += damage
-	while g.can_grow(i) and g.damage[i] >= step:
-		g.damage[i] -= step
+	while g.can_grow(i) and g.damage[i] >= level_hp:
+		g.damage[i] -= level_hp
 		g.level[i] += 1
+	if g.level[i] != before:
 		s.events.push(SimEventBuffer.Kind.GATE_GREW, _centre(g, i), g.z[i], g.value(i), g.effect[i])
 	if not g.can_grow(i):
 		g.damage[i] = 0.0

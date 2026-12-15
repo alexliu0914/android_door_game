@@ -1,12 +1,9 @@
 class_name GateStore
 extends RefCounted
-## Gates in flight, structure of arrays (ARCHITECTURE.md 4.9). Every gate owns a value ladder in
-## the flat `ladder` array: plain gates one value, growth gates several. Applying a gate always
-## reads ladder[ladder_start + level].
-##
-## Ladder layout: slot i owns ladder[i * ladder_max, (i + 1) * ladder_max), so ladder_start is
-## always i * ladder_max. remove() copies the last gate's segment into the freed slot, which
-## keeps every live gate's ladder intact; the unused tail of a segment is always zero.
+## Gates in flight, structure of arrays (ARCHITECTURE.md 4.9). Every gate owns an arithmetic
+## ladder of values: level k applies base + k x step. A plain gate has one level (levels = 1,
+## step = 0); a growth gate has many, each one rounding unit of the effect apart (D20), so the
+## store keeps three numbers per gate instead of one number per level.
 
 const CAPACITY := 12
 
@@ -18,28 +15,37 @@ var x_min := PackedFloat32Array()
 var x_max := PackedFloat32Array()
 var z := PackedFloat32Array()
 var prev_z := PackedFloat32Array()
-var ladder_start := PackedInt32Array()
-var ladder_len := PackedInt32Array()
+## The ladder: the value at level 0, the rise per level, and how many levels there are.
+var base := PackedFloat32Array()
+var step := PackedFloat32Array()
+var levels := PackedInt32Array()
 var level := PackedInt32Array()
+## Bullet damage a growth gate needs for each level, fixed when the gate is made.
+var level_hp := PackedFloat32Array()
 ## Bullet damage taken towards the next level (growth gates only).
 var damage := PackedFloat32Array()
-var ladder := PackedFloat32Array()
-## Longest ladder a gate may have (growth.steps).
-var ladder_max: int
 
 
-func _init(p_ladder_max: int) -> void:
-	ladder_max = maxi(p_ladder_max, 1)
+func _init() -> void:
 	for array: Variant in arrays():
 		array.resize(CAPACITY)
-	ladder.resize(CAPACITY * ladder_max)
 
 
-## Returns the new index, or -1 when the store is full. values is the whole ladder, lowest first.
-func add(p_row: int, kind: int, x0: float, x1: float, gz: float, values: PackedFloat32Array) -> int:
+## Returns the new index, or -1 when the store is full. A plain gate is just its value.
+func add(
+	p_row: int,
+	kind: int,
+	x0: float,
+	x1: float,
+	gz: float,
+	p_base: float,
+	p_step: float = 0.0,
+	p_levels: int = 1,
+	p_level_hp: float = 0.0
+) -> int:
 	if count >= CAPACITY:
 		return -1
-	assert(values.size() >= 1 and values.size() <= ladder_max, "ladder does not fit its segment")
+	assert(p_levels >= 1 and (p_levels == 1 or p_step > 0.0), "a ladder rises strictly")
 	var i := count
 	row[i] = p_row
 	effect[i] = kind
@@ -47,12 +53,12 @@ func add(p_row: int, kind: int, x0: float, x1: float, gz: float, values: PackedF
 	x_max[i] = x1
 	z[i] = gz
 	prev_z[i] = gz
-	ladder_start[i] = i * ladder_max
-	ladder_len[i] = values.size()
+	base[i] = p_base
+	step[i] = p_step
+	levels[i] = p_levels
 	level[i] = 0
+	level_hp[i] = p_level_hp
 	damage[i] = 0.0
-	for k in ladder_max:
-		ladder[i * ladder_max + k] = values[k] if k < values.size() else 0.0
 	count += 1
 	return i
 
@@ -66,27 +72,28 @@ func remove(i: int) -> void:
 		x_max[i] = x_max[last]
 		z[i] = z[last]
 		prev_z[i] = prev_z[last]
-		ladder_len[i] = ladder_len[last]
+		base[i] = base[last]
+		step[i] = step[last]
+		levels[i] = levels[last]
 		level[i] = level[last]
+		level_hp[i] = level_hp[last]
 		damage[i] = damage[last]
-		for k in ladder_max:
-			ladder[i * ladder_max + k] = ladder[last * ladder_max + k]
 	count = last
 
 
 ## The value the gate applies now.
 func value(i: int) -> float:
-	return ladder[ladder_start[i] + level[i]]
+	return base[i] + level[i] * step[i]
 
 
 func is_growth(i: int) -> bool:
-	return ladder_len[i] > 1
+	return levels[i] > 1
 
 
 ## True while a growth gate can still rise, so it still eats bullets.
 func can_grow(i: int) -> bool:
-	return level[i] < ladder_len[i] - 1
+	return level[i] < levels[i] - 1
 
 
 func arrays() -> Array:
-	return [row, effect, x_min, x_max, z, prev_z, ladder_start, ladder_len, level, damage]
+	return [row, effect, x_min, x_max, z, prev_z, base, step, levels, level, level_hp, damage]

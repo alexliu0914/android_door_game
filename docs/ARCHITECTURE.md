@@ -394,6 +394,12 @@ Debug Menu 的「生成門排」走 `SimInput.spawn_gate_row`，讓手機驗收�
   門的進入點大於或等於敵人的就是門先（平手給門）。比較在敵人重新查找之後才做。
 - 成長門的限制：`RANGE` 不能是成長門（數值固定，階梯無法嚴格遞增）；負面門不長成成長門；
   有上限的加成若連兩格都放不下，該扇改成一般門（頂端壓到剩餘空間）。到頂時 `damage` 歸零。
+- 格數超過 `growth.max_levels` 時（`GateValues.build_ladder`）：每格跨度為 `(頂端 − 起始) ÷ (max_levels − 1)` 向上取到取整單位，
+  格數是跨度放得進去的最大整數，所以最高一格可能比算出的頂端低不到一個步長；頂端因此不會超過加成上限。
+- `level_hp` 由 `GateRowSim.level_hp` 在生成時算出：`hp_per_level × max(1, ArmyOps.power ÷ reference_power)`，
+  用與 HUD 相同的戰力（場上士兵含 ATK、SPD 加成）。一次 `feed` 可升多格，只推一個 `GATE_GREW`（值為升完後的值）。
+- 表現層：成長門說明改為「射擊加碼」（不再顯示 `Lv x/y`，最多 100 格只是雜訊），進度條顯示整扇門的比例；
+  `GATE_GREW` 的滴答聲每 0.07 秒最多一聲，避免連發時變成嗡嗡聲。
 - 負面門的「鄰門」指同排左右相鄰的門（索引差 1），三扇門時最遠的一扇不提高。
 - 人數門的 `N` 用生成當下（門在 `spawn_z`，離軍團約 40 m）的場上基礎 DPS 計算，不是穿門當下。
 - `GATE_PASSED`、`GATE_GREW` 的 `x` 是門的中心。事件種類接在 `SOLDIERS_ADDED` 之後。
@@ -467,7 +473,7 @@ P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改�
 
 | 元件 | 檔案 | 說明 |
 | --- | --- | --- |
-| 門 | `src/view/gates/gate_view.gd`、`gate_slot.gd`、`gate_text.gd`、`assets/shaders/gate_panel.gdshader` | 固定 12 個 `GateSlot` 節點（`GateStore.CAPACITY`），每幀依 `gate_*` 唯讀屬性定位，z 在 `prev_z`、`z` 之間插值。一扇門是一個半透明 quad：shader 畫邊框與成長門的進度條，兩個 `Label3D` 顯示數值（`+12`、`−8`、`×1.5`、`+20%`）與說明（`ATK`、`Lv 2/5`）。藍色為有利、紅色為代價（只有負的人數門）；成長門有金色粗框與進度條。文字與顏色只在內容改變時更新。`GATE_GREW` 讓該門彈跳一下（縮放與提亮） |
+| 門 | `src/view/gates/gate_view.gd`、`gate_slot.gd`、`gate_text.gd`、`assets/shaders/gate_panel.gdshader` | 固定 12 個 `GateSlot` 節點（`GateStore.CAPACITY`），每幀依 `gate_*` 唯讀屬性定位，z 在 `prev_z`、`z` 之間插值。一扇門是一個半透明 quad：shader 畫邊框與成長門的進度條，兩個 `Label3D` 顯示數值（`+12`、`−8`、`×1.5`、`+20%`）與說明（`ATK`、成長門的「射擊加碼」）。藍色為有利、紅色為代價（只有負的人數門）；成長門有金色粗框與進度條。文字與顏色只在內容改變時更新。`GATE_GREW` 讓該門彈跳一下（縮放與提亮） |
 | 短效特效 | `src/view/vfx/pop_pool.gd`、`battle_vfx.gd` | `PopPool` 是一個 `MultiMeshInstance3D`，用環狀池放槍口閃光、命中火花、門碎片、新兵光柱與落地光環，池滿時蓋掉最舊的；每個特效自己位移、縮放、淡出。槍口閃光每幀最多 48 個、命中火花每幀最多 12 次命中，300 人齊射不會塞滿池。`GATE_PASSED` 時門已不在世界裡，所以 `GateView.remember()` 在每幀事件處理完後記下當時各門的左右邊界，碎片依此鋪滿門寬 |
 | 全隊閃光 | `src/view/battle_view.gd`、`assets/shaders/unit_flash.gdshader` | `GATE_PASSED` 後 0.22 秒內，士兵的 custom data `r` 由 1 線性降到 0；shader 的 `flash_color` 在有利門為白、代價門為紅 |
 | 加重子彈 | `src/view/entity_renderer.gd` | `projectile_visual_count` 大於 1 的子彈依 `sqrt(count)` 變粗、變長（上限 3 倍） |

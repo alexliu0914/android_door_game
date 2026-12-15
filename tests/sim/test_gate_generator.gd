@@ -19,8 +19,19 @@ func _make_row(w: SimWorld) -> Array:
 	var g := st.gates
 	var gates := []
 	for i in g.count:
-		var ladder := g.ladder.slice(g.ladder_start[i], g.ladder_start[i] + g.ladder_len[i])
-		gates.append({"effect": g.effect[i], "x0": g.x_min[i], "x1": g.x_max[i], "ladder": ladder})
+		(
+			gates
+			. append(
+				{
+					"effect": g.effect[i],
+					"x0": g.x_min[i],
+					"x1": g.x_max[i],
+					"ladder": SimTestKit.ladder_of(g, i),
+					"step": g.step[i],
+					"level_hp": g.level_hp[i],
+				}
+			)
+		)
 	while g.count > 0:
 		g.remove(g.count - 1)
 	return gates
@@ -199,7 +210,7 @@ func test_plain_multiplies_stay_below_two_but_growth_ladders_may_pass_it() -> vo
 	assert_gte(top, 2.0, "a growth ladder reaches x2 or more")
 
 
-func test_growth_ladders_have_the_configured_steps_and_strictly_increase() -> void:
+func test_growth_ladders_are_arithmetic_within_max_levels_and_strictly_increase() -> void:
 	var growth_gates := 0
 	var overrides := {"gates.growth.chance": 1.0}
 	for seed_value in [1, 2, 3]:
@@ -211,8 +222,14 @@ func test_growth_ladders_have_the_configured_steps_and_strictly_increase() -> vo
 					continue
 				grown += 1
 				growth_gates += 1
-				assert_eq(ladder.size(), 5)
+				assert_lte(ladder.size(), 100, "growth.max_levels")
 				assert_ne(gate["effect"], RANGE)
+				var round_unit := SimTestKit.registry().gates.effect_round[gate["effect"]]
+				var multiple: float = gate["step"] / round_unit
+				assert_almost_eq(
+					multiple, roundf(multiple), 1e-3, "the step is a multiple of round"
+				)
+				assert_gt(gate["level_hp"], 0.0)
 				for k in range(1, ladder.size()):
 					assert_gt(ladder[k], ladder[k - 1], "ladder %s" % [ladder])
 			assert_lte(grown, 1, "at most one growth gate per row")

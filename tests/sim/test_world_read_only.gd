@@ -79,9 +79,11 @@ func test_drained_events_belong_to_the_caller() -> void:
 
 
 func _world_with_a_growth_gate() -> SimWorld:
-	var w := SimTestKit.world({"gates.growth.hp_per_step": 30.0})
-	SimTestKit.put_gate(w, GateEffect.Kind.COUNT, [-2.0, 0.0, 2.0], -4.0, Vector2(-4.5, 0.0))
-	SimTestKit.put_gate(w, GateEffect.Kind.ATK, [0.25], -4.0, Vector2(0.0, 4.5))
+	var w := SimTestKit.world()
+	SimTestKit.put_growth_gate(
+		w, GateEffect.Kind.COUNT, -2.0, 2.0, 3, 30.0, -4.0, Vector2(-4.5, 0.0)
+	)
+	SimTestKit.put_gate(w, GateEffect.Kind.ATK, 0.25, -4.0, Vector2(0.0, 4.5))
 	return w
 
 
@@ -119,8 +121,17 @@ func test_gate_state_is_part_of_the_state_hash() -> void:
 	GateSim.feed(SimTestKit.state(b), 0, 1.0)
 	assert_ne(a.state_hash(), b.state_hash(), "damage")
 	var c := _world_with_a_growth_gate()
-	SimTestKit.state(c).gates.ladder[1] = 7.0
-	assert_ne(a.state_hash(), c.state_hash(), "ladder")
+	SimTestKit.state(c).gates.step[0] = 3.0
+	assert_ne(a.state_hash(), c.state_hash(), "step")
+	var f := _world_with_a_growth_gate()
+	SimTestKit.state(f).gates.level_hp[0] = 31.0
+	assert_ne(a.state_hash(), f.state_hash(), "level_hp")
+	var h := _world_with_a_growth_gate()
+	SimTestKit.state(h).gates.base[0] = -3.0
+	assert_ne(a.state_hash(), h.state_hash(), "base")
+	var j := _world_with_a_growth_gate()
+	SimTestKit.state(j).gates.levels[0] = 4
+	assert_ne(a.state_hash(), j.state_hash(), "levels")
 	var d := _world_with_a_growth_gate()
 	SimTestKit.state(d).gate_timer += 1.0
 	assert_ne(a.state_hash(), d.state_hash(), "row timer")
