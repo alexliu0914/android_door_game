@@ -24,7 +24,7 @@ func _init(p_registry: DataRegistry) -> void:
 ## Fills `input` for the next step.
 func decide(world: SimWorld, input: SimInput) -> void:
 	input.clear_commands()
-	var target := choose_x(world)
+	var target := BotLane.clear_of_spikes(world, choose_x(world))
 	var step := MAX_SPEED * SimWorld.DT
 	input.lateral = clampf(target - world.squad_x, -step, step)
 
@@ -70,9 +70,10 @@ static func squad_x_for_gate(world: SimWorld, centre: float, gate_width: float) 
 
 ## The expected share of extra power a gate gives as it stands now (GAME_BALANCE 5.1), from what
 ## a player can see on it. Unbroken seals count only if the army can break them on the way in.
-func gate_value(world: SimWorld, i: int) -> float:
+func gate_value(world: SimWorld, i: int, value: float = NAN) -> float:
 	var field := maxf(float(world.soldier_count), 1.0)
-	var value := world.gate_value[i]
+	if is_nan(value):
+		value = world.gate_value[i]
 	var v := 0.0
 	match world.gate_effect[i]:
 		GateEffect.Kind.COUNT:

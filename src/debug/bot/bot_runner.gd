@@ -4,6 +4,8 @@ extends RefCounted
 ## playtest summary needs.
 
 const BOTS: PackedStringArray = ["greedy", "mediocre"]
+## Seconds at which the army's size and weapon tier are recorded (the D22 pacing targets).
+const SNAPSHOTS: PackedInt32Array = [5, 15, 30, 60]
 
 
 static func make_bot(name: String, registry: DataRegistry, run_seed: int) -> Bot:
@@ -29,14 +31,19 @@ static func play(
 	var boss_power := -1.0
 	var boss_soldiers := -1
 	var limit := roundi(max_seconds / SimWorld.DT)
+	var army := {}
 	while world.step_index < limit and _running(world):
 		bot.decide(world, input)
 		world.step(input)
 		events = world.drain_events(events)
+		for t in SNAPSHOTS:
+			if world.step_index == roundi(t / SimWorld.DT):
+				army["soldiers_%d" % t] = world.soldier_total
+				army["tier_%d" % t] = world.weapon_tier
 		if boss_power < 0.0 and world.level.boss_started:
 			boss_power = world.power
 			boss_soldiers = world.soldier_total
-	return {
+	var result := {
 		"bot": bot_name,
 		"seed": run_seed,
 		"won": world.phase == SimWorld.Phase.WON,
@@ -48,6 +55,10 @@ static func play(
 		"boss_soldiers": boss_soldiers,
 		"boss_hp_left": roundf(world.boss.hp) if world.level.boss_started else -1.0,
 	}
+	for t in SNAPSHOTS:
+		result["soldiers_%d" % t] = army.get("soldiers_%d" % t, 0)
+		result["tier_%d" % t] = army.get("tier_%d" % t, world.weapon_tier)
+	return result
 
 
 static func _running(world: SimWorld) -> bool:

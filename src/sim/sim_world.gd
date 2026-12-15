@@ -234,6 +234,14 @@ var gate_seal_hp: PackedFloat32Array:
 var gate_seal_max: PackedFloat32Array:
 	get:
 		return _state.gates.seal_max.slice(0, gate_count)
+## The value at the top of each gate's ladder (its current value for a plain gate).
+var gate_top_value: PackedFloat32Array:
+	get:
+		var out := PackedFloat32Array()
+		var g := _state.gates
+		for i in gate_count:
+			out.append(g.base[i] + (g.levels[i] - 1) * g.step[i])
+		return out
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []

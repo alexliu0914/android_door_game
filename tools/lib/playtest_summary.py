@@ -31,6 +31,12 @@ def summarise(bot, runs):
     print("  at boss  soldiers " + quantiles([r["boss_soldiers"] for r in reached]))
     print("  peak soldiers     " + quantiles([r["peak_soldiers"] for r in runs]))
     print("  death time (s)    " + quantiles([r["seconds"] for r in losses]))
+    for t in (5, 15, 30, 60):
+        if f"soldiers_{t}" in runs[0]:
+            alive = [r for r in runs if r["seconds"] >= t]
+            army = quantiles([r[f"soldiers_{t}"] for r in alive])
+            tier = quantiles([r[f"tier_{t}"] for r in alive])
+            print(f"  at {t:>2} s  soldiers {army}  weapon tier {tier}")
     lost_at_boss = [r["boss_hp_left"] for r in losses if r["boss_hp_left"] >= 0]
     if lost_at_boss:
         print("  boss hp left when lost " + quantiles(lost_at_boss))
