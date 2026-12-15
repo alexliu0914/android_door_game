@@ -3,7 +3,8 @@
 		"depth": 0.6
 	},
 	"scale": {
-		"floor": 6
+		"floor": 6,
+		"cap": 1000
 	},
 	"growth": {
 		"fill_seconds": 2.0,

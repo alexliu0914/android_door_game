@@ -10,7 +10,8 @@
 		"scale": {
 			"type": "object",
 			"fields": {
-				"floor": { "type": "int", "min": 1, "max": 300 }
+				"floor": { "type": "int", "min": 1, "max": 300 },
+				"cap": { "type": "int", "min": 1, "max": 100000 }
 			}
 		},
 		"growth": {

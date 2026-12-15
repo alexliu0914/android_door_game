@@ -23,6 +23,8 @@ static func check(r: DataRegistry, errors: PackedStringArray) -> void:
 					)
 				)
 			)
+	if g.scale_cap < g.scale_floor:
+		errors.append(FILE + "scale.cap: must be >= scale.floor")
 	var total := 0.0
 	for t in g.templates.size():
 		total += g.templates[t].weight

@@ -221,3 +221,15 @@ func test_a_row_that_does_not_fit_waits_instead_of_being_dropped() -> void:
 	w.step(SimTestKit.input())
 	assert_gt(st.gate_rows_spawned, made, "a waiting row arrives once there is room")
 	assert_gt(w.gate_count, 0)
+
+
+func test_a_big_army_counts_as_scale_cap() -> void:
+	# Test scale.cap 1000 is out of reach; with 50 the 400-soldier army counts as 50: -75 and +25.
+	var o := {"gates.scale.cap": 50}
+	var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 1, 399)
+	var row := _make_row(w)
+	var values := []
+	for gate: Dictionary in row:
+		values.append(gate["ladder"][0])
+	values.sort()
+	assert_eq(values, [-75.0, 25.0])

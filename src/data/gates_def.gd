@@ -4,8 +4,10 @@ extends RefCounted
 ## GAME_BALANCE.md section 11). The rhythm of the rows is in levels.json.
 
 var row_depth: float
-## The effective head count N gate values scale with is never below this.
+## The effective head count N gate values scale with is never below scale_floor nor above
+## scale_cap, so gate numbers do not compound without end once the army is large.
 var scale_floor: int
+var scale_cap: int
 ## Seconds of the whole army's fire that raise a growth gate from bottom to top.
 var growth_fill_seconds: float
 var growth_max_levels: int
@@ -20,6 +22,7 @@ static func from_dict(d: Dictionary) -> GatesDef:
 	var def := GatesDef.new()
 	def.row_depth = d["rows"]["depth"]
 	def.scale_floor = int(d["scale"]["floor"])
+	def.scale_cap = int(d["scale"]["cap"])
 	def.growth_fill_seconds = d["growth"]["fill_seconds"]
 	def.growth_max_levels = int(d["growth"]["max_levels"])
 	var effects := d["effects"] as Dictionary

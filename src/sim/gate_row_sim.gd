@@ -26,9 +26,10 @@ static func army_figures(s: SimState) -> GateValues.Army:
 	return army
 
 
-## The head count gate numbers scale with: the army, but never below scale.floor.
+## The head count gate numbers scale with: the army, kept between scale.floor and scale.cap.
 static func effective_head_count(s: SimState) -> int:
-	return maxi(ArmyOps.total_soldiers(s), s.registry.gates.scale_floor)
+	var g := s.registry.gates
+	return clampi(ArmyOps.total_soldiers(s), g.scale_floor, maxi(g.scale_cap, g.scale_floor))
 
 
 static func spawn_row(s: SimState) -> void:
