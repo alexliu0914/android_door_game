@@ -542,6 +542,61 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
 - `SimInput` 加 Debug 指令 `skip_to_boss`。
 - `state_hash()` 加入所有新狀態（關卡時間與各時間表的已生成數、Boss、補給箱、短時加成、Combo、最高人數）。
 
+### 4.11 P3 手感重構（D22）
+
+使用者在 P3 驗收時要求「前期精算 → 中期養門雪球 → 後期彈幕清場」的節奏。本節取代 4.9 的門排生成器 v1 與 4.10 的補給箱；
+其餘（LevelDirector、Boss、吃子彈的物件、封印門、除法門、兵種門）不變。
+
+**門生成器 v2（`GateRowSim`，資料在 `gates.json`）**
+
+- 一排門由**排模板**產生：`templates` 是加權清單，每個模板列出 1～3 扇門，每扇門寫明效果與數值規則。
+  抽模板與模板內的隨機都走 `GATE` 串流。帶加成上限的效果若已到上限，含它的模板不抽。
+- 數值以**有效人數** `N = max(總人數, scale.floor)` 為基準：人數門、兵種門、除法門的「頂端」寫成 `N` 的倍數並四捨五入；
+  倍率門與加成門寫絕對值。例：`{"effect": "count", "start": -1.5, "top": 2.5}` 在 20 人時是從 `−30` 打到 `+50` 的成長門；
+  沒有 `top` 的是一般門。
+- 成長門每格血量 `level_hp = growth.fill_seconds × 戰力 ÷ (格數 − 1)`：不論門有多少格，全軍火力打滿都約 `fill_seconds` 秒
+  （戰力用不含短時加成的 `lasting_power`，最低以 `scale.floor` 名基本兵種計）。取代 D20 的「隨戰力增加 × hp_scale(p)」。
+  格數上限仍是 `growth.max_levels`，數值範圍大時每格跨更多。
+- 封印門：模板裡的門加 `"seal_seconds"`，血量 = 秒數 × 戰力。
+- 一排的門數仍不超過軍團選得到的門數（`reachable_gates`），多出的門從模板尾端捨去。
+- 價值預算（`budget.*`）、`GateValues` 的 v 換算與 `negative_chance`、`divide.chance`、`seal.chance` 移除。
+
+**木桶排（`CrateStore` 改為木桶，資料在新的 `data/obstacles.json`）**
+
+- `levels.json` 的 `barrel_rows` 時間表（取代 `crates`）每次放一排：`row_min`～`row_max` 個木桶平均鋪滿跑道，
+  木桶之間的縫小於一名士兵，所以一排一定要打破至少一個才能無傷通過。
+- 血量 = `hp_base × hp_scale(p) × U(1 − hp_spread, 1 + hp_spread)`；前期約 3～15，後期隨 `hp_scale` 到數百。
+- 獎勵：每個木桶依 `reward_chance` 帶獎勵（前 `early_rows` 排必帶），種類依權重：`count`（增援 `ratio × N` 人）、`weapon`（武器升一級）、
+  `spd`、`atk`（沿用 P3-9 的短時加成）。打破立刻生效（`CRATE_BROKEN`）。
+- `explosive_chance` 的木桶是炸藥桶（P3-17）：打破時以 `explosion.radius` 範圍、`explosion.damage_seconds × 戰力` 的傷害
+  打附近的木桶與敵人，被炸破的炸藥桶在同一步連鎖爆炸（佇列處理，每個木桶最多爆一次）。事件 `EXPLOSION`（x, z, value = 半徑）。
+- **碰撞**：未打破的木桶與士兵重疊（x 方向與 z 方向都重疊）時，該士兵血量歸零（`CleanupSim` 照常補位）。木桶不消失，
+  所以一排木桶會從正面削掉撞上的那幾縱列。無敵時不扣人。
+- 容量 `CrateStore.CAPACITY` 由 8 提高到 32（一排最多 6 個，同時最多約 4 排在畫面上）。
+
+**武器等級（P3-14，資料在 `battle.json` 的 `weapon_tiers`）**
+
+- `SimState.weapon_tier`（0 起）。每級有 `damage_mult`、`rate_mult` 與 `look`（子彈外觀編號，view 用來換色與粗細）。
+  套用到所有兵種：單發傷害 × `damage_mult`、冷卻 ÷ `rate_mult`，與門的加成相乘。戰力同步計入。
+- `ProjectileStore` 加 `look`（發射當下的武器外觀），合併的子彈沿用載體子彈的外觀。
+
+**密集圓陣與貼牆內縮（P3-15）**
+
+- `Formation.relayout` 改成圓陣：在六角格（間距 `formation_spacing`）上取離中心最近的 n 個點，前緣對齊 z = 0（圓心在 z = 半徑）。
+  依 `row_priority` 由前往後分配：先把 n 個格位依 z 排序，再依優先度與目前位置對應。人數變動時格位改變，士兵照舊走過去。
+- 貼牆內縮：軍團中心可以移到 `半寬 − formation_extent × (1 − squeeze_ratio)`；士兵的實際 x 被限制在跑道內，
+  靠牆的外圍士兵因此往內擠成一團，離開牆邊時再隨走位散開。`squeeze_ratio` 在 `battle.json` 的 `squad`。
+- 門的選擇（`GateSim.pick`）改看士兵限制後的實際橫向範圍。
+
+**尖刺陷阱（P3-16，`HazardStore`，資料在 `obstacles.json` 的 `spikes`）**
+
+- `levels.json` 的 `spikes` 時間表放置尖刺：x 範圍隨機、寬 `width_min`～`width_max`、深 `depth`，隨捲動前進，越過底線移除。
+- 以 `static_chance` 決定是常駐或週期伸縮（`period` 秒一循環，前 `on_fraction` 伸出，起始相位隨機）。伸出時重疊的士兵陣亡。
+- 尖刺不擋子彈。事件 `SPIKE_HIT`（x, z, value = 倒下人數）。
+
+**子系統順序**：LevelDirector（多放木桶排與尖刺）→ Squad → Enemy → Boss → Weapon → Projectile → Gate → Crate（移動、碰撞、移除）
+→ Hazard（移動、碰撞、移除）→ Cleanup。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
