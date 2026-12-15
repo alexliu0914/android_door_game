@@ -15,39 +15,35 @@ static func run(s: SimState) -> void:
 
 
 static func _find_contacts(s: SimState) -> void:
-	var e := s.enemies
-	var ex := e.pos_x
-	var ez := e.pos_z
-	var etype := e.type_id
+	var ex := s.enemies.pos_x
+	var ez := s.enemies.pos_z
+	var etype := s.enemies.type_id
 	var e_radius := s.enemy_radius
-	var e_speed := s.enemy_speed
-	var scroll := s.battle.scroll_speed
+	var e_step := s.enemy_step
 	var out := s.enemy_target
 	var stop_out := s.enemy_stop_z
-	var grid := s.soldier_grid
-	var start := grid.cell_start
-	var items := grid.items
-	var bands := grid.bands
-	var last_col := grid.columns - 1
-	var last_band := bands - 1
-	var x0 := grid.x_min
-	var z0 := grid.z_min
+	var start := s.soldier_grid.cell_start
+	var items := s.soldier_grid.items
+	var bands := s.soldier_grid.bands
+	var last_col := s.soldier_grid.columns - 1
+	var x0 := s.soldier_grid.x_min
+	var z0 := s.soldier_grid.z_min
 	var sx := s.soldiers.pos_x
 	var sz := s.soldiers.pos_z
 	var stype := s.soldiers.type_id
 	var u_radius := s.unit_radius
 	var reach := s.battle.melee_reach
 	var max_sr := s.max_unit_radius
-	for i in e.count:
+	for i in s.enemies.count:
 		var x := ex[i]
 		var z := ez[i]
 		var er := e_radius[etype[i]]
-		var move := (e_speed[etype[i]] + scroll) * SimState.DT
+		var move := e_step[etype[i]]
 		var touch := er + max_sr
 		var c0 := clampi(int((x - touch - x0) / ColumnGrid.COLUMN_WIDTH), 0, last_col)
 		var c1 := clampi(int((x + touch - x0) / ColumnGrid.COLUMN_WIDTH), 0, last_col)
-		var b0 := clampi(int((z - touch - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
-		var b1 := clampi(int((z + touch + reach + move - z0) / ColumnGrid.BAND_DEPTH), 0, last_band)
+		var b0 := clampi(int((z - touch - z0) / ColumnGrid.BAND_DEPTH), 0, bands - 1)
+		var b1 := clampi(int((z + touch + reach + move - z0) / ColumnGrid.BAND_DEPTH), 0, bands - 1)
 		var target := -1
 		var best := INF
 		var stop := INF
@@ -64,8 +60,7 @@ static func _find_contacts(s: SimState) -> void:
 						best = dz
 						target = j
 				elif dz > rr + reach and dz - move < -rr:
-					# The window's middle, not its front edge: the edge does not survive the float32
-					# store exactly, and an enemy parked just outside it would never fight.
+					# The window's middle: its front edge rounds outside in float32 and never fights.
 					stop = minf(stop, sz[j] - 0.5 * reach)
 		out[i] = target
 		stop_out[i] = stop
