@@ -62,8 +62,8 @@ static func _update_store(ctx: HashingContext, arrays: Array, count: int) -> voi
 			ctx.update((array as PackedInt32Array).slice(0, count).to_byte_array())
 
 
-## Row timer, rows made, the gate store and its ladder. STRESS has no gate rows, so it skips
-## this block and keeps the baseline hash it had before gates existed.
+## Row timer, rows made, the gate store and its ladder. Hashed in every mode; STRESS simply has
+## no gate rows.
 static func _update_gates(ctx: HashingContext, s: SimState) -> void:
 	ctx.update(PackedInt64Array([s.gate_rows_spawned, s.pending_gate_rows]).to_byte_array())
 	ctx.update(PackedFloat64Array([s.gate_timer]).to_byte_array())
