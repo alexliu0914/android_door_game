@@ -419,6 +419,115 @@ Debug Menu 的「生成門排」走 `SimInput.spawn_gate_row`，讓手機驗收�
   靜止的敵人是 `ez + rr`，和 U2 的公式相同。成長門與敵人的比較改用這個 z（`projectile_entry`），門的進入點不變。
   寬相的下界不變，上界多加「單步最大敵人位移」`SimState.max_enemy_step = (最大敵人速度 + 捲動速度) × DT`。
 
+### 4.10 P3：關卡、Boss、跑道物件與兵種
+
+P3 把 P1、P2 的暫代品換成真正的關卡流程。本節是 P3 的資料結構與子系統設計；實作偏離時在本節末尾補「實作差異」。
+
+**子系統順序（取代 4.2 的 P1、P2 表）**
+
+| 順序 | 子系統 | P3 的職責 |
+| --- | --- | --- |
+| 1 | `LevelDirector`（新，取代 `SpawnerSim` 的固定節奏與 `GateRowSim` 的計時器） | 推進關卡時間；依 `levels.json` 的時間表生成波次、門排、補給箱；時間到觸發 Boss |
+| 2 | `SquadSim` | 不變 |
+| 3 | `EnemySim` | 不變；敵人每步位移改讀 `SimState.enemy_step`，Boss 戰停止捲動時重算 |
+| 4 | `BossSim`（新） | Boss 進場、階段、預警與衝撞、衝撞命中 |
+| 5 | `WeaponSim` | 多發兵種（霰彈兵）的扇形子彈；合併表的格子多一個「第幾發」維度 |
+| 6 | `ProjectileSim` | 擋子彈的物件從「成長門」推廣為「吃子彈的物件」（成長門、封印門、補給箱、Boss） |
+| 7 | `GateSim` | 封印門未打破時穿過不給效果；兵種門、除法門的套用 |
+| 7′ | `CrateSim`（新） | 補給箱隨捲動前進、越過底線移除；打破時立刻給獎勵；短時加成倒數 |
+| 8 | `CleanupSim` | 加上 Combo 計數、最高人數；Boss 血量歸零判定 `WON` |
+| 8′ | `StressSim` | 不變（只在 `STRESS`） |
+
+`SimWorld.Phase` 改為 `RUNNING`、`LOST`、`BOSS`、`WON`（數值依序 0～3，`LOST` 維持 1）。
+`LOST`、`WON` 是結束狀態，之後 `step()` 不再改變任何東西。`BOSS` 期間仍可能 `LOST`。
+
+**關卡（`data/levels.json` → `LevelDef`，`LevelDirector`）**
+
+- `RunConfig` 加 `level_id`（字串，預設 `levels.json` 的第一關）；`SimState.level` 是對應的 `LevelDef`。`STRESS` 模式不跑 `LevelDirector`。
+- 關卡進度：`SimState.level_time` 每步加 `DT`，Boss 登場後停止。`p = clamp(level_time ÷ duration, 0, 1)`。
+- `expected_power(p) = start_power × (end_power ÷ start_power)^p`；`hp_scale(p) = expected_power(p) ÷ reference_power`
+  （`reference_power` 是 `levels.json` 頂層欄位，90）。兩者是 `LevelDef` 的純函式。
+- 時間表沒有計時器：波次、門排、補給箱各自是「第 k 個在 `first_at + k × interval` 秒生成」，`SimState` 只記已生成的個數，
+  每步把到期的都生成。波次的 `interval = (duration − first_at) ÷ count`（波次鋪滿到 Boss 前），門排與補給箱的 `interval` 寫在資料裡。
+- 波次：一波 `round(reference_power × ttk ÷ 敵人基礎血量)` 隻（= `expected_power(p) × ttk` 的總血量，見 `GAME_BALANCE.md` 第 6 節），
+  全部進 `pending_spawns`。生成時 x = 軍團中心 ± `spread`（限制在跑道內），z = `spawn_z − U(0, arena.spawn_depth)`，
+  血量 = 基礎血量 × 生成當下的 `hp_scale(p)`。延後生成的敵人在真正生成時才決定位置與血量（與 P1 的規則相同）。
+  Debug 的 `spawn_enemies` 走同一條路。
+- 門排：`GateRowSim.spawn_row` 不變，但預算改成 `lerp(budget.base, budget.end, p)`（`GAME_BALANCE.md` 5.2 的 `budget_curve`），
+  成長門的 `level_hp` 再乘 `hp_scale(p)`。`gates.json` 的 `rows.first_delay`、`rows.interval`、`budget.rows_to_end` 移除。
+- Boss：`level_time ≥ duration` 時（或 Debug 的 `skip_to_boss`）進入 `BOSS`：世界停止捲動（`SimState.scroll_speed = 0`，
+  重算 `enemy_step`），清除跑道上的門排、補給箱與等待中的門排，生成 Boss。之後不再生成波次、門、補給箱。
+
+**Boss（`data/bosses.json` → `BossDef`，`BossSim`；P3 只有簡化版 `brute`）**
+
+Boss 只有一隻，不放進 `EnemyStore`：它的半徑遠大於一般敵人，放進欄位分桶會讓每發子彈的查詢範圍變寬（4.4）。
+狀態在 `SimState`（`boss_active`、`boss_hp`、`boss_max_hp`、`boss_phase`、`boss_state`、`boss_x`、`boss_z`、上一步位置、
+`boss_timer`、`boss_target_x`）。
+
+| `boss_state` | 行為 |
+| --- | --- |
+| `ENTER` | 從 `spawn_z` 以 `enter_speed` 走到 `home_z`，抵達後進 `IDLE` |
+| `IDLE` | 等 `cooldown` 秒後進 `TELEGRAPH` |
+| `TELEGRAPH` | 記下當下的軍團中心為 `boss_target_x`（限制在跑道內）；預警 `telegraph` 秒（資料限制 ≥ 0.8），期間 Boss 橫移到目標 x |
+| `CHARGE` | 以 `charge_speed` 往 +z 衝；Boss 前緣越過 `z = 0`（軍團前緣）的那一步結算命中，衝到 `charge_end_z` 後進 `RETURN` |
+| `RETURN` | 以 `return_speed` 退回 `home_z`，回到 `IDLE` |
+
+- 衝撞命中：場上 `|士兵 x − boss_target_x| ≤ strip_width ÷ 2 + 士兵半徑` 的士兵，由前排往後最多 `ceil(場上人數 × hit_ratio)` 名
+  血量歸零（`hit_ratio` 資料上限 0.25，`GAME_BALANCE.md` 第 7 節），由 `CleanupSim` 照常補位。無敵時不命中。
+  命中只看橫向，所以在預警時間內把軍團移出預警帶就完全不受傷。
+- 階段：`boss_hp ≤ boss_max_hp × phase_thresholds[k]` 時 `boss_phase` 變成 `k + 1`；每個階段有自己的 `telegraph`、`cooldown`、
+  `charge_speed`、`strip_width`、`hit_ratio`。正在進行的攻擊照舊做完，下一次攻擊用新階段的數值。
+- 血量 = `end_power × boss.ttk`（`levels.json` 的關卡欄位）。血量歸零時 `phase = WON`。
+- Boss 是吃子彈的物件之一（見下），範圍為 `boss_x ± width ÷ 2`、`boss_z ± depth ÷ 2`。
+
+**吃子彈的物件（`ProjectileSim`）**
+
+P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈的物件」清單（`SimState.eater_*` 緊湊陣列，容量
+`GateStore.CAPACITY + CrateStore.CAPACITY + 1`）：每筆是種類（成長門、封印門、補給箱、Boss）、來源索引、`x_min`、`x_max`、
+前緣 `z_front` 與後緣 `z_back`。判定與 P2 的成長門完全相同（子彈的 x 在範圍內、本步線段與 z 範圍相交、與敵人比較誰先碰到），
+命中後依種類交給 `GateSim.feed`（成長門）、`GateSim.damage_seal`（封印門）、`CrateSim.damage`（補給箱）、`BossSim.damage`（Boss）。
+非敵人目標被命中時產生 `OBJECT_HIT` 事件（x、z = 子彈位置，value = 傷害），view 用它做火花與傷害數字。
+
+**跑道物件**
+
+- 封印門（P3-8）：`GateStore` 加 `seal_hp`、`seal_max`（一般門為 0）。`seal_hp > 0` 的門吃子彈，歸零時產生 `SEAL_BROKEN`
+  並變回一般門（不再擋子彈）。門排抵達時若選到的是未打破的封印門，不套用任何效果，產生 `GATE_SEALED_PASSED`。
+  封印門只會是一般門（不會同時是成長門），效果只有人數與倍率，價值為預算 × `seal.value_ratio`（倍率可超過 `plain_max`）。
+  血量 = `seal.hp_seconds × expected_power(p)`。每排門先抽成長門；沒有成長門時才以 `seal.chance` 抽封印門。
+- 補給箱（P3-9）：新的 `CrateStore`（容量 8，到達容量時該箱延後到下一步，與門排相同）。欄位：`x`、`z`、`prev_z`、`hp`、`max_hp`、
+  `reward`（`CrateReward.Kind`：`COUNT`、`SPD`、`ATK`）、`amount`。隨捲動前進，越過 `despawn_z` 移除。
+  打破時立刻給獎勵並產生 `CRATE_BROKEN`：`COUNT` 走 `ArmyOps.add_soldiers`；`SPD`、`ATK` 是短時加成
+  （`SimState.buff_spd`、`buff_atk` 與各自的剩餘秒數；再拿到同種取較大的數值並重設時間，不疊加）。
+  武器與戰力把短時加成加進同類加成：`(1 + atk_bonus + buff_atk)`，不受門的加成上限限制。
+  位置與獎勵用 `GATE` 亂數串流；血量 = `crate.hp_seconds × expected_power(p)`；人數獎勵的價值 = 預算 × `crate.count_ratio`。
+- 除法門（P3-10）：`GateEffect.Kind.DIVIDE`。數值與人數門共用整數階梯：值 `v ≤ −1` 代表 `÷(1 − v)`（−1 是 ÷2），
+  `v ≥ 0` 代表 `+v` 人，所以成長門可以從 `÷2` 被打成 `+0`、`+N`。套用 `÷d`：總人數變成 `ceil(總人數 ÷ d)`、至少 1 人，
+  差額走 `ArmyOps.remove_soldiers`。除法門不參與權重抽選，只在「負面門」與「從負值起跳的人數成長門」以 `divide.chance` 取代 `−N`。
+- 兵種門（P3-1）：`GateEffect.Kind.UNIT`，`GateStore` 加 `unit`（兵種索引，其他門為 −1）。可抽的兵種列在 `gates.json` 的
+  `effects.unit.units`，抽到兵種門時再用 `GATE` 串流抽一個兵種。人數 `N = round(v × 場上基礎 DPS ÷ 該兵種 DPS)`，至少 1，可做成成長門。
+
+**霰彈兵與扇形子彈（P3-1）**
+
+- `units.json` 加 `spread_deg`（扇形總角度，單發兵種為 0）與 `label`（門上的英文兵種名，Label3D 不能用中文）。
+- `ProjectileStore` 加 `drift`：子彈每往前（−z）飛 1 m 的橫向位移，`tan(角度)`。第 k 發的角度是 `−spread ÷ 2 + k × spread ÷ (shots − 1)`。
+  子彈的 z 速度維持 `projectile_speed`，射程仍以 z 計算。每步命中判定用該步開始時的 x，移動後才更新 x（每步誤差 ≤ `drift × 單步距離`，
+  霰彈 15° 時約 0.13 m）。
+- 彈幕合併的格子改為「兵種 × 第幾發 × 欄」（第幾發上限 16，對應 `shots` 的資料上限），同一格的子彈方向相同，合併後仍保持扇形。
+
+**其他狀態**
+
+- Combo（P3-6）：`combo`、`combo_timer`、`best_combo`。每擊殺一隻敵人，`combo_timer > 0` 時 `combo + 1`，否則 `combo = 1`，
+  並把計時設回 `battle.json` 的 `combo.window`；計時歸零時 `combo = 0`。只供顯示，不影響玩法。
+- `peak_soldiers`：每步結束時的總人數（場上加預備隊）的最大值，結算畫面用。
+- 新的唯讀介面：`SimWorld.level`（`LevelReadout`：進度、`hp_scale`、Boss 是否登場）、`SimWorld.boss`（`BossReadout`）、
+  `SimWorld.crates`（`CrateReadout`），以及門的 `gate_unit`、`gate_seal_hp`、`gate_seal_max`。readout 只有 getter，陣列回傳複本，
+  與 `SimWorld` 相同。
+- 新事件：`OBJECT_HIT`、`SEAL_BROKEN`（x, z, value = 數值, ival = 效果）、`GATE_SEALED_PASSED`、`CRATE_BROKEN`（value = 數量, ival = 獎勵種類）、
+  `BOSS_SPAWNED`、`BOSS_TELEGRAPH`（x = 目標, value = 預警秒數, ival = 階段）、`BOSS_CHARGE_HIT`（x, value = 擊倒人數）、
+  `BOSS_PHASE_CHANGED`（ival = 新階段）、`COMBO`（ival = 目前 Combo，只在增加時）。
+- `SimInput` 加 Debug 指令 `skip_to_boss`。
+- `state_hash()` 加入所有新狀態（關卡時間與各時間表的已生成數、Boss、補給箱、短時加成、Combo、最高人數）。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
