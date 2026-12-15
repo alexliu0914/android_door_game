@@ -84,6 +84,7 @@ static func _boss_floats(s: SimState) -> PackedFloat64Array:
 			s.boss_prev_z,
 			s.boss_timer,
 			s.boss_target_x,
+			s.boss_time,
 		]
 	)
 

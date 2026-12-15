@@ -26,8 +26,11 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(0.0, NAME_SIZE * 1.4 + BAR_HEIGHT)
 
 
-func show_boss(display_name: String, hp_fraction: float, thresholds: PackedFloat32Array) -> void:
-	_name.text = display_name
+## enraged: the fight ran past its time limit and the boss is speeding up.
+func show_boss(
+	display_name: String, hp_fraction: float, thresholds: PackedFloat32Array, enraged: bool = false
+) -> void:
+	_name.text = display_name + ("  狂暴" if enraged else "")
 	var clamped := clampf(hp_fraction, 0.0, 1.0)
 	if clamped != fill or thresholds != marks:
 		fill = clamped

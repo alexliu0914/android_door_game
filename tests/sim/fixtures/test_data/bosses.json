@@ -14,7 +14,8 @@
 			"phases": [
 				{ "telegraph": 1.0, "cooldown": 2.0, "charge_speed": 20.0, "strip_width": 2.0, "hit_ratio": 0.25 },
 				{ "telegraph": 0.8, "cooldown": 1.0, "charge_speed": 20.0, "strip_width": 3.0, "hit_ratio": 0.25 }
-			]
+			],
+			"enrage": { "after": 10.0, "ramp": 10.0, "cooldown": 0.5, "telegraph": 0.8 }
 		}
 	]
 }

@@ -5,12 +5,12 @@
 			"id": "level_1",
 			"name": "第一關",
 			"duration": 150,
-			"start_power": 90,
+			"start_power": 70,
 			"end_power": 1800,
-			"waves": { "count": 20, "first_at": 3.0, "enemy": "grunt", "ttk": 4.0, "spread": 2.0 },
+			"waves": { "count": 20, "first_at": 3.0, "enemy": "grunt", "ttk": 3.7, "spread": 2.0 },
 			"gate_rows": { "count": 8, "first_at": 6.0, "interval": 16.0 },
 			"crates": { "count": 4, "first_at": 13.0, "interval": 32.0 },
-			"boss": { "id": "brute", "ttk": 35 }
+			"boss": { "id": "brute", "ttk": 25 }
 		}
 	]
 }

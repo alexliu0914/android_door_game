@@ -24,6 +24,7 @@ static func spawn(s: SimState) -> void:
 	s.boss_timer = 0.0
 	s.boss_target_x = 0.0
 	s.boss_attack_phase = 0
+	s.boss_time = 0.0
 	s.events.push(SimEventBuffer.Kind.BOSS_SPAWNED, s.boss_x, s.boss_z, s.boss_max_hp, 0)
 
 
@@ -34,6 +35,7 @@ static func run(s: SimState) -> void:
 	s.boss_prev_z = s.boss_z
 	var def := s.boss_def()
 	var dt := SimState.DT
+	s.boss_time += dt
 	match s.boss_state:
 		State.ENTER:
 			if _walk_to(s, def.home_z, def.enter_speed * dt):
@@ -78,7 +80,7 @@ static func damage(s: SimState, amount: float, x: float, z: float) -> void:
 
 static func _rest(s: SimState, def: BossDef) -> void:
 	s.boss_state = State.IDLE
-	s.boss_timer = def.cooldown[s.boss_phase]
+	s.boss_timer = def.rest_seconds(s.boss_phase, s.boss_time)
 
 
 static func _warn(s: SimState, def: BossDef) -> void:
@@ -87,7 +89,7 @@ static func _warn(s: SimState, def: BossDef) -> void:
 	s.boss_target_x = clampf(s.squad_x, -limit, limit)
 	s.boss_attack_phase = s.boss_phase
 	s.boss_state = State.TELEGRAPH
-	s.boss_timer = def.telegraph[s.boss_phase]
+	s.boss_timer = def.warning_seconds(s.boss_phase, s.boss_time)
 	s.events.push(
 		SimEventBuffer.Kind.BOSS_TELEGRAPH, s.boss_target_x, 0.0, s.boss_timer, s.boss_phase
 	)

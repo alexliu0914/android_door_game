@@ -37,6 +37,15 @@
 								"hit_ratio": { "type": "number", "min": 0, "max": 0.25 }
 							}
 						}
+					},
+					"enrage": {
+						"type": "object",
+						"fields": {
+							"after": { "type": "number", "min": 0, "max": 600 },
+							"ramp": { "type": "number", "min": 0.1, "max": 600 },
+							"cooldown": { "type": "number", "min": 0, "max": 60 },
+							"telegraph": { "type": "number", "min": 0.8, "max": 10 }
+						}
 					}
 				}
 			}

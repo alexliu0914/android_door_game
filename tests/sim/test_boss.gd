@@ -174,3 +174,42 @@ func test_an_attack_under_way_keeps_the_phase_it_was_warned_in() -> void:
 	assert_eq(w.boss.strip_width, 2.0)
 	_until_state(w, BOSS_STATE.TELEGRAPH, guarded)
 	assert_eq(w.boss.strip_width, 3.0, "the next attack uses the new phase")
+
+
+## Seconds of the next rest and of the warning that follows it.
+func _next_rest_and_warning(w: SimWorld, input: SimInput) -> Vector2:
+	_until_state(w, BOSS_STATE.IDLE, input, 4000)
+	SimTestKit.drain(w)
+	var rest := _until_state(w, BOSS_STATE.TELEGRAPH, input) / 60.0
+	var ev := SimTestKit.drain(w)
+	return Vector2(rest, ev.value[_find(ev, SimEventBuffer.Kind.BOSS_TELEGRAPH)])
+
+
+func test_the_boss_keeps_its_pace_before_it_enrages() -> void:
+	# Test boss enrages after 10 s over a 10 s ramp, down to 0.5 s of rest and 0.8 s of warning.
+	var w := _boss_world()
+	var guarded := SimTestKit.input(0.0, 0, true)
+	var first := _next_rest_and_warning(w, guarded)
+	assert_almost_eq(first.x, 2.0, 0.05, "phase 0 rest")
+	assert_almost_eq(first.y, 1.0, 1e-5, "phase 0 warning")
+	assert_false(w.boss.enraged)
+
+
+func test_a_long_fight_speeds_the_boss_up_to_its_enrage_pace() -> void:
+	var w := _boss_world()
+	var guarded := SimTestKit.input(0.0, 0, true)
+	SimTestKit.run(w, SimTestKit.seconds(21.0), guarded)
+	assert_true(w.boss.enraged)
+	assert_gte(w.boss.fight_seconds, 21.0)
+	var late := _next_rest_and_warning(w, guarded)
+	assert_almost_eq(late.x, 0.5, 0.05, "rest shrinks to enrage.cooldown")
+	assert_almost_eq(late.y, 0.8, 1e-5, "warning shrinks to enrage.telegraph, never below 0.8")
+
+
+func test_halfway_through_the_ramp_the_pace_is_halfway() -> void:
+	var w := _boss_world()
+	var guarded := SimTestKit.input(0.0, 0, true)
+	SimTestKit.run(w, SimTestKit.seconds(15.0), guarded)
+	var mid := _next_rest_and_warning(w, guarded)
+	assert_between(mid.y, 0.8, 1.0, "between the phase's warning and the enraged one")
+	assert_lt(mid.y, 1.0)

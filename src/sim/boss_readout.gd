@@ -61,6 +61,17 @@ var strip_width: float:
 var telegraph_left: float:
 	get:
 		return _state.boss_timer if _state.boss_state == BossSim.State.TELEGRAPH else 0.0
+## Seconds since the boss appeared.
+var fight_seconds: float:
+	get:
+		return _state.boss_time
+## Whether the fight ran past its time limit and the boss speeds up (0..1 in enrage_level).
+var enraged: bool:
+	get:
+		return _state.boss_active and _def().enrage_level(_state.boss_time) > 0.0
+var enrage_level: float:
+	get:
+		return _def().enrage_level(_state.boss_time)
 var display_name: String:
 	get:
 		return _def().display_name

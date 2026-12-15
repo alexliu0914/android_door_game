@@ -5,8 +5,8 @@
 		"depth": 0.6
 	},
 	"budget": {
-		"base": 0.35,
-		"end": 0.15,
+		"base": 0.8,
+		"end": 0.4,
 		"best_min": 0.9,
 		"best_max": 1.1,
 		"other_min": 0.6,
@@ -25,8 +25,8 @@
 		"full_ratio": 1.6
 	},
 	"effects": {
-		"count": { "weight": 1.0, "round": 1 },
-		"multiply": { "weight": 0.6, "round": 0.1, "plain_max": 1.9 },
+		"count": { "weight": 1.5, "round": 1 },
+		"multiply": { "weight": 0.8, "round": 0.1, "plain_max": 1.9 },
 		"atk": { "weight": 1.0, "round": 0.05, "cap": 4.0 },
 		"spd": { "weight": 1.0, "round": 0.05, "cap": 2.0 },
 		"range": { "weight": 0.5, "round": 0.05, "cap": 0.5, "amount": 0.2, "v": 0.2 },

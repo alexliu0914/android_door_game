@@ -71,6 +71,17 @@ func test_boss_bar_empties_with_the_boss() -> void:
 	assert_almost_eq(bar.fill, 0.25, 1e-6)
 
 
+func test_boss_bar_says_when_the_boss_enrages() -> void:
+	var w := _boss_world()
+	var hud := _hud(w)
+	hud.refresh()
+	var bar := hud.find_children("*", "BossBar", true, false)[0] as BossBar
+	assert_eq(bar.boss_name(), w.boss.display_name)
+	SimTestKit.state(w).boss_time = 15.0
+	hud.refresh()
+	assert_eq(bar.boss_name(), w.boss.display_name + "  狂暴")
+
+
 func test_hud_shows_combo_and_boosts_from_the_world() -> void:
 	var w := SimTestKit.world()
 	var hud := _hud(w)

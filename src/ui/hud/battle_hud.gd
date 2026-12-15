@@ -139,7 +139,9 @@ func _refresh_bars() -> void:
 	_boss_bar.visible = fighting
 	_progress.visible = battle and not fighting and not _world.level.boss_started
 	if fighting:
-		_boss_bar.show_boss(boss.display_name, boss.hp / boss.max_hp, boss.phase_thresholds)
+		_boss_bar.show_boss(
+			boss.display_name, boss.hp / boss.max_hp, boss.phase_thresholds, boss.enraged
+		)
 	elif _progress.visible:
 		_progress.value = _world.level.progress
 

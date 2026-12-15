@@ -478,6 +478,9 @@ Boss 只有一隻，不放進 `EnemyStore`：它的半徑遠大於一般敵人�
 - 階段：`boss_hp ≤ boss_max_hp × phase_thresholds[k]` 時 `boss_phase` 變成 `k + 1`；每個階段有自己的 `telegraph`、`cooldown`、
   `charge_speed`、`strip_width`、`hit_ratio`。正在進行的攻擊照舊做完，下一次攻擊用新階段的數值：
   預警開始時把當下的階段記在 `boss_attack_phase`，這次的衝撞速度、預警帶寬與命中比例都讀它。
+- 狂暴（Boss 戰的時限）：`boss_time` 記錄開戰秒數；超過 `enrage.after` 後，休息與預警在 `enrage.ramp` 秒內線性縮到
+  `enrage.cooldown`、`enrage.telegraph`（資料限制 ≥ 0.8 秒）。數值在每次休息與預警開始時讀取，進行中的不變。
+  `BossReadout.enraged` 讓 HUD 在血條名稱後標示「狂暴」。
 - 血量 = `end_power × boss.ttk`（`levels.json` 的關卡欄位）。血量歸零時 `CleanupSim` 把 `phase` 設成 `WON`
   （同一步軍團也全滅時算勝利），產生 `RUN_ENDED`（x, z = Boss 位置）。
 - Boss 從 `min(spawn_z, home_z − depth)` 進場；預警期間以「剩餘時間內剛好抵達」的比例橫移到 `boss_target_x`。
