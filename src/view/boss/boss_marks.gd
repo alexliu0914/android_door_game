@@ -11,7 +11,7 @@ const FILL_COLOR := Color(1.0, 0.2, 0.1)
 const ALPHA_MIN := 0.2
 const ALPHA_MAX := 0.5
 const RIM_WIDTH := 0.14
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.45)
+const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.4)
 ## Shadow size relative to the body's footprint, on the ground and at the top of a jump.
 const SHADOW_GROUND := 1.15
 const SHADOW_HIGH := 0.55
@@ -60,7 +60,8 @@ func render(
 		return
 	var high := clampf(lift / BossPose.JUMP_HEIGHT, 0.0, 1.0)
 	var size := lerpf(SHADOW_GROUND, SHADOW_HIGH, high)
-	shadow.scale = Vector3(boss.width * size, 1.0, boss.depth * size)
+	# The disc has radius 1: half the footprint on each side.
+	shadow.scale = Vector3(boss.width * 0.5 * size, 1.0, boss.depth * 0.5 * size)
 	shadow.position = Vector3(x, shadow.position.y, z)
 	_shadow_material.albedo_color = Color(SHADOW_COLOR, SHADOW_COLOR.a * (1.0 - 0.5 * high))
 	if not jumping:
