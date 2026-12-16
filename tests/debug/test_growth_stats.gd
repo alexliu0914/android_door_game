@@ -98,3 +98,35 @@ func test_rows_the_boss_clears_count_as_appeared_but_not_passed() -> void:
 	assert_true(gates[0]["cleared"])
 	assert_false(gates[0]["chosen"])
 	assert_false(gates[0].has("window"), "no shooting window to judge")
+
+
+func test_a_unit_gate_compares_in_basic_soldiers_like_the_generator() -> void:
+	# PR #6 review: +28 scatter gunners are worth 56 basic soldiers (power cost 2) to the generator
+	# and the gold frame, so a growth gate at +29 has not beaten them yet.
+	var w := SimTestKit.world(
+		{"units.units.0.damage": 0, "battle.arena.scroll_speed": 5.0}, RunConfig.Mode.BATTLE, 1, 9
+	)
+	var st := SimTestKit.state(w)
+	var growth := SimTestKit.put_growth_gate(w, COUNT, 29.0, 1.0, 2, 1e9, -2.0, LEFT, 0)
+	SimTestKit.put_gate(w, GateEffect.Kind.UNIT, 28.0, -2.0, RIGHT, 0, 3)
+	st.squad_x = 2.0
+	var stats := GrowthStats.new(st.registry)
+	var events := SimEventBuffer.new()
+	for k in 120:
+		stats.before_step(w)
+		w.step(SimInput.new())
+		events = w.drain_events(events)
+		stats.after_step(w, events)
+	var r := {}
+	stats.add_to(r)
+	var g: Dictionary = r["growth_gates"][0]
+	assert_almost_eq(float(g["safe"]), 56.0, 1e-4, "28 x power cost 2")
+	assert_false(g.has("beat_share"), "+29 is below 56 basic soldiers")
+	assert_true(growth >= 0)
+
+
+func test_a_sealed_gate_is_not_the_safe_comparison() -> void:
+	# Like the gold frame: a sealed gate pays nothing until broken.
+	var out := _play(2.0, 1e9)
+	var g: Dictionary = (out[0]["growth_gates"] as Array)[0]
+	assert_true(g["safe"] == null or is_nan(float(g["safe"])))

@@ -28,10 +28,16 @@ var _pre_row := PackedInt32Array()
 var _pre_x0 := PackedFloat32Array()
 var _pre_x1 := PackedFloat32Array()
 var _pre_z := PackedFloat32Array()
+var _pre_unit := PackedInt32Array()
+var _pre_seal := PackedFloat32Array()
+## Basic soldiers one unit of each type is worth (units.json power_cost), as the generator counts.
+var _unit_cost := PackedFloat32Array()
 
 
 func _init(registry: DataRegistry) -> void:
 	_range = registry.units[registry.battle.squad_unit].attack_range
+	for unit in registry.units:
+		_unit_cost.append(unit.power_cost)
 
 
 ## Soldiers a gate gives an army of `total` (NAN for bonuses, which are not soldiers).
@@ -54,6 +60,8 @@ func before_step(world: SimWorld) -> void:
 	_pre_x0 = world.gate_x_min
 	_pre_x1 = world.gate_x_max
 	_pre_z = world.gate_z
+	_pre_unit = world.gate_unit
+	_pre_seal = world.gate_seal_hp
 	var values := world.gate_value
 	var effects := world.gate_effect
 	var levels := world.gate_levels
@@ -128,15 +136,19 @@ static func _note(g: Dictionary, name: String, reached: bool, world: SimWorld) -
 		g[name] = world.step_index
 
 
-## The best soldier gain among the row's plain gates, NAN when none is in soldiers.
+## The best soldier gain among the row's plain gates, NAN when none is in soldiers: the same
+## comparison as the generator's gold frame (GateRowSim.row_safe_gain), so unit gates count in
+## basic soldiers by power cost and sealed gates, which pay nothing until broken, do not count.
 func _best_safe(
 	i: int, values: PackedFloat32Array, effects: PackedInt32Array, levels: PackedInt32Array
 ) -> float:
 	var best := NAN
 	for j in _pre_row.size():
-		if _pre_row[j] != _pre_row[i] or levels[j] > 1:
+		if _pre_row[j] != _pre_row[i] or levels[j] > 1 or _pre_seal[j] > 0.0:
 			continue
 		var gain := gain_of(effects[j], values[j], _before)
+		if effects[j] == GateEffect.Kind.UNIT and _pre_unit[j] >= 0:
+			gain *= _unit_cost[_pre_unit[j]]
 		if not is_nan(gain) and (is_nan(best) or gain > best):
 			best = gain
 	return best
