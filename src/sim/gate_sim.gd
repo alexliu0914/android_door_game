@@ -134,14 +134,7 @@ static func _apply(s: SimState, i: int) -> void:
 			SimEventBuffer.Kind.GATE_SEALED_PASSED, _centre(g, i), g.z[i], g.value(i), g.effect[i]
 		)
 		return
-	# The float32 ladder stores x1.3 as 1.2999999523, and 30 soldiers x that floors to 38, so
-	# fractional values are snapped back to their step. COUNT is generated as whole soldiers, not
-	# in steps, so it is only rounded to the nearest soldier.
-	var value := g.value(i)
-	if g.effect[i] in [GateEffect.Kind.COUNT, GateEffect.Kind.UNIT, GateEffect.Kind.DIVIDE]:
-		value = roundf(value)
-	else:
-		value = snappedf(value, s.registry.gates.effect_round[g.effect[i]])
+	var value := applied_value(s, g.effect[i], g.value(i))
 	match g.effect[i]:
 		GateEffect.Kind.COUNT:
 			if value > 0.0:
@@ -160,6 +153,15 @@ static func _apply(s: SimState, i: int) -> void:
 		var kind:
 			ArmyOps.add_bonus(s, kind as GateEffect.Kind, value)
 	s.events.push(SimEventBuffer.Kind.GATE_PASSED, _centre(g, i), g.z[i], value, g.effect[i])
+
+
+## The value a gate of `kind` storing `raw` applies, which its label must promise too: the float32
+## ladder stores x1.3 as 1.2999999523, and 30 soldiers x that floors to 38, so fractional values
+## are snapped back to their step; whole-soldier effects are rounded to the nearest soldier.
+static func applied_value(s: SimState, kind: int, raw: float) -> float:
+	if kind in [GateEffect.Kind.COUNT, GateEffect.Kind.UNIT, GateEffect.Kind.DIVIDE]:
+		return roundf(raw)
+	return snappedf(raw, s.registry.gates.effect_round[kind])
 
 
 static func _centre(g: GateStore, i: int) -> float:

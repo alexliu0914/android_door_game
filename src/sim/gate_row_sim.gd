@@ -19,7 +19,6 @@ static func flush(s: SimState) -> void:
 static func army_figures(s: SimState) -> GateValues.Army:
 	var army := GateValues.Army.new()
 	army.total_soldiers = ArmyOps.total_soldiers(s)
-	army.type_totals = ArmyOps.reserve_by_type_totals(s)
 	army.atk_bonus = s.atk_bonus
 	army.spd_bonus = s.spd_bonus
 	army.range_bonus = s.range_bonus

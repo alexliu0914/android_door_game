@@ -13,9 +13,6 @@ class Army:
 	extends RefCounted
 	## Field plus reserve.
 	var total_soldiers: int
-	## Field plus reserve per unit type. ArmyOps.multiply floors each type on its own, so the
-	## smallest useful multiplier depends on them; empty means one type of total_soldiers.
-	var type_totals := PackedInt32Array()
 	var atk_bonus: float
 	var spd_bonus: float
 	var range_bonus: float

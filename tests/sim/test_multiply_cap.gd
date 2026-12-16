@@ -47,6 +47,9 @@ func test_what_a_gate_label_promises_is_what_passing_it_gives() -> void:
 	var cases := [
 		[GateEffect.Kind.MULTIPLY, 1.2, 1002],
 		[GateEffect.Kind.MULTIPLY, 1.3, 40],
+		# float32 stores 1.3 as 1.29999995: the label must snap it like passing the gate does.
+		[GateEffect.Kind.MULTIPLY, 1.3, 99],
+		[GateEffect.Kind.MULTIPLY, 1.8, 99],
 		[GateEffect.Kind.COUNT, 7.0, 10],
 		[GateEffect.Kind.DIVIDE, -1.0, 30],
 	]
