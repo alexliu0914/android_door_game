@@ -85,11 +85,12 @@ func test_mediocre_only_looks_again_every_half_second() -> void:
 
 func test_a_bot_run_is_reproducible_from_its_seed() -> void:
 	var reg := DataRegistry.load_dir()
-	var a := BotRunner.play("mediocre", "", 7, reg, 30.0)
-	var b := BotRunner.play("mediocre", "", 7, reg, 30.0)
+	# Cut short well before the 45 s level's boss and before most early deaths.
+	var a := BotRunner.play("mediocre", "", 7, reg, 8.0)
+	var b := BotRunner.play("mediocre", "", 7, reg, 8.0)
 	assert_eq(a, b)
-	assert_eq(a["seconds"], 30.0)
-	assert_false(a["ended"], "30 s is before the boss")
+	assert_eq(a["seconds"], 8.0)
+	assert_false(a["ended"], "8 s is before the boss")
 
 
 func test_a_bot_aims_where_the_sim_takes_its_gate_for_a_squeezed_army() -> void:

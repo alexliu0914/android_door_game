@@ -4,10 +4,10 @@
 	},
 	"scale": {
 		"floor": 10,
-		"cap": 120
+		"cap": 300
 	},
 	"growth": {
-		"fill_seconds": 2.0,
+		"fill_seconds": 4.0,
 		"max_levels": 100
 	},
 	"effects": {
@@ -23,28 +23,28 @@
 		{
 			"weight": 4,
 			"gates": [
-				{ "effect": "count", "start": -1.5, "top": 2.5 },
+				{ "effect": "count", "start": -1.5, "top": 1.5 },
 				{ "effect": "count", "start": 0.3 }
 			]
 		},
 		{
 			"weight": 3,
 			"gates": [
-				{ "effect": "count", "start": -3.0, "top": 4.0 },
-				{ "effect": "multiply", "start": 1.3 }
+				{ "effect": "count", "start": -3.0, "top": 2.0 },
+				{ "effect": "multiply", "start": 1.2 }
 			]
 		},
 		{
 			"weight": 2,
 			"gates": [
-				{ "effect": "multiply", "start": 1.0, "top": 2.0 },
+				{ "effect": "multiply", "start": 1.0, "top": 1.3 },
 				{ "effect": "count", "start": -0.5 }
 			]
 		},
 		{
 			"weight": 2,
 			"gates": [
-				{ "effect": "count", "start": 3.0, "seal_seconds": 3.0 },
+				{ "effect": "count", "start": 1.5, "seal_seconds": 3.0 },
 				{ "effect": "count", "start": -1.0, "top": 1.5 }
 			]
 		},
