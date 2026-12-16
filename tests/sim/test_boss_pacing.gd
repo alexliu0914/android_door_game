@@ -140,3 +140,20 @@ func test_an_enraged_charge_takes_up_to_enrage_hit_ratio() -> void:
 	var start := w.soldier_total
 	_seconds_until(w, BOSS_STATE.RETURN)
 	assert_eq(start - w.soldier_total, 12)
+
+
+func test_a_lane_wide_strip_is_aimed_to_cover_the_whole_lane_from_the_wall() -> void:
+	# The squad hugs the right wall; a 9 m strip aimed at it must still span the 9 m lane.
+	var w := _lasting_world(
+		{
+			"bosses.bosses.0.enrage.strip_width": 9.0,
+			"bosses.bosses.0.enrage.after": 0.0,
+			"bosses.bosses.0.enrage.ramp": 0.1,
+		}
+	)
+	_each.lateral = 1.0
+	_seconds_until(w, BOSS_STATE.TELEGRAPH)
+	assert_gt(w.squad_x, 3.0, "the squad is at the wall")
+	var half := w.boss.strip_width * 0.5
+	assert_almost_eq(w.boss.target_x - half, -4.5, 1e-4)
+	assert_almost_eq(w.boss.target_x + half, 4.5, 1e-4)

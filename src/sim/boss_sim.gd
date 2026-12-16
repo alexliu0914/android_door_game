@@ -89,12 +89,15 @@ static func _rest(s: SimState, def: BossDef) -> void:
 		s.boss_timer = def.rest_seconds(s.boss_phase, s.boss_time)
 
 
+## Aims at the squad, kept far enough from the walls that both the body and the warned strip stay
+## on the lane: an enraged lane-wide strip aimed at a squad hugging a wall still covers the far
+## side, so it cannot be dodged by running there.
 static func _warn(s: SimState, def: BossDef) -> void:
-	var half := def.width * 0.5
+	s.boss_strip = def.strip_width_at(s.boss_phase, s.boss_time)
+	var half := maxf(def.width, s.boss_strip) * 0.5
 	var limit := maxf(s.half_lane() - half, 0.0)
 	s.boss_target_x = clampf(s.squad_x, -limit, limit)
 	s.boss_attack_phase = s.boss_phase
-	s.boss_strip = def.strip_width_at(s.boss_phase, s.boss_time)
 	s.boss_attacks += 1
 	s.boss_state = State.TELEGRAPH
 	s.boss_timer = def.warning_seconds(s.boss_phase, s.boss_time)
