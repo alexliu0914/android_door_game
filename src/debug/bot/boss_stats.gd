@@ -22,6 +22,10 @@ var _snap_z := PackedFloat32Array()
 var _snap_size: float = 0.0
 var _snap_ratio: float = -1.0
 var _warned := PackedInt32Array()
+## Attacks that landed (hit or not) and attacks the boss's death cancelled: dodge rates and
+## averages count only landed attacks, so a cancelled one is never a "dodge".
+var _resolved := PackedInt32Array()
+var _cancelled := PackedInt32Array()
 var _hits := PackedInt32Array()
 var _knocked := PackedInt32Array()
 var _still := PackedInt32Array()
@@ -43,6 +47,8 @@ func _init(registry: DataRegistry) -> void:
 	for k in KINDS.size():
 		_warned.append(0)
 		_hits.append(0)
+		_resolved.append(0)
+		_cancelled.append(0)
 		_knocked.append(0)
 		_still.append(0)
 		_still_known.append(0)
@@ -60,7 +66,8 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 		var hit := _hit_kind.find(kind)
 		if hit >= 0 and _pending == hit:
 			_on_hit(hit, int(events.value[e]), events.x[e], events.z[e])
-		if kind == _cancel_kind:
+		if kind == _cancel_kind and _pending >= 0:
+			_cancelled[_pending] += 1
 			_pending = -1
 	if not _spawned or not world.boss.active:
 		return
@@ -94,6 +101,7 @@ func _on_warning(world: SimWorld, kind: int) -> void:
 ## Soldiers the attack would have taken from the squad as it stood when warned.
 func _on_hit(kind: int, knocked: int, x: float, z: float) -> void:
 	_pending = -1
+	_resolved[kind] += 1
 	_knocked[kind] += knocked
 	_hits[kind] += 1 if knocked > 0 else 0
 	if _snap_ratio < 0.0:
@@ -136,6 +144,8 @@ func add_to(result: Dictionary, world: SimWorld) -> void:
 	for k in KINDS.size():
 		attacks[KINDS[k]] = {
 			"warned": _warned[k],
+			"resolved": _resolved[k],
+			"cancelled": _cancelled[k],
 			"hit": _hits[k],
 			"knocked": _knocked[k],
 			"still_knocked": _still[k] if _still_known[k] > 0 else -1,

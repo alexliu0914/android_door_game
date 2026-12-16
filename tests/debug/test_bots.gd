@@ -240,3 +240,33 @@ func test_boss_stats_count_each_attack_and_its_standing_still_loss() -> void:
 		assert_lte(a["hit"], a["warned"])
 		if a["still_known"] > 0:
 			assert_gte(a["still_knocked"], 0)
+
+
+func test_boss_stats_keep_a_cancelled_attack_out_of_the_dodges() -> void:
+	# PR #5 review: an attack the boss's death cancelled counted as a dodge. It is now reported
+	# apart and the landed count is what rates and averages use.
+	var o := SimTestKit.boss_moves()
+	o["units.units.0.damage"] = 0
+	var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 1, 11)
+	var reg := SimTestKit.state(w).registry
+	var input := SimInput.new()
+	input.skip_to_boss = true
+	input.boss_attack = BossAttack.Force.JUMP
+	var stats := BossStats.new(reg)
+	var events := SimEventBuffer.new()
+	for k in 600:
+		if w.boss.state == BossSim.State.TELEGRAPH:
+			BossSim.damage(SimTestKit.state(w), 1e9, 0.0, 0.0)
+		w.step(input)
+		input.skip_to_boss = false
+		events = w.drain_events(events)
+		stats.after_step(w, events)
+		if w.phase != SimWorld.Phase.BOSS:
+			break
+	var r := {}
+	stats.add_to(r, w)
+	var jump: Dictionary = r["boss_attack_stats"]["jump"]
+	assert_eq(jump["warned"], 1)
+	assert_eq(jump["cancelled"], 1)
+	assert_eq(jump["resolved"], 0)
+	assert_eq(jump["hit"], 0)

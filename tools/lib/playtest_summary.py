@@ -102,6 +102,28 @@ def details(runs, wins, reached):
         boss_details(reached)
 
 
+def attack_line(kind, stats):
+    """Hit and dodge rates and soldiers taken over attacks that landed; the boss's death cancels
+    some warned attacks, and those are neither hits nor dodges, so they are reported apart."""
+    warned = sum(x["warned"] for x in stats)
+    if not warned:
+        return f"{kind:<6} hit/dodged -"
+    # Older runs have no "resolved": there every warned attack counted.
+    landed = sum(x.get("resolved", x["warned"]) for x in stats)
+    cancelled = sum(x.get("cancelled", 0) for x in stats)
+    hit = sum(x["hit"] for x in stats)
+    knocked = sum(x["knocked"] for x in stats)
+    known = sum(x["still_known"] for x in stats)
+    still = sum(x["still_knocked"] for x in stats if x["still_known"] > 0)
+    line = (f"{kind:<6} hit/dodged {pct(hit, landed)} / {pct(landed - hit, landed)} of {landed} landed"
+            f" ({warned} warned, {cancelled} cancelled by the boss's death)")
+    if landed:
+        line += f"; {knocked / landed:.2f} soldiers an attack"
+    if known:
+        line += f", {still / known:.2f} had the squad stood still (same attacks)"
+    return line
+
+
 def boss_details(reached):
     """P4-A figures: the boss fight attack by attack (TEST_PLAN.md section 4)."""
     if not reached or "boss_attack_stats" not in reached[0]:
@@ -125,20 +147,7 @@ def boss_details(reached):
     print(f"  soldiers lost     mean {statistics.mean(lost):.1f}, median {statistics.median(lost):g}"
           " (start of the fight to its end, all causes)")
     for k in ("charge", "jump"):
-        a = [r["boss_attack_stats"][k] for r in reached]
-        warned = sum(x["warned"] for x in a)
-        if not warned:
-            print(f"  {k:<6} hit/dodged -")
-            continue
-        hit = sum(x["hit"] for x in a)
-        knocked = sum(x["knocked"] for x in a)
-        known = sum(x["still_known"] for x in a)
-        still = sum(x["still_knocked"] for x in a if x["still_known"] > 0)
-        line = (f"  {k:<6} hit/dodged {pct(hit, warned)} / {pct(warned - hit, warned)} of {warned};"
-                f" {knocked / warned:.2f} soldiers an attack")
-        if known:
-            line += f", {still / known:.2f} had the squad stood still"
-        print(line)
+        print("  " + attack_line(k, [r["boss_attack_stats"][k] for r in reached]))
     gaps = [r["boss_min_gap"] for r in reached if r["boss_min_gap"] >= 0]
     print("  closest gap (m)   " + quantiles(gaps) + "  (army front to boss front, between attacks)")
     strafed = sum(1 for r in reached if r["boss_strafe_m"] >= 1.0)
