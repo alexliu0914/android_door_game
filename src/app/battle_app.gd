@@ -16,6 +16,9 @@ var game_speed: float = 1.0
 ## uses the defaults.
 var settings := GameSettings.new()
 var invincible: bool = false
+## Debug Menu (P4-A): forced BossAttack.Force and a boss that stays put between attacks.
+var boss_attack: int = BossAttack.Force.AUTO
+var boss_hold: bool = false
 
 var _registry: DataRegistry
 var _world: SimWorld
@@ -55,6 +58,8 @@ func _ready() -> void:
 		_debug.spawn_requested.connect(func(n: int) -> void: _queued_spawns += n)
 		_debug.gate_row_requested.connect(func() -> void: _queued_gate_row = true)
 		_debug.boss_requested.connect(func() -> void: _queued_boss = true)
+		_debug.boss_attack_selected.connect(func(f: int) -> void: boss_attack = f)
+		_debug.boss_hold_toggled.connect(func(on: bool) -> void: boss_hold = on)
 		_debug.stress_toggled.connect(_toggle_stress)
 	get_viewport().size_changed.connect(_update_drag_scale)
 	settings.changed.connect(_apply_settings)
@@ -94,6 +99,8 @@ func _process(delta: float) -> void:
 		_sim_input.spawn_gate_row = _queued_gate_row
 		_sim_input.skip_to_boss = _queued_boss
 		_sim_input.invincible = invincible
+		_sim_input.boss_attack = boss_attack
+		_sim_input.boss_hold = boss_hold
 		_queued_spawns = 0
 		_queued_gate_row = false
 		_queued_boss = false

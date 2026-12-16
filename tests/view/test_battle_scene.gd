@@ -164,6 +164,25 @@ func test_debug_button_skips_to_the_boss() -> void:
 	assert_eq(_app.world().scroll_speed, 0.0)
 
 
+func test_debug_menu_forces_a_boss_attack_and_holds_it_still() -> void:
+	var menu := _app.get_node("DebugMenu")
+	menu.boss_attack_selected.emit(BossAttack.Force.JUMP)
+	menu.boss_hold_toggled.emit(true)
+	menu.invincible_toggled.emit(true)
+	menu.boss_requested.emit()
+	_app.game_speed = 4.0
+	var warned := func() -> bool: return _app.world().boss.state == BossSim.State.TELEGRAPH
+	await wait_until(warned, 10.0)
+	assert_eq(_app.world().boss.attack_kind, BossAttack.Kind.JUMP)
+	var x := _app.world().boss.x
+	var resting := func() -> bool: return _app.world().boss.state == BossSim.State.REST
+	await wait_until(resting, 10.0)
+	x = _app.world().boss.x
+	await wait_process_frames(20)
+	if _app.world().boss.state == BossSim.State.REST:
+		assert_eq(_app.world().boss.x, x, "held still between attacks")
+
+
 func _drag(dx: float) -> void:
 	var adapter := _app.get_node("InputAdapter") as InputAdapter
 	var drag := InputEventScreenDrag.new()

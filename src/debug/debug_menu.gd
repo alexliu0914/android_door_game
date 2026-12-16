@@ -9,11 +9,16 @@ signal invincible_toggled(enabled: bool)
 signal spawn_requested(count: int)
 signal gate_row_requested
 signal boss_requested
+## P4-A: a BossAttack.Force for the boss's attacks, and whether it stays put between attacks.
+signal boss_attack_selected(force: int)
+signal boss_hold_toggled(enabled: bool)
 signal stress_toggled
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
 const SPAWN_AMOUNTS: Array[int] = [10, 50, 200]
 const OPEN_FINGERS := 3
+## Button text per BossAttack.Force.
+const BOSS_ATTACKS: PackedStringArray = ["Boss：自動", "只衝撞", "只跳躍"]
 
 var _touches := {}
 var _panel: PanelContainer
@@ -97,6 +102,13 @@ func _build() -> void:
 	var boss := UiKit.button("跳到 Boss", 32)
 	boss.pressed.connect(func() -> void: boss_requested.emit())
 	box.add_child(boss)
+	box.add_child(_row(range(BOSS_ATTACKS.size()).map(_boss_attack_button)))
+	var hold := CheckButton.new()
+	hold.text = "Boss 攻擊之間不移動"
+	hold.add_theme_font_size_override("font_size", 32)
+	hold.focus_mode = Control.FOCUS_NONE
+	hold.toggled.connect(func(on: bool) -> void: boss_hold_toggled.emit(on))
+	box.add_child(hold)
 	var stress := UiKit.button("切換壓力測試場景", 32)
 	stress.pressed.connect(func() -> void: stress_toggled.emit())
 	box.add_child(stress)
@@ -119,4 +131,10 @@ func _speed_button(speed: float) -> Button:
 func _spawn_button(count: int) -> Button:
 	var b := UiKit.button("+%d 敵" % count, 32)
 	b.pressed.connect(func() -> void: spawn_requested.emit(count))
+	return b
+
+
+func _boss_attack_button(force: int) -> Button:
+	var b := UiKit.button(BOSS_ATTACKS[force], 28)
+	b.pressed.connect(func() -> void: boss_attack_selected.emit(force))
 	return b
