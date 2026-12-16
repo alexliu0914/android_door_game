@@ -24,6 +24,8 @@ static func spawn(s: SimState) -> void:
 	s.boss_timer = 0.0
 	s.boss_target_x = 0.0
 	s.boss_attack_phase = 0
+	s.boss_strip = 0.0
+	s.boss_attacks = 0
 	s.boss_time = 0.0
 	s.events.push(SimEventBuffer.Kind.BOSS_SPAWNED, s.boss_x, s.boss_z, s.boss_max_hp, 0)
 
@@ -78,9 +80,13 @@ static func damage(s: SimState, amount: float, x: float, z: float) -> void:
 		)
 
 
+## The first rest is first_cooldown long, so the boss shows its attack early in the fight.
 static func _rest(s: SimState, def: BossDef) -> void:
 	s.boss_state = State.IDLE
-	s.boss_timer = def.rest_seconds(s.boss_phase, s.boss_time)
+	if s.boss_attacks == 0:
+		s.boss_timer = def.first_cooldown
+	else:
+		s.boss_timer = def.rest_seconds(s.boss_phase, s.boss_time)
 
 
 static func _warn(s: SimState, def: BossDef) -> void:
@@ -88,6 +94,8 @@ static func _warn(s: SimState, def: BossDef) -> void:
 	var limit := maxf(s.half_lane() - half, 0.0)
 	s.boss_target_x = clampf(s.squad_x, -limit, limit)
 	s.boss_attack_phase = s.boss_phase
+	s.boss_strip = def.strip_width_at(s.boss_phase, s.boss_time)
+	s.boss_attacks += 1
 	s.boss_state = State.TELEGRAPH
 	s.boss_timer = def.warning_seconds(s.boss_phase, s.boss_time)
 	s.events.push(
@@ -113,8 +121,8 @@ static func _charge(s: SimState, def: BossDef) -> void:
 static func _land(s: SimState, def: BossDef) -> void:
 	var so := s.soldiers
 	var phase := s.boss_attack_phase
-	var cap := maxi(1, floori(so.count * def.hit_ratio[phase] + 1e-6))
-	var half := def.strip_width[phase] * 0.5
+	var cap := maxi(1, floori(so.count * def.hit_ratio_at(phase, s.boss_time) + 1e-6))
+	var half := s.boss_strip * 0.5
 	var hit: Array[int] = []
 	if not s.invincible:
 		for i in so.count:

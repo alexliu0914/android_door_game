@@ -88,6 +88,10 @@ var boss_target_x: float = 0.0
 ## Phase whose numbers the attack under way uses: the phase it was warned in, so a phase change
 ## mid-attack only takes effect from the next warning.
 var boss_attack_phase: int = 0
+## Width of the warned strip of the attack under way, fixed when the warning starts (D24).
+var boss_strip: float = 0.0
+## Warnings so far this fight.
+var boss_attacks: int = 0
 ## Seconds since the boss appeared; drives its enrage (the fight's time limit).
 var boss_time: float = 0.0
 ## Short boosts from supply crates (P3-9): the bonus and the seconds it has left. They add to the

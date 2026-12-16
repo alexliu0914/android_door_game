@@ -37,19 +37,25 @@ static func draw(
 	var gates := rng.range_int(SCHEDULE, rules.gate_min, rules.gate_max)
 	var barrels := rng.range_int(SCHEDULE, rules.barrel_min, rules.barrel_max)
 	var spikes := rng.range_int(SCHEDULE, rules.spike_min, rules.spike_max)
-	var order := _order(rules, rng, gates, maxi(barrels - 1, 0))
+	var opening := clampi(rules.opening_barrels, 1, maxi(barrels, 1))
+	var order := _order(rules, rng, gates, maxi(barrels - opening, 0), opening)
 	var row_times := _row_times(rules, rng, order, last_at)
 	var spike_times := _spike_times(rules, rng, row_times, spikes)
 	_merge(row_times, order, spike_times, times, kinds)
 
 
-## Kinds of the rows in order: the opening barrel row, then the rest drawn by remaining count,
+## Kinds of the rows in order: the opening barrel rows, then the rest drawn by remaining count,
 ## among the kinds that keep the run under max_run and still let the rows left be split into runs
 ## no longer than max_run (else a long tail of one kind is left at the end).
-static func _order(rules: EncounterDef, rng: SimRng, gates: int, barrels: int) -> PackedInt32Array:
-	var order := PackedInt32Array([Kind.BARREL])
+static func _order(
+	rules: EncounterDef, rng: SimRng, gates: int, barrels: int, opening: int
+) -> PackedInt32Array:
+	var order := PackedInt32Array()
+	for k in opening:
+		order.append(Kind.BARREL)
 	var left := PackedInt32Array([gates, barrels])
-	var run := 1
+	# The opening rows count towards the barrel run only up to max_run.
+	var run := mini(opening, rules.max_run)
 	while left[0] + left[1] > 0:
 		var last := order[order.size() - 1]
 		var ok := PackedInt32Array()
@@ -84,7 +90,8 @@ static func _can_take(
 
 
 ## Entry times of the rows: the opening one at opening_barrel_at, the next at first_at, then gaps
-## of their least length (barrel_gap after a barrel row, else min_gap) plus a share of the time
+## of their least length (barrel_gap after a barrel row, gate_gap between two gate rows, else
+## min_gap) plus a share of the time
 ## left over, shared in proportion to raw draws that density makes longer early and shorter late.
 static func _row_times(
 	rules: EncounterDef, rng: SimRng, order: PackedInt32Array, last_at: float
@@ -98,7 +105,7 @@ static func _row_times(
 	var floor_sum := 0.0
 	var raw_sum := 0.0
 	for i in range(2, n):
-		var f := rules.barrel_gap if order[i - 1] == Kind.BARREL else rules.min_gap
+		var f := _least_gap(rules, order[i - 1], order[i])
 		var along := float(i - 2) / float(maxi(n - 3, 1))
 		var raw := rng.range_float(SCHEDULE, rules.gap_min, rules.gap_max)
 		raw *= lerpf(rules.density_start, rules.density_end, along)
@@ -113,6 +120,14 @@ static func _row_times(
 		t += floors[k] + (raws[k] / raw_sum * spare if raw_sum > 0.0 else 0.0)
 		out.append(t)
 	return out
+
+
+static func _least_gap(rules: EncounterDef, before: int, after: int) -> float:
+	if before == Kind.BARREL:
+		return rules.barrel_gap
+	if before == Kind.GATE and after == Kind.GATE:
+		return rules.gate_gap
+	return rules.min_gap
 
 
 ## Up to `count` spike traps, each in the middle of a different gap that starts after spike_after

@@ -8,6 +8,9 @@ extends RefCounted
 var opening_barrel_at: float
 ## When the first event after the opening barrel row is due.
 var first_at: float
+## Barrel rows the schedule opens with (the first at opening_barrel_at, the next from first_at on),
+## so a lone soldier has grown on their rewards before the first gate row.
+var opening_barrels: int = 1
 var gate_min: int
 var gate_max: int
 ## Barrel rows including the opening one.
@@ -27,6 +30,8 @@ var density_end: float
 var min_gap: float
 ## Least seconds after a barrel row: break one and move over before the next.
 var barrel_gap: float
+## Least seconds between two gate rows in a row: read both, shoot one up, move over.
+var gate_gap: float
 ## A spike trap sits in the middle of a gap at least twice this long.
 var hazard_gap: float
 ## Most rows of one kind in a row.
@@ -49,6 +54,7 @@ static func from_dict(d: Dictionary) -> EncounterDef:
 	var def := EncounterDef.new()
 	def.opening_barrel_at = d["opening_barrel_at"]
 	def.first_at = d["first_at"]
+	def.opening_barrels = int(d.get("opening_barrels", 1))
 	def.gate_min = int(d["gate_rows"]["min"])
 	def.gate_max = int(d["gate_rows"]["max"])
 	def.barrel_min = int(d["barrel_rows"]["min"])
@@ -62,6 +68,7 @@ static func from_dict(d: Dictionary) -> EncounterDef:
 	def.density_end = d["density_end"]
 	def.min_gap = d["min_gap"]
 	def.barrel_gap = d["barrel_gap"]
+	def.gate_gap = d["gate_gap"]
 	def.hazard_gap = d["hazard_gap"]
 	def.max_run = int(d["max_run"])
 	return def

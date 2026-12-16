@@ -56,7 +56,13 @@ var strip_width: float:
 			_state.boss_state == BossSim.State.TELEGRAPH
 			or _state.boss_state == BossSim.State.CHARGE
 		)
-		return _def().strip_width[_state.boss_attack_phase if attacking else _state.boss_phase]
+		if attacking:
+			return _state.boss_strip
+		return _def().strip_width_at(_state.boss_phase, _state.boss_time)
+## Warnings so far this fight (D24).
+var attacks: int:
+	get:
+		return _state.boss_attacks
 ## Seconds of warning left while the state is TELEGRAPH.
 var telegraph_left: float:
 	get:

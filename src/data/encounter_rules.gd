@@ -29,9 +29,7 @@ static func check(
 	if r.battle == null or r.battle.scroll_speed <= 0.0:
 		return
 	var last_at := EncounterDef.deadline(r, level)
-	# Worst case: the most rows, every gap at its largest floor.
-	var gaps := maxi(e.gate_max + e.barrel_max - 2, 0)
-	var least := e.first_at + gaps * maxf(e.min_gap, e.barrel_gap)
+	var least := e.first_at + _most_floors(e)
 	if least > last_at:
 		(
 			errors
@@ -47,3 +45,15 @@ static func check(
 		)
 	if e.spike_max > 0 and e.spike_after >= last_at:
 		errors.append(p + "spike_after: must be before the last entry at %.2f s" % last_at)
+
+
+## The largest sum of least gaps any schedule can have: the most rows, with as many gate-to-gate
+## gaps as runs of at most max_run gates allow, every other gap after a gate at min_gap and every
+## gap after a barrel row at barrel_gap. The opening barrel row is followed by first_at, not a gap.
+static func _most_floors(e: EncounterDef) -> float:
+	var gates := e.gate_max
+	var runs := ceili(float(gates) / float(maxi(e.max_run, 1)))
+	var gate_to_gate := maxi(gates - runs, 0)
+	var after_barrels := maxi(e.barrel_max - 1, 0)
+	var after_gate := maxf(e.gate_gap, e.min_gap)
+	return gate_to_gate * after_gate + runs * e.min_gap + after_barrels * e.barrel_gap

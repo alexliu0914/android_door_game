@@ -24,6 +24,7 @@ func _rules() -> EncounterDef:
 				"density_end": 0.8,
 				"min_gap": 0.6,
 				"barrel_gap": 0.8,
+				"gate_gap": 1.2,
 				"hazard_gap": 0.5,
 				"max_run": 3,
 			}
@@ -85,7 +86,11 @@ func test_times_are_sorted_spaced_and_end_by_the_deadline() -> void:
 			if kinds[i] == SPIKE:
 				continue
 			if last_kind >= 0:
-				var least := rules.barrel_gap if last_kind == BARREL else rules.min_gap
+				var least := rules.min_gap
+				if last_kind == BARREL:
+					least = rules.barrel_gap
+				elif last_kind == GATE and kinds[i] == GATE:
+					least = rules.gate_gap
 				assert_gt(times[i] - last_row, least - 1e-4, "seed %d row %d" % [run_seed, i])
 			last_row = times[i]
 			last_kind = kinds[i]
@@ -121,6 +126,17 @@ func test_runs_of_one_kind_stay_within_max_run_and_are_not_a_fixed_alternation()
 			assert_lte(run, 3, "seed %d" % run_seed)
 			runs_of_two += 1 if run == 2 else 0
 	assert_gt(runs_of_two, 50, "gate after gate and barrel after barrel do happen")
+
+
+func test_the_schedule_opens_with_opening_barrels_barrel_rows() -> void:
+	var rules := _rules()
+	rules.opening_barrels = 2
+	for run_seed in 20:
+		var drawn := _draw(run_seed, rules)
+		var kinds: PackedInt32Array = drawn[1]
+		var times: PackedFloat32Array = drawn[0]
+		assert_eq([kinds[0], kinds[1]], [BARREL, BARREL])
+		assert_almost_eq(times[1], rules.first_at, 1e-5, "the second one at first_at")
 
 
 func test_drawing_the_schedule_leaves_the_other_streams_alone() -> void:

@@ -9,7 +9,7 @@
 		"reward_chance": 0.5,
 		"early_rows": 2,
 		"rewards": {
-			"count": { "weight": 2.0, "ratio": 0.2 },
+			"count": { "weight": 2.0, "ratio": 0.15 },
 			"weapon": { "weight": 1.0 },
 			"spd": { "weight": 0.5 },
 			"atk": { "weight": 0.5 }

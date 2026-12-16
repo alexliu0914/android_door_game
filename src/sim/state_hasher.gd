@@ -38,6 +38,7 @@ static func _ints(s: SimState) -> PackedInt64Array:
 			s.boss_phase,
 			s.boss_state,
 			s.boss_attack_phase,
+			s.boss_attacks,
 			int(s.boss_started),
 			s.combo,
 			s.best_combo,
@@ -91,6 +92,7 @@ static func _boss_floats(s: SimState) -> PackedFloat64Array:
 			s.boss_timer,
 			s.boss_target_x,
 			s.boss_time,
+			s.boss_strip,
 		]
 	)
 

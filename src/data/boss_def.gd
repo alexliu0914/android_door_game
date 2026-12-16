@@ -23,6 +23,14 @@ var hit_ratio := PackedFloat32Array()
 ## Enrage, the boss fight's time limit: after enrage_after seconds of the fight its rest and
 ## warning shrink, over enrage_ramp seconds, to enrage_cooldown and enrage_telegraph (>= 0.8 s by
 ## schema, so every charge stays visible and dodgeable).
+## Seconds of rest before the very first warning (D24); later rests follow the phase cooldown.
+var first_cooldown: float
+## Width the warned strip widens to over the enrage ramp; at the lane's width no dodge is left,
+## so a small army cannot outlast the boss by dodging forever. 0 keeps the phase widths.
+var enrage_strip_width: float = 0.0
+## Share of the field a charge takes once fully enraged; so a weak army that cannot kill the boss
+## falls in a few charges instead of a minute of refills. 0 keeps the phase ratios.
+var enrage_hit_ratio: float = 0.0
 var enrage_after: float
 var enrage_ramp: float
 var enrage_cooldown: float
@@ -48,7 +56,10 @@ static func from_dict(d: Dictionary) -> BossDef:
 		def.charge_speed.append(phase["charge_speed"])
 		def.strip_width.append(phase["strip_width"])
 		def.hit_ratio.append(phase["hit_ratio"])
+	def.first_cooldown = d.get("first_cooldown", def.cooldown[0])
 	var enrage := d["enrage"] as Dictionary
+	def.enrage_strip_width = enrage.get("strip_width", 0.0)
+	def.enrage_hit_ratio = enrage.get("hit_ratio", 0.0)
 	def.enrage_after = enrage["after"]
 	def.enrage_ramp = enrage["ramp"]
 	def.enrage_cooldown = enrage["cooldown"]
@@ -70,6 +81,22 @@ func rest_seconds(phase: int, fight_seconds: float) -> float:
 	return lerpf(
 		cooldown[phase], minf(enrage_cooldown, cooldown[phase]), enrage_level(fight_seconds)
 	)
+
+
+## Width of the strip a warning made now covers: the phase's, widening with the enrage.
+func strip_width_at(phase: int, fight_seconds: float) -> float:
+	var base := strip_width[phase]
+	if enrage_strip_width <= base:
+		return base
+	return lerpf(base, enrage_strip_width, enrage_level(fight_seconds))
+
+
+## Share of the field a charge landing now takes: the phase's, rising with the enrage.
+func hit_ratio_at(phase: int, fight_seconds: float) -> float:
+	var base := hit_ratio[phase]
+	if enrage_hit_ratio <= base:
+		return base
+	return lerpf(base, enrage_hit_ratio, enrage_level(fight_seconds))
 
 
 func warning_seconds(phase: int, fight_seconds: float) -> float:
