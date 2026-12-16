@@ -41,7 +41,7 @@ func _seconds_until(w: SimWorld, state: int, limit: int = 3000) -> float:
 
 func test_the_first_warning_comes_after_first_cooldown_not_the_phase_rest() -> void:
 	var w := _boss_world({"bosses.bosses.0.first_cooldown": 0.5})
-	var entering := _seconds_until(w, BOSS_STATE.IDLE)
+	var entering := _seconds_until(w, BOSS_STATE.REST)
 	var resting := _seconds_until(w, BOSS_STATE.TELEGRAPH)
 	assert_almost_eq(entering, 2.0, 0.05, "20 m from the spawn line at 10 m/s")
 	assert_almost_eq(resting, 0.5, 0.05, "first_cooldown, not the 2 s phase rest")
@@ -49,8 +49,8 @@ func test_the_first_warning_comes_after_first_cooldown_not_the_phase_rest() -> v
 
 func test_later_rests_use_the_phase_cooldown() -> void:
 	var w := _lasting_world({"bosses.bosses.0.first_cooldown": 0.5})
-	_seconds_until(w, BOSS_STATE.RETURN)
-	_seconds_until(w, BOSS_STATE.IDLE)
+	_seconds_until(w, BOSS_STATE.RECOVER)
+	_seconds_until(w, BOSS_STATE.REST)
 	assert_almost_eq(_seconds_until(w, BOSS_STATE.TELEGRAPH), 2.0, 0.05)
 
 
@@ -59,7 +59,7 @@ func test_every_warning_counts_as_an_attack() -> void:
 	assert_eq(w.boss.attacks, 0)
 	_seconds_until(w, BOSS_STATE.TELEGRAPH)
 	assert_eq(w.boss.attacks, 1)
-	_seconds_until(w, BOSS_STATE.RETURN)
+	_seconds_until(w, BOSS_STATE.RECOVER)
 	_seconds_until(w, BOSS_STATE.TELEGRAPH)
 	assert_eq(w.boss.attacks, 2)
 
@@ -103,7 +103,7 @@ func test_the_enraged_strip_widens_to_enrage_strip_width() -> void:
 	# Past after + ramp = 20 s the strip spans the whole 9 m lane.
 	for k in roundi(21.0 / SimState.DT):
 		w.step(_each)
-	_seconds_until(w, BOSS_STATE.RETURN)
+	_seconds_until(w, BOSS_STATE.RECOVER)
 	_seconds_until(w, BOSS_STATE.TELEGRAPH)
 	assert_almost_eq(w.boss.strip_width, 9.0, 1e-4)
 
@@ -123,7 +123,7 @@ func test_a_full_width_strip_cannot_be_dodged() -> void:
 	_seconds_until(w, BOSS_STATE.TELEGRAPH)
 	for k in 600:
 		w.step(left)
-		if w.boss.state == BOSS_STATE.RETURN:
+		if w.boss.state == BOSS_STATE.RECOVER:
 			break
 	assert_lt(w.soldier_total, start, "the squad at the wall is still inside the strip")
 
@@ -138,7 +138,7 @@ func test_an_enraged_charge_takes_up_to_enrage_hit_ratio() -> void:
 	}
 	var w := _boss_world(o, 19)
 	var start := w.soldier_total
-	_seconds_until(w, BOSS_STATE.RETURN)
+	_seconds_until(w, BOSS_STATE.RECOVER)
 	assert_eq(start - w.soldier_total, 12)
 
 

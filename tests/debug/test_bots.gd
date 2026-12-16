@@ -62,7 +62,7 @@ func test_bots_dodge_a_warned_charge_until_it_lands() -> void:
 			assert_gt(
 				absf(w.squad_x - w.boss.target_x), w.boss.strip_width * 0.5, "out of the strip"
 			)
-		if seen_charge and w.boss.state == BossSim.State.RETURN:
+		if seen_charge and w.boss.state == BossSim.State.RECOVER:
 			break
 	assert_true(seen_charge)
 	assert_eq(w.soldier_total, start, "the charge missed")
@@ -153,7 +153,7 @@ func test_a_squeezed_army_dodges_as_far_as_it_can_reach() -> void:
 		bot.decide(w, input)
 		w.step(input)
 		seen_charge = seen_charge or w.boss.state == BossSim.State.CHARGE
-		if seen_charge and w.boss.state == BossSim.State.RETURN:
+		if seen_charge and w.boss.state == BossSim.State.RECOVER:
 			break
 	assert_true(seen_charge)
 	assert_eq(w.soldier_total, start, "the whole army cleared the strip")

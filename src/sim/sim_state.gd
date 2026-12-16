@@ -88,12 +88,37 @@ var boss_target_x: float = 0.0
 ## Phase whose numbers the attack under way uses: the phase it was warned in, so a phase change
 ## mid-attack only takes effect from the next warning.
 var boss_attack_phase: int = 0
-## Width of the warned strip of the attack under way, fixed when the warning starts (D24).
+## Width of the warned strip, or radius of the warned circle, of the attack under way, fixed when
+## the warning starts (D24, P4-A).
 var boss_strip: float = 0.0
 ## Warnings so far this fight.
 var boss_attacks: int = 0
 ## Seconds since the boss appeared; drives its enrage (the fight's time limit).
 var boss_time: float = 0.0
+## P4-A (ARCHITECTURE.md 4.13). BossMotion.Move, and seconds left of its HOLD.
+var boss_move: int = 0
+var boss_move_timer: float = 0.0
+## Where the current walk heads, and the sideways speed the boss has built up.
+var boss_goal_x: float = 0.0
+var boss_goal_z: float = 0.0
+var boss_vx: float = 0.0
+## Distance the boss keeps between the army's front and its own front between attacks.
+var boss_gap: float = 0.0
+## BossAttack.Kind of the attack under way, or of the last one; -1 before the first.
+var boss_attack_kind: int = -1
+## Locked when a warning starts (with boss_target_x, boss_strip and boss_attack_phase): the jump's
+## landing z, the share of the field the attack may take and the warning's length.
+var boss_target_z: float = 0.0
+var boss_hit_ratio: float = 0.0
+var boss_warn_total: float = 0.0
+## Where a jump took off and how many seconds it has flown.
+var boss_from_x: float = 0.0
+var boss_from_z: float = 0.0
+var boss_jump_t: float = 0.0
+## Debug commands copied from SimInput every step: a forced BossAttack.Force and a boss that
+## stays where it is between attacks.
+var boss_debug_attack: int = 0
+var boss_debug_hold: bool = false
 ## Short boosts from supply crates (P3-9): the bonus and the seconds it has left. They add to the
 ## gate bonuses of the same kind and are not limited by their caps.
 var buff_atk: float = 0.0

@@ -45,20 +45,67 @@ var width: float:
 var depth: float:
 	get:
 		return _def().depth
-## Where the warned charge will run, and the width of the strip the attack under way (or the
-## next one, between attacks) covers.
+## Where the warned charge will run (or the jump land), and the width of the strip the charge under
+## way (or the next one) covers.
 var target_x: float:
 	get:
 		return _state.boss_target_x
 var strip_width: float:
 	get:
-		var attacking := (
-			_state.boss_state == BossSim.State.TELEGRAPH
-			or _state.boss_state == BossSim.State.CHARGE
-		)
-		if attacking:
+		if attacking and _state.boss_attack_kind == BossAttack.Kind.CHARGE:
 			return _state.boss_strip
 		return _def().strip_width_at(_state.boss_phase, _state.boss_time)
+## P4-A (ARCHITECTURE.md 4.13). BossAttack.Kind of the attack under way, or the last; -1 before
+## the first.
+var attack_kind: int:
+	get:
+		return _state.boss_attack_kind
+## From the warning's start to the end of the recovery.
+var attacking: bool:
+	get:
+		var st := _state.boss_state
+		return st != BossSim.State.ENTER and st != BossSim.State.REST
+## BossMotion.Move.
+var move_state: int:
+	get:
+		return _state.boss_move
+## Where the warned jump lands (x is target_x).
+var target_z: float:
+	get:
+		return _state.boss_target_z
+## Radius of the warned circle of the jump under way, or of the phase's next jump; 0 if it has none.
+var jump_radius: float:
+	get:
+		if attacking and _state.boss_attack_kind == BossAttack.Kind.JUMP:
+			return _state.boss_strip
+		var def := _def()
+		return def.jump_radius[_state.boss_phase] if def.has_jump else 0.0
+## Most of the field, as a share, the attack under way may take (locked with its warning).
+var attack_hit_ratio: float:
+	get:
+		return _state.boss_hit_ratio
+## Length of the current warning, for its countdown.
+var telegraph_total: float:
+	get:
+		return _state.boss_warn_total
+## 0..1 through the leap while the state is JUMP; 0 otherwise.
+var jump_progress: float:
+	get:
+		if _state.boss_state != BossSim.State.JUMP:
+			return 0.0
+		return clampf(_state.boss_jump_t / _def().jump_airtime[_state.boss_attack_phase], 0.0, 1.0)
+## Seconds left of the recovery while the state is RECOVER.
+var recover_left: float:
+	get:
+		return _state.boss_timer if _state.boss_state == BossSim.State.RECOVER else 0.0
+## Sideways speed (m/s) of the strafe.
+var vx: float:
+	get:
+		return _state.boss_vx
+## Distance the boss means to keep from the army's front between attacks.
+var gap: float:
+	get:
+		return _state.boss_gap
 ## Warnings so far this fight (D24).
 var attacks: int:
 	get:

@@ -36,6 +36,45 @@ static func registry(overrides: Dictionary = {}) -> DataRegistry:
 	return reg
 
 
+## Overrides giving the test boss the P4-A approach, strafe and jump (the values of data/ at the
+## time), for tests of those behaviours.
+static func boss_moves() -> Dictionary:
+	return {
+		"bosses.bosses.0.motion":
+		{
+			"near_gap": 2.0,
+			"step_min": 1.5,
+			"step_max": 3.0,
+			"retreat_min": 3.0,
+			"retreat_max": 5.0,
+			"strafe_min_move": 1.5,
+			"strafe_accel": 4.0,
+			"hold_min": 0.3,
+			"hold_max": 0.9,
+			"phases":
+			[
+				{"approach_speed": 1.5, "strafe_speed": 2.0},
+				{"approach_speed": 2.0, "strafe_speed": 3.0},
+			],
+		},
+		"bosses.bosses.0.jump":
+		{
+			"reach": 0.5,
+			"phases":
+			[
+				{"telegraph": 1.3, "radius": 1.8, "hit_ratio": 0.2, "airtime": 0.6, "recover": 0.6},
+				{
+					"telegraph": 1.0,
+					"radius": 2.0,
+					"hit_ratio": 0.25,
+					"airtime": 0.5,
+					"recover": 0.45
+				},
+			],
+		},
+	}
+
+
 static func world(
 	overrides: Dictionary = {},
 	mode: int = RunConfig.Mode.BATTLE,
