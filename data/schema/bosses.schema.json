@@ -34,7 +34,8 @@
 								"cooldown": { "type": "number", "min": 0, "max": 60 },
 								"charge_speed": { "type": "number", "min": 1, "max": 200 },
 								"strip_width": { "type": "number", "min": 0.5, "max": 10 },
-								"hit_ratio": { "type": "number", "min": 0, "max": 0.25 }
+								"hit_ratio": { "type": "number", "min": 0, "max": 0.25 },
+								"recover": { "type": "number", "min": 0, "max": 5, "optional": true }
 							}
 						}
 					},
@@ -49,7 +50,56 @@
 							"hit_ratio": { "type": "number", "min": 0, "max": 1, "optional": true }
 						}
 					},
-					"first_cooldown": { "type": "number", "min": 0, "max": 60, "optional": true }
+					"first_cooldown": { "type": "number", "min": 0, "max": 60, "optional": true },
+					"motion": {
+						"type": "object",
+						"optional": true,
+						"fields": {
+							"near_gap": { "type": "number", "min": 0.5, "max": 30 },
+							"step_min": { "type": "number", "min": 0, "max": 30 },
+							"step_max": { "type": "number", "min": 0, "max": 30 },
+							"retreat_min": { "type": "number", "min": 0.5, "max": 30 },
+							"retreat_max": { "type": "number", "min": 0.5, "max": 30 },
+							"strafe_min_move": { "type": "number", "min": 0, "max": 10 },
+							"strafe_accel": { "type": "number", "min": 0.5, "max": 100 },
+							"hold_min": { "type": "number", "min": 0, "max": 10 },
+							"hold_max": { "type": "number", "min": 0, "max": 10 },
+							"phases": {
+								"type": "array",
+								"min_items": 1,
+								"max_items": 5,
+								"items": {
+									"type": "object",
+									"fields": {
+										"approach_speed": { "type": "number", "min": 0, "max": 20 },
+										"strafe_speed": { "type": "number", "min": 0, "max": 20 }
+									}
+								}
+							}
+						}
+					},
+					"jump": {
+						"type": "object",
+						"optional": true,
+						"fields": {
+							"reach": { "type": "number", "min": -5, "max": 10 },
+							"phases": {
+								"type": "array",
+								"min_items": 1,
+								"max_items": 5,
+								"items": {
+									"type": "object",
+									"fields": {
+										"telegraph": { "type": "number", "min": 0.8, "max": 10 },
+										"radius": { "type": "number", "min": 0.5, "max": 4 },
+										"hit_ratio": { "type": "number", "min": 0, "max": 0.25 },
+										"airtime": { "type": "number", "min": 0.2, "max": 3 },
+										"recover": { "type": "number", "min": 0, "max": 5 }
+									}
+								}
+							}
+						}
+					}
 				}
 			}
 		}

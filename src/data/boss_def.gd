@@ -35,6 +35,35 @@ var enrage_after: float
 var enrage_ramp: float
 var enrage_cooldown: float
 var enrage_telegraph: float
+## Seconds the boss stands after a charge before it walks off (P4-A); per phase.
+var recover := PackedFloat32Array()
+
+## Approach and strafe (P4-A, ARCHITECTURE.md 4.13). Without them the boss stays at home_z.
+var has_motion: bool = false
+## Closest the boss's front comes to the army's front between attacks.
+var near_gap: float = 0.0
+## Each walk closes the gap by a step in [step_min, step_max]; after an attack the gap reopens to
+## [retreat_min, retreat_max], a middle distance rather than home.
+var step_min: float = 0.0
+var step_max: float = 0.0
+var retreat_min: float = 0.0
+var retreat_max: float = 0.0
+var strafe_min_move: float = 0.0
+var strafe_accel: float = 1.0
+var hold_min: float = 0.0
+var hold_max: float = 0.0
+var approach_speed := PackedFloat32Array()
+var strafe_speed := PackedFloat32Array()
+
+## The leap onto a warned circle (P4-A). Without it the boss only charges.
+var has_jump: bool = false
+## How far behind the army's front the circle is centred.
+var jump_reach: float = 0.0
+var jump_telegraph := PackedFloat32Array()
+var jump_radius := PackedFloat32Array()
+var jump_hit_ratio := PackedFloat32Array()
+var jump_airtime := PackedFloat32Array()
+var jump_recover := PackedFloat32Array()
 
 
 static func from_dict(d: Dictionary) -> BossDef:
@@ -56,6 +85,7 @@ static func from_dict(d: Dictionary) -> BossDef:
 		def.charge_speed.append(phase["charge_speed"])
 		def.strip_width.append(phase["strip_width"])
 		def.hit_ratio.append(phase["hit_ratio"])
+		def.recover.append(phase.get("recover", 0.0))
 	def.first_cooldown = d.get("first_cooldown", def.cooldown[0])
 	var enrage := d["enrage"] as Dictionary
 	def.enrage_strip_width = enrage.get("strip_width", 0.0)
@@ -64,7 +94,38 @@ static func from_dict(d: Dictionary) -> BossDef:
 	def.enrage_ramp = enrage["ramp"]
 	def.enrage_cooldown = enrage["cooldown"]
 	def.enrage_telegraph = enrage["telegraph"]
+	if d.has("motion"):
+		_read_motion(def, d["motion"])
+	if d.has("jump"):
+		_read_jump(def, d["jump"])
 	return def
+
+
+static func _read_motion(def: BossDef, m: Dictionary) -> void:
+	def.has_motion = true
+	def.near_gap = m["near_gap"]
+	def.step_min = m["step_min"]
+	def.step_max = m["step_max"]
+	def.retreat_min = m["retreat_min"]
+	def.retreat_max = m["retreat_max"]
+	def.strafe_min_move = m["strafe_min_move"]
+	def.strafe_accel = m["strafe_accel"]
+	def.hold_min = m["hold_min"]
+	def.hold_max = m["hold_max"]
+	for phase: Dictionary in m["phases"]:
+		def.approach_speed.append(phase["approach_speed"])
+		def.strafe_speed.append(phase["strafe_speed"])
+
+
+static func _read_jump(def: BossDef, j: Dictionary) -> void:
+	def.has_jump = true
+	def.jump_reach = j["reach"]
+	for phase: Dictionary in j["phases"]:
+		def.jump_telegraph.append(phase["telegraph"])
+		def.jump_radius.append(phase["radius"])
+		def.jump_hit_ratio.append(phase["hit_ratio"])
+		def.jump_airtime.append(phase["airtime"])
+		def.jump_recover.append(phase["recover"])
 
 
 func phase_count() -> int:
@@ -102,3 +163,15 @@ func hit_ratio_at(phase: int, fight_seconds: float) -> float:
 func warning_seconds(phase: int, fight_seconds: float) -> float:
 	var enraged := minf(enrage_telegraph, telegraph[phase])
 	return lerpf(telegraph[phase], enraged, enrage_level(fight_seconds))
+
+
+## Warning of a jump: the phase's, shrinking with the enrage like a charge's, never below
+## enrage_telegraph (>= 0.8 s), so a jump stays dodgeable while the boss speeds up.
+func jump_warning_seconds(phase: int, fight_seconds: float) -> float:
+	var enraged := minf(enrage_telegraph, jump_telegraph[phase])
+	return lerpf(jump_telegraph[phase], enraged, enrage_level(fight_seconds))
+
+
+## Past the enrage ramp: from here on only the lane-wide charge (D25).
+func fully_enraged(fight_seconds: float) -> bool:
+	return enrage_level(fight_seconds) >= 1.0

@@ -39,6 +39,25 @@ static func _check_boss(r: DataRegistry, i: int, errors: PackedStringArray) -> v
 		errors.append(path + "charge_end_z: must lie before arena.despawn_z")
 	if boss.width > b.lane_width:
 		errors.append(path + "width: must fit the lane")
+	_check_boss_moves(boss, path, errors)
+
+
+## P4-A blocks: one entry per phase, ranges in order, and a retreat no closer than near_gap.
+static func _check_boss_moves(boss: BossDef, path: String, errors: PackedStringArray) -> void:
+	if boss.has_motion:
+		if boss.approach_speed.size() != boss.phase_count():
+			errors.append(path + "motion.phases: need one entry per phase")
+		for pair: Array in [
+			["step", boss.step_min, boss.step_max],
+			["retreat", boss.retreat_min, boss.retreat_max],
+			["hold", boss.hold_min, boss.hold_max],
+		]:
+			if pair[1] > pair[2]:
+				errors.append(path + "motion.%s_min: must not exceed %s_max" % [pair[0], pair[0]])
+		if boss.retreat_min < boss.near_gap:
+			errors.append(path + "motion.retreat_min: must not be closer than near_gap")
+	if boss.has_jump and boss.jump_radius.size() != boss.phase_count():
+		errors.append(path + "jump.phases: need one entry per phase")
 
 
 static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> void:
