@@ -4,6 +4,10 @@ extends Node
 ## at most every GUNSHOT_INTERVAL; all kills of one frame play one kill sound whose pitch rises
 ## with how many there were (GAME_DESIGN.md 10).
 
+## Sounds of rare events (P3), one player each. Repeats of one closer than ONE_SHOT_INTERVAL
+## are dropped, so a burst of events plays one sound.
+enum OneShot { CRATE, SEAL, DULL, WARNING, BOOM, VICTORY, EXPLOSION, SPIKE }
+
 const POOL_SIZE := 4
 const GATE_POOL_SIZE := 2
 const GUNSHOT_INTERVAL := 0.07
@@ -11,6 +15,8 @@ const GUNSHOT_INTERVAL := 0.07
 ## is a rattle, not a buzz.
 const TICK_INTERVAL := 0.07
 const MAX_PITCH_STEPS := 5
+## Repeats of one rare sound closer than this are dropped.
+const ONE_SHOT_INTERVAL := 0.1
 
 var _gun_players: Array[AudioStreamPlayer] = []
 var _kill_players: Array[AudioStreamPlayer] = []
@@ -30,6 +36,8 @@ var _since_gunshot: float = GUNSHOT_INTERVAL
 var _since_tick: float = TICK_INTERVAL
 var _kills_this_frame: int = 0
 var _shot_this_frame: bool = false
+var _one_shots: Array[AudioStreamPlayer] = []
+var _since_one_shot := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -47,6 +55,28 @@ func _ready() -> void:
 		_bad_players.append(_make_player(bad, -4.0))
 		_tick_players.append(_make_player(tick, -8.0))
 		_land_players.append(_make_player(land, -6.0))
+	var streams: Array[AudioStreamWAV] = [
+		SfxBank.crate_break(),
+		SfxBank.seal_break(),
+		SfxBank.dull(),
+		SfxBank.warning(),
+		SfxBank.boom(),
+		SfxBank.victory(),
+		SfxBank.explosion(),
+		SfxBank.spike(),
+	]
+	for stream in streams:
+		_one_shots.append(_make_player(stream, -5.0))
+	_since_one_shot.resize(streams.size())
+	_since_one_shot.fill(ONE_SHOT_INTERVAL)
+
+
+## Plays a rare event's sound now unless the same one played within ONE_SHOT_INTERVAL.
+func play(sound: OneShot) -> void:
+	if _since_one_shot[sound] < ONE_SHOT_INTERVAL:
+		return
+	_since_one_shot[sound] = 0.0
+	_one_shots[sound].play()
 
 
 func shots_fired() -> void:
@@ -82,6 +112,8 @@ func soldiers_landed() -> void:
 func flush(delta: float) -> void:
 	_since_gunshot += delta
 	_since_tick += delta
+	for k in _since_one_shot.size():
+		_since_one_shot[k] += delta
 	if _shot_this_frame and _since_gunshot >= GUNSHOT_INTERVAL:
 		_since_gunshot = 0.0
 		var gun := _gun_players[_gun_next]

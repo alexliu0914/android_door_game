@@ -1,0 +1,33 @@
+{
+	"barrels": {
+		"row_min": 3,
+		"row_max": 5,
+		"gap": 0.25,
+		"depth": 1.0,
+		"hp_base": 14,
+		"hp_spread": 0.4,
+		"reward_chance": 0.5,
+		"early_rows": 2,
+		"rewards": {
+			"count": { "weight": 2.0, "ratio": 0.15 },
+			"weapon": { "weight": 1.0 },
+			"spd": { "weight": 0.5 },
+			"atk": { "weight": 0.5 }
+		},
+		"buff_amount": 0.5,
+		"buff_seconds": 6.0,
+		"explosive_chance": 0.15
+	},
+	"explosion": {
+		"radius": 2.5,
+		"damage_ratio": 3.0
+	},
+	"spikes": {
+		"width_min": 1.5,
+		"width_max": 3.0,
+		"depth": 1.0,
+		"period": 2.0,
+		"on_fraction": 0.5,
+		"static_chance": 0.5
+	}
+}

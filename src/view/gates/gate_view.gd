@@ -29,7 +29,12 @@ func render(w: SimWorld, alpha: float) -> void:
 	var values := w.gate_value
 	var growth := w.gate_is_growth
 	var progress := w.gate_progress
+	var units := w.gate_unit
+	var seal_hp := w.gate_seal_hp
+	var seal_max := w.gate_seal_max
 	for i in n:
+		var seal := seal_hp[i] / seal_max[i] if seal_hp[i] > 0.0 and seal_max[i] > 0.0 else -1.0
+		_slots[i].unit_label = w.unit_label(units[i]) if units[i] >= 0 else ""
 		_slots[i].show_gate(
 			rows[i],
 			kinds[i],
@@ -37,7 +42,8 @@ func render(w: SimWorld, alpha: float) -> void:
 			growth[i],
 			Vector2(x_min[i], x_max[i]),
 			lerpf(prev_z[i], z[i], alpha),
-			progress[i]
+			progress[i],
+			seal
 		)
 	for i in range(n, _slots.size()):
 		_slots[i].visible = false

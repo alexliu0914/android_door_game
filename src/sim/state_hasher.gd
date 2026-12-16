@@ -7,13 +7,42 @@ extends RefCounted
 static func hash_state(s: SimState) -> int:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(_ints(s).to_byte_array())
+	ctx.update(_floats(s).to_byte_array())
+	_update_store(ctx, s.soldiers.arrays(), s.soldiers.count)
+	_update_store(ctx, s.enemies.arrays(), s.enemies.count)
+	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)
+	_update_gates(ctx, s)
+	_update_store(ctx, s.crates.arrays(), s.crates.count)
+	_update_store(ctx, s.hazards.arrays(), s.hazards.count)
+	ctx.update(_boss_floats(s).to_byte_array())
+	# 63 bits, so the value is a non-negative GDScript int that survives a JSON round trip as text.
+	return ctx.finish().decode_s64(0) & 0x7FFFFFFFFFFFFFFF
+
+
+static func _ints(s: SimState) -> PackedInt64Array:
 	var ints := PackedInt64Array(
 		[
 			s.phase,
 			s.step_index,
 			int(s.formation_dirty),
 			s.pending_spawns,
-			s.batches_spawned,
+			s.waves_spawned,
+			s.rows_scheduled,
+			s.crates_scheduled,
+			s.pending_crates,
+			s.weapon_tier,
+			s.spikes_scheduled,
+			s.pending_spikes,
+			int(s.boss_active),
+			s.boss_phase,
+			s.boss_state,
+			s.boss_attack_phase,
+			s.boss_attacks,
+			int(s.boss_started),
+			s.combo,
+			s.best_combo,
+			s.peak_soldiers,
 			s.filler_cursor,
 			s.kills,
 			s.shots_fired,
@@ -27,28 +56,45 @@ static func hash_state(s: SimState) -> int:
 		ints.append(n)
 	for stream in SimRng.STREAM_COUNT:
 		ints.append(s.rng.stream_state(stream))
-	ctx.update(ints.to_byte_array())
-	ctx.update(
-		(
-			PackedFloat64Array(
-				[
-					s.squad_x,
-					s.scroll_distance,
-					s.spawn_timer,
-					s.atk_bonus,
-					s.spd_bonus,
-					s.range_bonus
-				]
-			)
-			. to_byte_array()
-		)
+	return ints
+
+
+static func _floats(s: SimState) -> PackedFloat64Array:
+	return PackedFloat64Array(
+		[
+			s.squad_x,
+			s.scroll_distance,
+			s.scroll_speed,
+			s.level_time,
+			s.combo_timer,
+			s.atk_bonus,
+			s.spd_bonus,
+			s.range_bonus,
+			s.buff_atk,
+			s.buff_atk_left,
+			s.buff_spd,
+			s.buff_spd_left,
+			s.barrel_lead,
+			s.spike_lead,
+		]
 	)
-	_update_store(ctx, s.soldiers.arrays(), s.soldiers.count)
-	_update_store(ctx, s.enemies.arrays(), s.enemies.count)
-	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)
-	_update_gates(ctx, s)
-	# 63 bits, so the value is a non-negative GDScript int that survives a JSON round trip as text.
-	return ctx.finish().decode_s64(0) & 0x7FFFFFFFFFFFFFFF
+
+
+static func _boss_floats(s: SimState) -> PackedFloat64Array:
+	return PackedFloat64Array(
+		[
+			s.boss_hp,
+			s.boss_max_hp,
+			s.boss_x,
+			s.boss_z,
+			s.boss_prev_x,
+			s.boss_prev_z,
+			s.boss_timer,
+			s.boss_target_x,
+			s.boss_time,
+			s.boss_strip,
+		]
+	)
 
 
 static func _update_store(ctx: HashingContext, arrays: Array, count: int) -> void:
@@ -62,8 +108,7 @@ static func _update_store(ctx: HashingContext, arrays: Array, count: int) -> voi
 			ctx.update((array as PackedInt32Array).slice(0, count).to_byte_array())
 
 
-## Row timer, rows made and the gate store. Hashed in every mode; STRESS simply has no gate rows.
+## Rows made, rows waiting and the gate store. Hashed in every mode; STRESS simply has no gate rows.
 static func _update_gates(ctx: HashingContext, s: SimState) -> void:
 	ctx.update(PackedInt64Array([s.gate_rows_spawned, s.pending_gate_rows]).to_byte_array())
-	ctx.update(PackedFloat64Array([s.gate_timer]).to_byte_array())
 	_update_store(ctx, s.gates.arrays(), s.gates.count)

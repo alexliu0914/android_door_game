@@ -13,21 +13,35 @@ const BONUS_NAMES := {
 
 ## English like the bonus names: Label3D cannot rely on a CJK system font (see the gate text test).
 const GROWTH_CAPTION := "SHOOT UP"
+## A sealed gate gives nothing until its seal is shot to pieces (P3-8).
+const SEAL_CAPTION := "BREAK"
 
 
 static func value_text(kind: int, value: float) -> String:
 	match kind:
-		GateEffect.Kind.COUNT:
+		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
+			return TextFormat.signed_count(value)
+		GateEffect.Kind.DIVIDE:
+			if roundi(value) <= -1:
+				return "÷%d" % (1 - roundi(value))
 			return TextFormat.signed_count(value)
 		GateEffect.Kind.MULTIPLY:
-			return "×" + TextFormat.trim(value)
+			# multiply.round is at least 0.01 (gates.schema.json), so two decimals show any step.
+			return "×" + TextFormat.trim(value, 2)
 	return "+" + TextFormat.percent(value)
 
 
-static func caption_text(kind: int, growth: bool) -> String:
+## unit_label names the unit a UNIT gate adds ("SHOTGUN"); other gates ignore it.
+static func caption_text(
+	kind: int, growth: bool, unit_label: String = "", sealed: bool = false
+) -> String:
 	var parts: PackedStringArray = []
+	if sealed:
+		parts.append(SEAL_CAPTION)
 	if BONUS_NAMES.has(kind):
 		parts.append(BONUS_NAMES[kind])
+	if kind == GateEffect.Kind.UNIT:
+		parts.append(unit_label)
 	if growth:
 		parts.append(GROWTH_CAPTION)
 	return " ".join(parts)

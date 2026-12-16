@@ -1,0 +1,208 @@
+class_name BossView
+extends Node3D
+## The boss and its warning (P3-3, GAME_DESIGN.md 7). There is only ever one boss, so it is one
+## body mesh, one name label and one ground strip, created once and shown or hidden. The body is
+## interpolated between the last two sim steps like every entity. While the boss telegraphs a
+## charge, a translucent red strip marks the warned lane from the boss to past the squad; it
+## pulses faster and brightens as the warning runs out. D24: drawn bigger than its hit box with a
+## head and glowing eyes, it reddens while it winds up a charge, bright edges mark the strip, and
+## each hit squashes it a little.
+
+const HEIGHT := 3.4
+## How much wider the body is drawn than the hit box the sim uses.
+const DRAW_WIDEN := 1.15
+const HEAD_SIZE := Vector3(0.45, 0.32, 0.55)
+const EYE_COLOR := Color(1.0, 0.85, 0.2)
+const EYE_WARN_COLOR := Color(1.0, 0.1, 0.05)
+const WARN_BODY := Color(0.85, 0.12, 0.1)
+const EDGE_COLOR := Color(1.0, 0.35, 0.1, 0.9)
+const EDGE_WIDTH := 0.12
+const PUNCH_SECONDS := 0.08
+const PUNCH_SQUASH := 0.06
+## The strip reaches this far behind the squad's front row, past a deep formation's last row.
+const STRIP_REAR_Z := 12.0
+const STRIP_COLOR := Color(1.0, 0.12, 0.08)
+const STRIP_ALPHA_MIN := 0.22
+const STRIP_ALPHA_MAX := 0.6
+const BODY_COLOR := Color(0.45, 0.2, 0.62)
+const FLASH_COLOR := Color(1.0, 1.0, 1.0)
+const HIT_FLASH_SECONDS := 0.05
+const BIG_FLASH_SECONDS := 0.18
+
+var body: MeshInstance3D
+var strip: MeshInstance3D
+var name_label: Label3D
+var head: MeshInstance3D
+var eyes: Array[MeshInstance3D] = []
+var edges: Array[MeshInstance3D] = []
+
+var _body_material: StandardMaterial3D
+var _strip_material: StandardMaterial3D
+var _flash_left: float = 0.0
+var _flash_length: float = HIT_FLASH_SECONDS
+var _shown_flash: float = -1.0
+var _clock: float = 0.0
+var _warn_total: float = 1.0
+var _shown_label: String = ""
+var _eye_material: StandardMaterial3D
+var _punch_left: float = 0.0
+var _warn_urgency: float = 0.0
+
+
+func _ready() -> void:
+	_body_material = StandardMaterial3D.new()
+	_body_material.albedo_color = BODY_COLOR
+	body = MeshInstance3D.new()
+	body.mesh = BoxMesh.new()
+	body.material_override = _body_material
+	body.visible = false
+	add_child(body)
+	_strip_material = StandardMaterial3D.new()
+	_strip_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_strip_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_strip_material.albedo_color = STRIP_COLOR
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE
+	strip = MeshInstance3D.new()
+	strip.mesh = plane
+	strip.material_override = _strip_material
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	strip.visible = false
+	add_child(strip)
+	name_label = Label3D.new()
+	name_label.font_size = 96
+	name_label.outline_size = 16
+	name_label.pixel_size = 0.008
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_label.shaded = false
+	name_label.no_depth_test = true
+	name_label.visible = false
+	add_child(name_label)
+	_make_head()
+
+
+## A head and two eyes on the body, and the two bright edges of the warning strip.
+func _make_head() -> void:
+	head = MeshInstance3D.new()
+	head.mesh = BoxMesh.new()
+	head.material_override = _body_material
+	head.visible = false
+	add_child(head)
+	_eye_material = StandardMaterial3D.new()
+	_eye_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_eye_material.albedo_color = EYE_COLOR
+	for k in 2:
+		var eye := MeshInstance3D.new()
+		eye.mesh = BoxMesh.new()
+		eye.material_override = _eye_material
+		eye.visible = false
+		add_child(eye)
+		eyes.append(eye)
+	var edge_material := StandardMaterial3D.new()
+	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	edge_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	edge_material.albedo_color = EDGE_COLOR
+	for k in 2:
+		var edge := MeshInstance3D.new()
+		edge.mesh = BoxMesh.new()
+		edge.material_override = edge_material
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		edge.visible = false
+		add_child(edge)
+		edges.append(edge)
+
+
+func render(w: SimWorld, alpha: float) -> void:
+	var boss := w.boss
+	body.visible = boss.active
+	name_label.visible = boss.active
+	head.visible = boss.active
+	for eye in eyes:
+		eye.visible = boss.active
+	if not boss.active:
+		strip.visible = false
+		for edge in edges:
+			edge.visible = false
+		return
+	var x := lerpf(boss.prev_x, boss.x, alpha)
+	var z := lerpf(boss.prev_z, boss.z, alpha)
+	var squash := 1.0 - PUNCH_SQUASH * (_punch_left / PUNCH_SECONDS)
+	var height := HEIGHT * squash
+	var width := boss.width * DRAW_WIDEN
+	body.scale = Vector3(width, height, boss.depth)
+	body.position = Vector3(x, height * 0.5, z)
+	_place_head(x, z, width, height, boss.depth)
+	if boss.label != _shown_label:
+		_shown_label = boss.label
+		name_label.text = _shown_label
+	name_label.position = Vector3(x, height * (1.0 + HEAD_SIZE.y) + 0.6, z)
+	_render_strip(boss, z)
+
+
+func _place_head(x: float, z: float, width: float, height: float, depth: float) -> void:
+	var size := Vector3(width, height, depth) * HEAD_SIZE
+	head.scale = size
+	head.position = Vector3(x, height + size.y * 0.5, z)
+	var front := z + depth * 0.5
+	for k in 2:
+		eyes[k].scale = Vector3(width * 0.12, height * 0.06, 0.05)
+		eyes[k].position = Vector3(x + width * (0.18 if k == 0 else -0.18), height * 0.82, front)
+
+
+## A new warning of `seconds`; the strip's pulse speeds up over that time.
+func telegraph_started(seconds: float) -> void:
+	_warn_total = maxf(seconds, 0.01)
+
+
+## A bullet hit at (x, z): flash the body if it hit the boss rather than something else.
+func hit_at(x: float, z: float, w: SimWorld) -> void:
+	var boss := w.boss
+	if not boss.active:
+		return
+	if absf(x - boss.x) <= boss.width * 0.5 + 0.3 and absf(z - boss.z) <= boss.depth * 0.5 + 0.6:
+		flash(HIT_FLASH_SECONDS)
+		_punch_left = PUNCH_SECONDS
+
+
+func flash(seconds: float = BIG_FLASH_SECONDS) -> void:
+	if seconds >= _flash_left:
+		_flash_left = seconds
+		_flash_length = seconds
+
+
+## Advances the flash and the strip's pulse; call once per frame.
+func tick(delta: float) -> void:
+	_clock += delta
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	_punch_left = maxf(_punch_left - delta, 0.0)
+	var f := _flash_left / _flash_length if _flash_left > 0.0 else 0.0
+	var shade := f + _warn_urgency * 2.0
+	if shade != _shown_flash:
+		_shown_flash = shade
+		var winding := BODY_COLOR.lerp(WARN_BODY, _warn_urgency)
+		_body_material.albedo_color = winding.lerp(FLASH_COLOR, f)
+		_eye_material.albedo_color = EYE_COLOR.lerp(EYE_WARN_COLOR, minf(_warn_urgency * 2.0, 1.0))
+
+
+func _render_strip(boss: BossReadout, boss_z: float) -> void:
+	strip.visible = boss.state == BossSim.State.TELEGRAPH
+	for edge in edges:
+		edge.visible = strip.visible
+	if not strip.visible:
+		_warn_urgency = 0.0
+		return
+	var front := boss_z + boss.depth * 0.5
+	var length := maxf(STRIP_REAR_Z - front, 0.1)
+	strip.scale = Vector3(boss.strip_width, 1.0, length)
+	strip.position = Vector3(boss.target_x, 0.03, front + length * 0.5)
+	var urgency := 1.0 - clampf(boss.telegraph_left / _warn_total, 0.0, 1.0)
+	_warn_urgency = urgency
+	for k in 2:
+		var side := -1.0 if k == 0 else 1.0
+		edges[k].scale = Vector3(EDGE_WIDTH, 0.02, length)
+		var edge_x := boss.target_x + side * boss.strip_width * 0.5
+		edges[k].position = Vector3(edge_x, 0.05, front + length * 0.5)
+	var pulse := 0.5 + 0.5 * sin(_clock * TAU * lerpf(2.0, 8.0, urgency))
+	var a := lerpf(STRIP_ALPHA_MIN, STRIP_ALPHA_MAX, maxf(urgency, pulse * 0.6))
+	_strip_material.albedo_color = Color(STRIP_COLOR, a)

@@ -93,7 +93,9 @@ func test_soldiers_added_event_drops_in_pillars() -> void:
 	events.push(SimEventBuffer.Kind.SOLDIERS_ADDED, 0.0, 0.0, 2.0, 0)
 	events.push(SimEventBuffer.Kind.SOLDIER_LANDED, 1.0, 0.5, 0.0, 0)
 	events.push(SimEventBuffer.Kind.SOLDIER_LANDED, -1.0, 0.5, 0.0, 0)
-	view.consume_events(events, 0.001)
+	# No time passes, so no muzzle flash left from the running battle expires in the same call and
+	# offsets the count.
+	view.consume_events(events, 0.0)
 	assert_eq(vfx.live_count() - before, 2 + 1, "one pillar per landed soldier, and a ring")
 
 
@@ -104,7 +106,8 @@ func test_landing_pillars_are_capped_per_frame() -> void:
 	var before := vfx.live_count()
 	for k in BattleVfx.PILLARS_PER_FRAME + 5:
 		events.push(SimEventBuffer.Kind.SOLDIER_LANDED, 0.0, 0.5 * k, 0.0, 0)
-	view.consume_events(events, 0.001)
+	# No time passes, so no effect left from the running battle expires in the same call.
+	view.consume_events(events, 0.0)
 	assert_eq(vfx.live_count() - before, BattleVfx.PILLARS_PER_FRAME)
 
 
@@ -155,3 +158,20 @@ func _renderers() -> Array[EntityRenderer]:
 		if child is EntityRenderer:
 			out.append(child as EntityRenderer)
 	return out
+
+
+func test_a_huge_volley_is_thinned_to_max_visible_with_gaps() -> void:
+	var r := EntityRenderer.new()
+	r.setup(BoxMesh.new(), Color.WHITE, 600, 0.3, true)
+	r.max_visible = 200
+	add_child_autofree(r)
+	var xs := PackedFloat32Array()
+	for i in 600:
+		xs.append(float(i))
+	r.draw(600, xs, xs, xs, xs, 1.0, PackedFloat32Array())
+	assert_eq(r.multimesh.visible_instance_count, 200)
+	var b := r.multimesh.buffer
+	assert_eq(b[3], 0.0, "instance 0 is bullet 0")
+	assert_eq(b[EntityRenderer.STRIDE + 3], 3.0, "instance 1 is bullet 3: every third one")
+	r.draw(150, xs, xs, xs, xs, 1.0, PackedFloat32Array())
+	assert_eq(r.multimesh.visible_instance_count, 150, "below the limit all are drawn")

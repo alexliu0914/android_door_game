@@ -1,52 +1,42 @@
 extends GutTest
-## Damage a growth gate needs per level (GAME_BALANCE.md 5.3, D20): hp_per_level, scaled up by
-## the army's power at the moment the gate is made, so a big army does not max a gate instantly.
+## Damage a growth gate needs per level (D23, GAME_BALANCE.md section 11): the whole army's fire
+## fills any growth gate in about growth.fill_seconds (2 s in the test data), whatever its size or
+## number of levels. Test rifles deal 20 DPS; scale.floor is 6.
 
-const GROWTH := {"gates.growth.chance": 1.0}
+const GROWTH := [{"weight": 1, "gates": [{"effect": "count", "start": -1.5, "top": 2.5}]}]
 
 
-## level_hp of the first growth gate the generator makes, spawning rows until there is one.
-func _growth_level_hp(w: SimWorld) -> float:
+## The lone growth gate's levels and level_hp for an army of `soldiers`.
+func _gate(soldiers: int, templates: Array = GROWTH) -> Vector2:
+	var w := SimTestKit.world(
+		{"gates.templates": templates}, RunConfig.Mode.BATTLE, 1, soldiers - 1
+	)
 	var st := SimTestKit.state(w)
-	var found := -1.0
-	for r in 40:
-		GateRowSim.spawn_row(st)
-		for i in st.gates.count:
-			if found < 0.0 and st.gates.is_growth(i):
-				found = st.gates.level_hp[i]
-		while st.gates.count > 0:
-			st.gates.remove(st.gates.count - 1)
-		if found >= 0.0:
-			break
-	return found
+	GateRowSim.spawn_row(st)
+	return Vector2(st.gates.levels[0], st.gates.level_hp[0])
 
 
-func test_a_small_armys_gate_takes_the_base_damage_per_level() -> void:
-	var w := SimTestKit.world(GROWTH, RunConfig.Mode.BATTLE, 3, 0)
-	assert_lt(w.power, 90.0, "below reference_power")
-	assert_eq(_growth_level_hp(w), 10.0, "growth.hp_per_level")
+func test_filling_a_gate_takes_fill_seconds_of_the_armys_fire() -> void:
+	# 20 soldiers: 400 power; a lone gate starts at 0 (it cannot be dodged) and tops at +50.
+	var gate := _gate(20)
+	assert_eq(gate.x, 51.0)
+	assert_almost_eq((gate.x - 1.0) * gate.y, 2.0 * 400.0, 1e-3)
 
 
-func test_level_hp_scales_with_the_power_of_the_army_at_spawn() -> void:
-	var small := SimTestKit.world(GROWTH, RunConfig.Mode.BATTLE, 3, 0)
-	var big := SimTestKit.world(GROWTH, RunConfig.Mode.BATTLE, 3, 299)
-	var expected := 10.0 * big.power / 90.0
-	assert_almost_eq(_growth_level_hp(big), expected, expected * 1e-4)
-	assert_gt(_growth_level_hp(big), 50.0 * _growth_level_hp(small), "300 soldiers, about 67x")
+func test_army_size_does_not_change_the_fill_time() -> void:
+	for soldiers in [10, 40, 150]:
+		var gate := _gate(soldiers)
+		var power: float = soldiers * 20.0
+		assert_almost_eq((gate.x - 1.0) * gate.y / power, 2.0, 1e-3, "%d soldiers" % soldiers)
 
 
-func test_level_hp_counts_the_bonuses_the_hud_shows() -> void:
-	var w := SimTestKit.world(GROWTH, RunConfig.Mode.BATTLE, 3, 299)
-	var before := _growth_level_hp(w)
-	SimTestKit.state(w).atk_bonus = 1.0
-	assert_almost_eq(_growth_level_hp(w), before * 2.0, before * 1e-3, "ATK +100% doubles power")
+func test_a_small_army_pays_as_scale_floor_soldiers() -> void:
+	# One soldier counts as 6: 120 power, 2 s of it.
+	var gate := _gate(1)
+	assert_almost_eq((gate.x - 1.0) * gate.y, 240.0, 1e-3)
 
 
 func test_a_plain_gate_has_no_level_hp() -> void:
-	var w := SimTestKit.world({"gates.growth.chance": 0.0}, RunConfig.Mode.BATTLE, 3, 0)
-	var st := SimTestKit.state(w)
-	GateRowSim.spawn_row(st)
-	for i in st.gates.count:
-		assert_false(st.gates.is_growth(i))
-		assert_eq(st.gates.levels[i], 1)
-		assert_eq(st.gates.level_hp[i], 0.0)
+	var gate := _gate(10, [{"weight": 1, "gates": [{"effect": "count", "start": 1.0}]}])
+	assert_eq(gate.x, 1.0)
+	assert_eq(gate.y, 0.0)

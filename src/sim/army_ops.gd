@@ -72,6 +72,15 @@ static func remove_soldiers(s: SimState, n: int) -> void:
 	s.formation_dirty = true
 
 
+## The head count (field plus reserve) becomes ceil(total / divisor), never below one soldier;
+## the difference leaves like any loss, reserve first (remove_soldiers).
+static func divide(s: SimState, divisor: int) -> void:
+	var total := total_soldiers(s)
+	var keep := maxi(1, ceili(float(total) / float(maxi(divisor, 1))))
+	if total > keep:
+		remove_soldiers(s, total - keep)
+
+
 ## Every type's total (field plus reserve) becomes floor(total x m); the extra soldiers join
 ## through add_soldiers. A factor below 1 removes nobody.
 static func multiply(s: SimState, m: float) -> void:
@@ -111,9 +120,27 @@ static func base_dps(s: SimState) -> float:
 	return dps
 
 
-## HUD power (GAME_BALANCE.md section 2): field soldiers only.
+## HUD power (GAME_BALANCE.md section 2): field soldiers only, crate boosts included.
 static func power(s: SimState) -> float:
-	return base_dps(s) * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus)
+	return base_dps(s) * atk_factor(s) * spd_factor(s)
+
+
+## Power from gate bonuses only, without crate boosts: what lasting figures such as a growth
+## gate's cost are based on, since a boost ends long before the gate arrives.
+static func lasting_power(s: SimState) -> float:
+	var tier := s.weapon_tier
+	var weapon := s.battle.weapon_damage[tier] * s.battle.weapon_rate[tier]
+	return base_dps(s) * (1.0 + s.atk_bonus) * (1.0 + s.spd_bonus) * weapon
+
+
+## Damage multiplier of every bullet: weapon tier times gate bonus plus crate boost.
+static func atk_factor(s: SimState) -> float:
+	return s.battle.weapon_damage[s.weapon_tier] * (1.0 + s.atk_bonus + s.buff_atk)
+
+
+## Fire-rate multiplier: weapon tier times gate bonus plus crate boost.
+static func spd_factor(s: SimState) -> float:
+	return s.battle.weapon_rate[s.weapon_tier] * (1.0 + s.spd_bonus + s.buff_spd)
 
 
 ## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the

@@ -6,17 +6,23 @@ extends RefCounted
 
 const DATA_DIR := "res://data"
 const SCHEMA_DIR := "res://data/schema"
-const FILES: PackedStringArray = ["units", "enemies", "battle", "gates"]
+const FILES: PackedStringArray = [
+	"units", "enemies", "battle", "gates", "bosses", "levels", "obstacles"
+]
 
 var units: Array[UnitDef] = []
 var enemies: Array[EnemyDef] = []
 var battle: BattleDef
 var gates: GatesDef
+var obstacles: ObstaclesDef
+var bosses: Array[BossDef] = []
+## In levels.json order; the first is the default level of a run.
+var levels: Array[LevelDef] = []
 ## Every problem found, as "<file>: <path>: <problem>". Empty means the data is usable.
 var errors := PackedStringArray()
 
 
-## Reads <data_dir>/{units,enemies,battle,gates}.json.
+## Reads <data_dir>/<FILES>.json.
 static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
 	var docs := {}
 	var registry := DataRegistry.new()
@@ -30,7 +36,7 @@ static func load_dir(data_dir: String = DATA_DIR) -> DataRegistry:
 	return registry
 
 
-## Builds from already-parsed documents keyed by file name ("units", "enemies", "battle", "gates").
+## Builds from already-parsed documents keyed by file name (FILES).
 ## Tests use this to run the sim on their own small definitions.
 static func from_dicts(docs: Dictionary) -> DataRegistry:
 	var registry := DataRegistry.new()
@@ -52,6 +58,23 @@ func unit_index(id: String) -> int:
 func enemy_index(id: String) -> int:
 	for i in enemies.size():
 		if enemies[i].id == id:
+			return i
+	return -1
+
+
+func boss_index(id: String) -> int:
+	for i in bosses.size():
+		if bosses[i].id == id:
+			return i
+	return -1
+
+
+## Index of the level with this id; an empty id means the first level. -1 if there is none.
+func level_index(id: String) -> int:
+	if id.is_empty():
+		return 0 if not levels.is_empty() else -1
+	for i in levels.size():
+		if levels[i].id == id:
 			return i
 	return -1
 
@@ -89,13 +112,33 @@ func _build(docs: Dictionary) -> void:
 	var battle_doc := docs["battle"] as Dictionary
 	var unit := _resolve(unit_index(battle_doc["squad"]["unit"]), "squad.unit", "units.json")
 	var enemy := _resolve(
-		enemy_index(battle_doc["spawner"]["enemy"]), "spawner.enemy", "enemies.json"
+		enemy_index(battle_doc["stress"]["enemy"]), "stress.enemy", "enemies.json"
 	)
 	if errors.is_empty():
 		battle = BattleDef.from_dict(battle_doc, unit, enemy)
 		_check_battle_rules()
 	gates = GatesDef.from_dict(docs["gates"] as Dictionary)
-	_check_gates_rules()
+	GateRules.check(self, errors)
+	obstacles = ObstaclesDef.from_dict(docs["obstacles"] as Dictionary)
+	for d: Dictionary in docs["bosses"]["bosses"]:
+		bosses.append(BossDef.from_dict(d))
+	_build_levels(docs["levels"] as Dictionary)
+	if battle != null:
+		LevelRules.check(self, errors)
+
+
+func _build_levels(doc: Dictionary) -> void:
+	var items: Array = doc["levels"]
+	for i in items.size():
+		var d := items[i] as Dictionary
+		var path := "levels.json: levels[%d]." % i
+		var enemy := enemy_index(d["waves"]["enemy"])
+		var boss := boss_index(d["boss"]["id"])
+		if enemy < 0:
+			errors.append(path + "waves.enemy: no such id in enemies.json")
+		if boss < 0:
+			errors.append(path + "boss.id: no such id in bosses.json")
+		levels.append(LevelDef.from_dict(d, doc["reference_power"], enemy, boss))
 
 
 func _check_unique_ids() -> void:
@@ -119,84 +162,20 @@ func _resolve(index: int, path: String, target: String) -> int:
 
 func _check_battle_rules() -> void:
 	var b := battle
-	if b.batch_size > b.max_batch:
-		errors.append("battle.json: spawner.batch_size: must be <= spawner.max_batch")
+	if b.formation_shape < 0:
+		errors.append("battle.json: squad.shape: must be one of %s" % ", ".join(BattleDef.SHAPES))
 	# The squad is clamped by its widest row; a row wider than the lane cannot be clamped.
 	var row_width := (b.max_columns - 1) * b.formation_spacing + 2.0 * max_unit_radius()
-	if row_width > b.lane_width:
+	if b.formation_shape == BattleDef.SHAPE_ROWS and row_width > b.lane_width:
 		var problem := "a full row is %.2f m wide, lane is %.2f m" % [row_width, b.lane_width]
 		errors.append("battle.json: squad.formation_max_width_ratio: " + problem)
 	var most_soldiers := maxi(b.start_soldiers, b.stress_soldiers)
-	if b.despawn_z <= b.rows_for(most_soldiers) * b.formation_spacing:
+	if b.despawn_z <= b.formation_depth(most_soldiers):
 		errors.append("battle.json: arena.despawn_z: must lie behind the deepest formation row")
 
 
-func _check_gates_rules() -> void:
-	var g := gates
-	_require(g.min_gates <= g.max_gates, "rows.min_gates", "must be <= rows.max_gates")
-	_require(g.best_min <= g.best_max, "budget.best_min", "must be <= budget.best_max")
-	_require(g.other_min <= g.other_max, "budget.other_min", "must be <= budget.other_max")
-	_require(
-		g.growth_start_ratio <= g.growth_full_ratio,
-		"growth.start_ratio",
-		"must be <= growth.full_ratio"
-	)
-	_require(
-		g.multiply_plain_max >= 1.0 + g.effect_round[GateEffect.Kind.MULTIPLY],
-		"effects.multiply.plain_max",
-		"must allow at least one rounding step above x1"
-	)
-	_require(
-		g.range_amount <= g.effect_cap[GateEffect.Kind.RANGE],
-		"effects.range.amount",
-		"must be <= effects.range.cap"
-	)
-	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
-		_require(
-			g.effect_round[kind] <= g.effect_cap[kind],
-			"effects.%s.round" % GateEffect.Kind.keys()[kind].to_lower(),
-			"must be <= its cap"
-		)
-	# COUNT has no cap, so as long as it can be drawn a row never runs out of effects.
-	_require(
-		g.effect_weight[GateEffect.Kind.COUNT] > 0.0, "effects.count.weight", "must be above 0"
-	)
-	_check_gate_steps()
-
-
-## Gates apply values snapped to their effect's round step, so any configured value a gate can
-## show (a ceiling, a fixed amount, the room left under a cap) must already sit on a step, or it
-## would show one value and give another.
-func _check_gate_steps() -> void:
-	var g := gates
-	var mult := GateEffect.Kind.MULTIPLY
-	var rng := GateEffect.Kind.RANGE
-	var problem := "must be a whole number of round steps"
-	# Multipliers start from x1, so 1 itself must be a whole number of steps.
-	_require(_is_whole_steps(1.0, g.effect_round[mult]), "effects.multiply.round", "must divide 1")
-	_require(
-		_is_whole_steps(g.multiply_plain_max, g.effect_round[mult]),
-		"effects.multiply.plain_max",
-		problem
-	)
-	_require(_is_whole_steps(g.range_amount, g.effect_round[rng]), "effects.range.amount", problem)
-	for kind: GateEffect.Kind in [GateEffect.Kind.ATK, GateEffect.Kind.SPD, GateEffect.Kind.RANGE]:
-		var key: String = GateEffect.Kind.keys()[kind].to_lower()
-		_require(
-			_is_whole_steps(g.effect_cap[kind], g.effect_round[kind]),
-			"effects.%s.cap" % key,
-			problem
-		)
-
-
-static func _is_whole_steps(value: float, step: float) -> bool:
-	var steps := value / step
-	return absf(steps - roundf(steps)) < 1e-4
-
-
-func _require(ok: bool, path: String, problem: String) -> void:
-	if not ok:
-		errors.append("gates.json: %s: %s" % [path, problem])
+func battle_width() -> float:
+	return battle.lane_width if battle != null else INF
 
 
 static func _read_json(path: String, errors: PackedStringArray) -> Variant:

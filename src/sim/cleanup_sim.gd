@@ -1,9 +1,13 @@
 class_name CleanupSim
 extends RefCounted
-## Step 8: removes enemies and soldiers at 0 hp with an event each, then checks for defeat.
+## Step 8: removes enemies and soldiers at 0 hp with an event each, keeps the combo count and the
+## army's peak, then checks for defeat.
 
 
 static func run(s: SimState) -> void:
+	s.combo_timer = maxf(s.combo_timer - SimState.DT, 0.0)
+	if s.combo_timer <= 0.0:
+		s.combo = 0
 	var e := s.enemies
 	var i := e.count - 1
 	while i >= 0:
@@ -12,6 +16,7 @@ static func run(s: SimState) -> void:
 				SimEventBuffer.Kind.ENEMY_KILLED, e.pos_x[i], e.pos_z[i], 0.0, e.type_id[i]
 			)
 			s.kills += 1
+			_count_combo(s)
 			e.remove(i)
 		i -= 1
 	var so := s.soldiers
@@ -23,9 +28,23 @@ static func run(s: SimState) -> void:
 			)
 			_replace_or_remove(s, i)
 		i -= 1
+	s.peak_soldiers = maxi(s.peak_soldiers, ArmyOps.total_soldiers(s))
+	# A boss that died this step wins the run even if the army fell in the same step.
+	if s.boss_active and s.boss_hp <= 0.0:
+		s.boss_active = false
+		s.phase = SimWorld.Phase.WON
+		s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.boss_x, s.boss_z, 0.0, SimWorld.Phase.WON)
+		return
 	if so.count == 0 and ArmyOps.reserve_total(s) == 0:
 		s.phase = SimWorld.Phase.LOST
 		s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.squad_x, 0.0, 0.0, SimWorld.Phase.LOST)
+
+
+## A kill within the combo window of the last one extends the combo, otherwise starts a new one.
+static func _count_combo(s: SimState) -> void:
+	s.combo += 1
+	s.combo_timer = s.battle.combo_window
+	s.best_combo = maxi(s.best_combo, s.combo)
 
 
 ## A fallen soldier is replaced where it stood by one from the reserve, so a same-type refill

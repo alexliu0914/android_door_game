@@ -1,8 +1,9 @@
 class_name BattleView
 extends Node3D
-## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, ground
-## markings that scroll with the world, and the pooled effects, sounds and vibration driven by
-## sim events. Reads the world through its public read-only properties only.
+## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, barrels,
+## spike traps and boss, ground markings that scroll with the world, and the pooled effects,
+## sounds and vibration driven by sim events. Reads the world through its public read-only
+## properties only.
 
 const FLASH_SECONDS := 0.05
 ## How long the whole squad flashes after a gate.
@@ -13,6 +14,18 @@ const MARK_SPACING := 4.0
 const MARK_COUNT := 24
 ## Gap between a mark's end and the lane edge.
 const MARK_MARGIN := 0.2
+## The short pause when the boss changes phase (GAME_DESIGN.md 10). Presentation only: the app
+## holds the sim clock, so the same inputs still give the same run.
+const HITSTOP_SECONDS := 0.1
+## Most bullets drawn at once and their opacity (D24): a 300-soldier volley at the top weapon
+## tier otherwise filled the lane with one solid colour.
+const BULLETS_SHOWN := 220
+const BULLET_OPACITY := 0.55
+## A barrel blast jolts the camera lightly; the boss's charge is the heavy one.
+const EXPLOSION_SHAKE := 0.4
+## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
+## the army.
+const BIG_GAIN_SOLDIERS := 20.0
 
 var _world: SimWorld
 var _soldiers: EntityRenderer
@@ -20,6 +33,11 @@ var _enemies: EntityRenderer
 var _projectiles: EntityRenderer
 var _marks: MultiMeshInstance3D
 var _gates: GateView
+var _crates: CrateView
+var _hazards: HazardView
+var _boss: BossView
+var _numbers: DamageNumbers
+var _hitstop_left: float = 0.0
 var _vfx: BattleVfx
 var _particles: KillParticles
 var _sfx: SfxPlayer
@@ -27,6 +45,8 @@ var _flash := PackedFloat32Array()
 var _squad_flash := PackedFloat32Array()
 var _squad_flash_left: float = 0.0
 var _last_shots: int = 0
+## Depth of the formation behind its front row, kept from the last frame for the gate ring.
+var _squad_rear: float = 0.0
 
 @onready var _camera: BattleCamera = $Camera3D
 @onready var _lane: MeshInstance3D = $Lane
@@ -39,17 +59,33 @@ func _ready() -> void:
 	_enemies = _add_renderer(
 		_capsule(0.35, 1.2), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
 	)
+	# Low, under the enemies' heads and the boss, and thinned and translucent past
+	# BULLETS_SHOWN, so a big volley does not hide what it is shooting at (D24).
 	_projectiles = _add_renderer(
-		_box(0.08, 0.08, 0.45), Color(1.0, 0.85, 0.3), ProjectileStore.CAPACITY, 0.7, true
+		_box(0.07, 0.07, 0.45), Color(1.0, 0.85, 0.3), ProjectileStore.CAPACITY, 0.3, true
 	)
+	_projectiles.set_translucent(BULLET_OPACITY)
+	_projectiles.max_visible = BULLETS_SHOWN
 	_marks = _make_marks()
 	add_child(_marks)
 	_gates = GateView.new()
 	_gates.name = "Gates"
 	add_child(_gates)
+	_crates = CrateView.new()
+	_crates.name = "Crates"
+	add_child(_crates)
+	_hazards = HazardView.new()
+	_hazards.name = "Hazards"
+	add_child(_hazards)
+	_boss = BossView.new()
+	_boss.name = "Boss"
+	add_child(_boss)
 	_vfx = BattleVfx.new()
 	_vfx.name = "Vfx"
 	add_child(_vfx)
+	_numbers = DamageNumbers.new()
+	_numbers.name = "DamageNumbers"
+	add_child(_numbers)
 	_particles = KillParticles.new()
 	add_child(_particles)
 	_sfx = SfxPlayer.new()
@@ -62,6 +98,8 @@ func bind(world: SimWorld) -> void:
 	_world = world
 	_last_shots = world.shots_fired
 	_squad_flash_left = 0.0
+	_hitstop_left = 0.0
+	_numbers.clear()
 	_camera.reset()
 	_gates.remember(world)
 	(_lane.mesh as PlaneMesh).size.x = world.lane_width
@@ -89,9 +127,13 @@ func render(alpha: float) -> void:
 		w.projectile_prev_z,
 		alpha,
 		PackedFloat32Array(),
-		w.projectile_visual_count
+		w.projectile_visual_count,
+		w.projectile_look
 	)
 	_gates.render(w, alpha)
+	_crates.render(w, alpha)
+	_hazards.render(w, alpha)
+	_boss.render(w, alpha)
 	var scroll := w.scroll_distance + w.scroll_speed * SimWorld.DT * (alpha - 1.0)
 	_marks.position.z = fposmod(scroll, MARK_SPACING)
 
@@ -107,11 +149,28 @@ func consume_events(events: SimEventBuffer, delta: float) -> void:
 	_squad_flash_left = maxf(_squad_flash_left - delta, 0.0)
 	_squad_flash.fill(_squad_flash_left / SQUAD_FLASH_SECONDS if _squad_flash_left > 0.0 else 0.0)
 	_gates.tick(delta)
+	_boss.tick(delta)
+	_numbers.flush(delta)
+	_hitstop_left = maxf(_hitstop_left - delta, 0.0)
 	_vfx.update(delta)
 	if _world != null:
 		_gates.remember(_world)
 		_follow_camera(delta)
 	_sfx.flush(delta)
+
+
+## Settings switch for floating damage numbers (GAME_DESIGN.md 10).
+func set_damage_numbers(on: bool) -> void:
+	_numbers.enabled = on
+
+
+func damage_numbers_enabled() -> bool:
+	return _numbers.enabled
+
+
+## True during the short pause of a boss phase change; the app does not advance the sim then.
+func in_hitstop() -> bool:
+	return _hitstop_left > 0.0
 
 
 ## World units per viewport pixel at the squad's depth, so a drag moves the squad as far on
@@ -137,6 +196,7 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_sfx.enemy_killed()
 		SimEventBuffer.Kind.ENEMY_HIT:
 			_vfx.hit(x, z)
+			_numbers.add_hit(x, z, events.value[i])
 		SimEventBuffer.Kind.SHOT_FIRED:
 			_vfx.muzzle(x, z)
 		SimEventBuffer.Kind.GATE_PASSED:
@@ -149,6 +209,65 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_sfx.soldiers_landed()
 		SimEventBuffer.Kind.SOLDIER_LANDED:
 			_vfx.soldier_landed(x, z)
+		_:
+			_on_object_event(events.kind[i], x, z, events.value[i], events.ival[i])
+
+
+## Events of the P3 lane objects and the boss.
+func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) -> void:
+	match kind:
+		SimEventBuffer.Kind.OBJECT_HIT:
+			_vfx.hit(x, z)
+			_numbers.add_hit(x, z, value)
+			_boss.hit_at(x, z, _world)
+		SimEventBuffer.Kind.SEAL_BROKEN:
+			_vfx.seal_shatter(_gates.span_of_passed(x, ival), z)
+			_gates.pop_gate_at(x, z)
+			_sfx.play(SfxPlayer.OneShot.SEAL)
+			Haptics.vibrate(Haptics.BREAK)
+		SimEventBuffer.Kind.GATE_SEALED_PASSED:
+			_vfx.dud(_gates.span_of_passed(x, ival), z)
+			_sfx.play(SfxPlayer.OneShot.DULL)
+		SimEventBuffer.Kind.CRATE_BROKEN:
+			_vfx.crate_burst(x, z, CrateSlot.COLORS.get(ival, Color.WHITE))
+			_sfx.play(SfxPlayer.OneShot.CRATE)
+			Haptics.vibrate(Haptics.BREAK)
+		SimEventBuffer.Kind.BOSS_TELEGRAPH:
+			_boss.telegraph_started(value)
+			_sfx.play(SfxPlayer.OneShot.WARNING)
+		SimEventBuffer.Kind.BOSS_CHARGE_HIT:
+			_sfx.play(SfxPlayer.OneShot.BOOM)
+			_camera.shake(0.8 if value > 0.0 else 0.3)
+			if value > 0.0:
+				Haptics.vibrate(Haptics.CHARGE_HIT)
+		SimEventBuffer.Kind.BOSS_PHASE_CHANGED:
+			_hitstop_left = HITSTOP_SECONDS
+			_boss.flash()
+			_camera.shake(1.0)
+			_sfx.play(SfxPlayer.OneShot.BOOM)
+			Haptics.vibrate(Haptics.BOSS_PHASE)
+		SimEventBuffer.Kind.RUN_ENDED:
+			if ival == SimWorld.Phase.WON:
+				_vfx.boss_burst(x, z, _world.boss.width if _world != null else 2.0)
+				_hitstop_left = HITSTOP_SECONDS
+				_camera.shake(1.6)
+				_sfx.play(SfxPlayer.OneShot.VICTORY)
+				Haptics.vibrate(Haptics.BOSS_DEFEATED)
+		_:
+			_on_hazard_event(kind, x, z, value)
+
+
+## Events of the D23 lane hazards: explosive barrels and spike traps.
+func _on_hazard_event(kind: int, x: float, z: float, value: float) -> void:
+	match kind:
+		SimEventBuffer.Kind.EXPLOSION:
+			_vfx.explosion(x, z, value)
+			_sfx.play(SfxPlayer.OneShot.EXPLOSION)
+			_camera.shake(EXPLOSION_SHAKE)
+			Haptics.vibrate(Haptics.BREAK)
+		SimEventBuffer.Kind.SPIKE_HIT:
+			_vfx.spike_hit(x, z)
+			_sfx.play(SfxPlayer.OneShot.SPIKE)
 
 
 func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
@@ -158,6 +277,27 @@ func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
 	_squad_flash_left = SQUAD_FLASH_SECONDS
 	_sfx.gate_passed(positive, kind == GateEffect.Kind.MULTIPLY)
 	Haptics.vibrate(Haptics.gate_pattern(kind, value))
+	if is_gain(kind, value) and _world != null:
+		var big := is_big_gain(kind, value, _world.soldier_count)
+		_vfx.gold_ring(_world.squad_x, _squad_rear * 0.5, big)
+
+
+## Whether a passed gate gave something (P3-18): a "+0" or "×1" is no reward.
+static func is_gain(kind: int, value: float) -> bool:
+	if kind == GateEffect.Kind.MULTIPLY:
+		return value > 1.0
+	return value > 0.0
+
+
+## A multiplier, or soldiers that at least double the army or number BIG_GAIN_SOLDIERS.
+## soldiers_after is the army once the gate applied.
+static func is_big_gain(kind: int, value: float, soldiers_after: int) -> bool:
+	match kind:
+		GateEffect.Kind.MULTIPLY:
+			return value > 1.0
+		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
+			return value >= minf(BIG_GAIN_SOLDIERS, maxf(soldiers_after - value, 1.0))
+	return false
 
 
 ## Keeps the whole formation on screen: the camera eases back as the army grows.
@@ -169,6 +309,7 @@ func _follow_camera(delta: float) -> void:
 	for i in xs.size():
 		rear = maxf(rear, zs[i])
 		half = maxf(half, absf(xs[i]))
+	_squad_rear = rear
 	_camera.follow(rear, half, delta)
 
 

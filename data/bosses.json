@@ -1,0 +1,22 @@
+{
+	"bosses": [
+		{
+			"id": "brute",
+			"name": "巨型重裝怪",
+			"label": "BRUTE",
+			"width": 3.0,
+			"depth": 2.0,
+			"home_z": -9.5,
+			"enter_speed": 18.0,
+			"first_cooldown": 0.6,
+			"return_speed": 8.0,
+			"charge_end_z": 1.0,
+			"phase_thresholds": [0.5],
+			"phases": [
+				{ "telegraph": 1.2, "cooldown": 2.0, "charge_speed": 24.0, "strip_width": 3.0, "hit_ratio": 0.25 },
+				{ "telegraph": 0.9, "cooldown": 1.5, "charge_speed": 30.0, "strip_width": 3.0, "hit_ratio": 0.25 }
+			],
+			"enrage": { "after": 8.0, "ramp": 6.0, "cooldown": 0.6, "telegraph": 0.8, "strip_width": 9.0, "hit_ratio": 0.6 }
+		}
+	]
+}

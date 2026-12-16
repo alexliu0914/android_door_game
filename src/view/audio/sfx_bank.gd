@@ -92,6 +92,113 @@ static func landing() -> AudioStreamWAV:
 	return _to_wav(samples)
 
 
+## Wooden crack with a bright ping: a supply crate broke open.
+static func crate_break() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var samples := _blank(0.22)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var crack := rng.randf_range(-1.0, 1.0) * exp(-t * 45.0)
+		var ping := sin(TAU * 1320.0 * t) * exp(-t * 14.0)
+		samples[i] = 0.6 * crack + 0.4 * ping
+	return _to_wav(samples)
+
+
+## Glassy shatter: a gate's seal broke.
+static func seal_break() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	var samples := _blank(0.3)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var shards := rng.randf_range(-1.0, 1.0) * exp(-t * 16.0)
+		var ring := (sin(TAU * 2100.0 * t) + sin(TAU * 2830.0 * t)) * 0.5 * exp(-t * 10.0)
+		samples[i] = 0.55 * shards + 0.45 * ring
+	return _to_wav(samples)
+
+
+## Muffled thud: a sealed gate was passed and gave nothing.
+static func dull() -> AudioStreamWAV:
+	var samples := _blank(0.18)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		samples[i] = sin(TAU * lerpf(150.0, 60.0, t / 0.18) * t) * exp(-t * 20.0)
+	return _to_wav(samples)
+
+
+## Two-tone alarm: the boss is about to charge.
+static func warning() -> AudioStreamWAV:
+	var samples := _blank(0.3)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var freq := 880.0 if int(t / 0.075) % 2 == 0 else 660.0
+		samples[i] = signf(sin(TAU * freq * t)) * 0.5 * minf(1.0, (0.3 - t) * 20.0)
+	return _to_wav(samples)
+
+
+## Heavy boom: the boss's charge ploughed through the squad.
+static func boom() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var samples := _blank(0.3)
+	var phase := 0.0
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		phase += TAU * lerpf(120.0, 40.0, t / 0.3) / MIX_RATE
+		var rumble := rng.randf_range(-1.0, 1.0) * exp(-t * 12.0)
+		samples[i] = (0.7 * sin(phase) + 0.4 * rumble) * exp(-t * 6.0)
+	return _to_wav(samples)
+
+
+## Long low blast with a noisy crack on top: an explosive barrel went off (P3-17).
+static func explosion() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 43
+	var samples := _blank(0.5)
+	var phase := 0.0
+	var noise := 0.0
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		phase += TAU * lerpf(90.0, 30.0, t / 0.5) / MIX_RATE
+		# Low-passed noise for the rumble, so it booms rather than hisses.
+		noise = lerpf(noise, rng.randf_range(-1.0, 1.0), 0.15)
+		var crack := rng.randf_range(-1.0, 1.0) * exp(-t * 60.0)
+		samples[i] = (0.6 * sin(phase) + 1.2 * noise) * exp(-t * 5.0) + 0.5 * crack
+	return _to_wav(samples)
+
+
+## Metallic snap with a wet thud: spikes caught soldiers (P3-16).
+static func spike() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 47
+	var samples := _blank(0.2)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var snap := (sin(TAU * 1760.0 * t) + sin(TAU * 2490.0 * t)) * 0.5 * exp(-t * 35.0)
+		var thud := sin(TAU * lerpf(180.0, 70.0, t / 0.2) * t) * exp(-t * 18.0)
+		samples[i] = 0.45 * snap + 0.5 * thud + 0.15 * rng.randf_range(-1.0, 1.0) * exp(-t * 50.0)
+	return _to_wav(samples)
+
+
+## Rising four-note fanfare: the boss is down.
+static func victory() -> AudioStreamWAV:
+	var samples := _blank(0.3)
+	var notes := [523.25, 659.25, 783.99, 1046.5]
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var k := mini(int(t / 0.06), notes.size() - 1)
+		var tone := sin(TAU * notes[k] * t) * 0.6 + signf(sin(TAU * notes[k] * t)) * 0.2
+		samples[i] = tone * minf(1.0, (0.3 - t) * 10.0)
+	return _to_wav(samples)
+
+
+static func _blank(seconds: float) -> PackedFloat32Array:
+	var samples := PackedFloat32Array()
+	samples.resize(int(MIX_RATE * seconds))
+	return samples
+
+
 static func _to_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)

@@ -4,7 +4,8 @@ extends RefCounted
 ## private SimState; everything public is read-only. Array properties return copies, because
 ## Godot passes packed arrays by reference and a caller could otherwise write into the sim.
 
-enum Phase { RUNNING, LOST }
+## LOST and WON end the run; BOSS is the fight that follows the level's run-up.
+enum Phase { RUNNING, LOST, BOSS, WON }
 
 const DT := SimState.DT
 
@@ -23,13 +24,19 @@ var mode: RunConfig.Mode:
 var lane_width: float:
 	get:
 		return _state.battle.lane_width
+## Current scroll speed: battle.json's during the run-up, 0 during the boss fight.
 var scroll_speed: float:
 	get:
-		return _state.battle.scroll_speed
+		return _state.scroll_speed
 ## Metres the world has scrolled towards the squad; view moves the ground markings with it.
 var scroll_distance: float:
 	get:
 		return _state.scroll_distance
+## How far the squad centre can go from the middle (SquadSim.lane_limit): the formation's
+## extent in from the wall, less what squeezing against it allows.
+var squad_reach: float:
+	get:
+		return SquadSim.lane_limit(_state)
 var squad_x: float:
 	get:
 		return _state.squad_x
@@ -57,6 +64,53 @@ var spd_bonus: float:
 var range_bonus: float:
 	get:
 		return _state.range_bonus
+## Index into battle.json's weapon_tiers (P3-14), and that tier's bullet look for the view.
+var weapon_tier: int:
+	get:
+		return _state.weapon_tier
+var weapon_look: int:
+	get:
+		return _state.battle.weapon_look[_state.weapon_tier]
+## Short boosts from supply crates and the seconds they have left (P3-9).
+var buff_atk: float:
+	get:
+		return _state.buff_atk
+var buff_atk_left: float:
+	get:
+		return _state.buff_atk_left
+var buff_spd: float:
+	get:
+		return _state.buff_spd
+var buff_spd_left: float:
+	get:
+		return _state.buff_spd_left
+## Most soldiers (field plus reserve) the army has had.
+var peak_soldiers: int:
+	get:
+		return _state.peak_soldiers
+## Kills in a row, each within battle.json's combo window of the last; 0 once it lapsed.
+var combo: int:
+	get:
+		return _state.combo
+var best_combo: int:
+	get:
+		return _state.best_combo
+## The level's progress, power curve and boss switch.
+var level: LevelReadout:
+	get:
+		return _level
+## Supply crates on the lane.
+var crates: CrateReadout:
+	get:
+		return _crates
+## Spike traps on the lane (P3-16).
+var hazards: HazardReadout:
+	get:
+		return _hazards
+## The boss of the level's final fight.
+var boss: BossReadout:
+	get:
+		return _boss
 var pending_spawns: int:
 	get:
 		return _state.pending_spawns
@@ -132,12 +186,24 @@ var projectile_z: PackedFloat32Array:
 var projectile_visual_count: PackedInt32Array:
 	get:
 		return _state.projectiles.visual_count.slice(0, projectile_count)
+## The weapon look each bullet was fired with (P3-14).
+var projectile_look: PackedInt32Array:
+	get:
+		return _state.projectiles.look.slice(0, projectile_count)
 var projectile_prev_x: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_x.slice(0, projectile_count)
 var projectile_prev_z: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_z.slice(0, projectile_count)
+
+## The run's encounter schedule (D24): entry times and EncounterSchedule.Kind, in order. Copies.
+var schedule_times: PackedFloat32Array:
+	get:
+		return _state.schedule_time.duplicate()
+var schedule_kinds: PackedInt32Array:
+	get:
+		return _state.schedule_kind.duplicate()
 
 ## Gates in flight (ARCHITECTURE.md 4.9); the arrays below have one entry per gate.
 var gate_count: int:
@@ -170,6 +236,25 @@ var gate_value: PackedFloat32Array:
 		for i in gate_count:
 			out.append(_state.gates.value(i))
 		return out
+## Unit type each UNIT gate adds; -1 for other gates.
+var gate_unit: PackedInt32Array:
+	get:
+		return _state.gates.unit.slice(0, gate_count)
+## A sealed gate's hit points left and at the start; 0 for gates that never were sealed.
+var gate_seal_hp: PackedFloat32Array:
+	get:
+		return _state.gates.seal_hp.slice(0, gate_count)
+var gate_seal_max: PackedFloat32Array:
+	get:
+		return _state.gates.seal_max.slice(0, gate_count)
+## The value at the top of each gate's ladder (its current value for a plain gate).
+var gate_top_value: PackedFloat32Array:
+	get:
+		var out := PackedFloat32Array()
+		var g := _state.gates
+		for i in gate_count:
+			out.append(g.base[i] + (g.levels[i] - 1) * g.step[i])
+		return out
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []
@@ -193,16 +278,25 @@ var gate_progress: PackedFloat32Array:
 		return out
 
 var _state: SimState
+var _level: LevelReadout
+var _crates: CrateReadout
+var _boss: BossReadout
+var _hazards: HazardReadout
 
 
 func _init(config: RunConfig, registry: DataRegistry) -> void:
 	assert(registry.is_valid(), "SimWorld needs a registry without errors")
 	_state = SimState.new(config, registry)
+	_level = LevelReadout.new(_state)
+	_crates = CrateReadout.new(_state)
+	_boss = BossReadout.new(_state)
+	_hazards = HazardReadout.new(_state)
 	var b := registry.battle
 	var start := b.stress_soldiers
 	if config.mode == RunConfig.Mode.BATTLE:
 		start = b.start_soldiers + config.extra_soldiers
 	ArmyOps.add_soldiers(_state, b.squad_unit, start)
+	_state.peak_soldiers = ArmyOps.total_soldiers(_state)
 	# The starting squad was always there; only later arrivals get a landing effect.
 	_state.events.clear()
 
@@ -211,21 +305,28 @@ func _init(config: RunConfig, registry: DataRegistry) -> void:
 ## does not change any more.
 func step(input: SimInput) -> void:
 	var s := _state
-	if s.phase != Phase.RUNNING:
+	if s.phase == Phase.LOST or s.phase == Phase.WON:
 		return
 	s.step_index += 1
 	s.invincible = input.invincible or s.config.mode == RunConfig.Mode.STRESS
-	SpawnerSim.run(s, input)
-	GateRowSim.run(s, input)
+	LevelDirector.run(s, input)
 	SquadSim.run(s, input)
 	EnemySim.run(s)
+	BossSim.run(s)
 	WeaponSim.run(s)
 	ProjectileSim.run(s)
 	GateSim.run(s)
+	CrateSim.run(s)
+	HazardSim.run(s)
 	CleanupSim.run(s)
 	if s.config.mode == RunConfig.Mode.STRESS:
 		StressSim.run(s)
-	s.scroll_distance += s.battle.scroll_speed * DT
+	s.scroll_distance += s.scroll_speed * DT
+
+
+## English name of a unit type for 3D labels ("SHOTGUN").
+func unit_label(type: int) -> String:
+	return _state.registry.units[type].label
 
 
 func state_hash() -> int:

@@ -133,8 +133,8 @@ func test_gate_state_is_part_of_the_state_hash() -> void:
 	SimTestKit.state(j).gates.levels[0] = 4
 	assert_ne(a.state_hash(), j.state_hash(), "levels")
 	var d := _world_with_a_growth_gate()
-	SimTestKit.state(d).gate_timer += 1.0
-	assert_ne(a.state_hash(), d.state_hash(), "row timer")
+	SimTestKit.state(d).level_time += 1.0
+	assert_ne(a.state_hash(), d.state_hash(), "level time")
 	var e := _world_with_a_growth_gate()
 	SimTestKit.state(e).gate_rows_spawned += 1
 	assert_ne(a.state_hash(), e.state_hash(), "rows spawned")

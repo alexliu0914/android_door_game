@@ -34,13 +34,19 @@ func test_squad_stays_inside_lane_after_long_drags() -> void:
 
 
 func test_camera_frames_squad_low_and_spawn_line_above_it() -> void:
+	# P3-12 (D23): the squad sits 15-20% above the bottom edge and the camera looks far up the
+	# lane, so the enemies' spawn line is in the upper third.
 	var camera := _app.get_node("BattleView/Camera3D") as Camera3D
 	var screen := _app.get_viewport().get_visible_rect().size
-	var squad := camera.unproject_position(Vector3.ZERO)
+	var w := _app.world()
+	var centre := Vector3.ZERO
+	for i in w.soldier_count:
+		centre += Vector3(w.soldier_x[i], 0.0, w.soldier_z[i]) / w.soldier_count
+	var squad := camera.unproject_position(centre)
 	var spawn := camera.unproject_position(Vector3(0.0, 0.0, -40.0))
-	assert_false(camera.is_position_behind(Vector3.ZERO))
-	assert_between(squad.y, screen.y * 0.55, screen.y * 0.8, "squad in the lower part")
-	assert_between(spawn.y, 0.0, squad.y, "enemies come from above the squad")
+	assert_false(camera.is_position_behind(centre))
+	assert_between(squad.y, screen.y * 0.8, screen.y * 0.85, "squad in the lowest 15-20%")
+	assert_between(spawn.y, 0.0, screen.y * 0.34, "enemies come from far up the lane")
 	for side in [-4.5, 4.5]:
 		assert_between(camera.unproject_position(Vector3(side, 0.0, 0.0)).x, 0.0, screen.x)
 
@@ -75,7 +81,7 @@ func test_entities_are_batched_not_nodes() -> void:
 
 
 func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:
-	var fail := _app.get_node("FailPanel") as FailPanel
+	var fail := _app.get_node("ResultPanel") as ResultPanel
 	var first_seed := _app.world().run_seed
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
@@ -91,7 +97,7 @@ func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:
 
 
 func test_battlefield_stands_still_after_defeat() -> void:
-	var fail := _app.get_node("FailPanel") as FailPanel
+	var fail := _app.get_node("ResultPanel") as ResultPanel
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
 	await wait_until(func() -> bool: return fail.visible, 30.0)
@@ -141,10 +147,21 @@ func test_debug_invincibility_reaches_the_sim() -> void:
 	_app.get_node("DebugMenu").invincible_toggled.emit(true)
 	_app.game_speed = 4.0
 	_app.get_node("DebugMenu").spawn_requested.emit(300)
-	await wait_seconds(4.0)
+	# 8 s of game time: the enemies reach the squad (8 m/s from 40 m), the first gate (at 9 s,
+	# which invincibility does not cover, D23 starts with one soldier) does not yet.
+	await wait_seconds(2.0)
 	assert_eq(_app.world().phase, SimWorld.Phase.RUNNING)
 	for hp in _app.world().soldier_hp:
 		assert_eq(hp, 100.0)
+
+
+func test_debug_button_skips_to_the_boss() -> void:
+	assert_false(_app.world().boss.active)
+	_app.get_node("DebugMenu").boss_requested.emit()
+	await wait_process_frames(3)
+	assert_eq(_app.world().phase, SimWorld.Phase.BOSS)
+	assert_true(_app.world().boss.active)
+	assert_eq(_app.world().scroll_speed, 0.0)
 
 
 func _drag(dx: float) -> void:

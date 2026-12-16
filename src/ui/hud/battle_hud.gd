@@ -1,6 +1,8 @@
 class_name BattleHud
 extends CanvasLayer
-## In-battle HUD: soldier count with reserve, power, bonuses, kills, and the stress switch.
+## In-battle HUD (GAME_DESIGN.md 11): the level's progress bar, or the boss's health bar during
+## the boss fight, soldier count with reserve, power, bonuses, crate boosts, combo, kills, and the
+## stress switch.
 ## The switch exists in release builds too, because performance is measured on release builds
 ## (DECISIONS.md D16, D17) where the debug menu is absent.
 
@@ -12,6 +14,10 @@ var _status: Label
 var _power: Label
 var _bonus: Label
 var _stress_button: Button
+var _progress: ProgressBar
+var _boss_bar: BossBar
+var _buffs: Label
+var _combo: Label
 var _perf: PerfPanel
 var _margin: MarginContainer
 
@@ -26,6 +32,11 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_margin.add_child(column)
+	_progress = _make_progress()
+	column.add_child(_progress)
+	_boss_bar = BossBar.new()
+	_boss_bar.visible = false
+	column.add_child(_boss_bar)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(top)
@@ -40,6 +51,12 @@ func _ready() -> void:
 	_bonus = UiKit.label("", 34)
 	_bonus.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
 	column.add_child(_bonus)
+	_buffs = UiKit.label("", 34)
+	_buffs.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	column.add_child(_buffs)
+	_combo = UiKit.label("", 56)
+	_combo.add_theme_color_override("font_color", Color(1.0, 0.75, 0.25))
+	column.add_child(_combo)
 	_perf = PerfPanel.new()
 	_perf.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_perf)
@@ -64,6 +81,12 @@ func refresh() -> void:
 	_power.text = power_text(_world.power)
 	_bonus.text = bonus_text(_world.atk_bonus, _world.spd_bonus, _world.range_bonus)
 	_bonus.visible = not _bonus.text.is_empty()
+	var w := _world
+	_buffs.text = buff_text(w.buff_spd, w.buff_spd_left, w.buff_atk, w.buff_atk_left)
+	_buffs.visible = not _buffs.text.is_empty()
+	_combo.text = combo_text(w.combo)
+	_combo.visible = not _combo.text.is_empty()
+	_refresh_bars()
 	if _perf.visible:
 		_perf.refresh()
 
@@ -89,6 +112,55 @@ static func bonus_text(atk: float, spd: float, range_bonus: float) -> String:
 		if v > 0.0:
 			parts.append("%s +%s" % [entry[0], TextFormat.percent(v)])
 	return "  ".join(parts)
+
+
+## Active crate boosts with their seconds left: "射速 +50% 4s"; empty when none is active.
+static func buff_text(spd: float, spd_left: float, atk: float, atk_left: float) -> String:
+	var parts: PackedStringArray = []
+	for entry: Array in [["射速", spd, spd_left], ["攻擊", atk, atk_left]]:
+		var v: float = entry[1]
+		var left: float = entry[2]
+		if v > 0.0 and left > 0.0:
+			parts.append("%s +%s %ds" % [entry[0], TextFormat.percent(v), ceili(left)])
+	return "  ".join(parts)
+
+
+## "Combo 7" from the second kill in a row on; empty otherwise (GAME_DESIGN.md 10).
+static func combo_text(combo: int) -> String:
+	return "Combo %d" % combo if combo >= 2 else ""
+
+
+## The boss fight swaps the level's progress bar for the boss's health bar. The stress scenario
+## runs no level, so it shows neither.
+func _refresh_bars() -> void:
+	var boss := _world.boss
+	var battle := _world.mode == RunConfig.Mode.BATTLE
+	var fighting := battle and boss.active
+	_boss_bar.visible = fighting
+	_progress.visible = battle and not fighting and not _world.level.boss_started
+	if fighting:
+		_boss_bar.show_boss(
+			boss.display_name, boss.hp / boss.max_hp, boss.phase_thresholds, boss.enraged
+		)
+	elif _progress.visible:
+		_progress.value = _world.level.progress
+
+
+func _make_progress() -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0.0, 24.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.35, 0.75, 1.0)
+	bar.add_theme_stylebox_override("fill", fill)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.05, 0.07, 0.1, 0.7)
+	bar.add_theme_stylebox_override("background", back)
+	return bar
 
 
 func _apply_safe_area() -> void:

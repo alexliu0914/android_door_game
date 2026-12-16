@@ -27,7 +27,7 @@ func test_added_soldiers_fill_the_field_then_the_reserve() -> void:
 	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 297)
 	ArmyOps.add_soldiers(SimTestKit.state(w), GUARD, 5)
 	assert_eq([w.soldier_count, w.reserve_count, w.soldier_total], [300, 3, 303])
-	assert_eq(SimTestKit.state(w).reserve_by_type, PackedInt32Array([0, 3, 0]))
+	assert_eq(SimTestKit.state(w).reserve_by_type, PackedInt32Array([0, 3, 0, 0]))
 
 
 func test_adding_soldiers_reports_one_event_with_the_count_and_type() -> void:
@@ -115,7 +115,7 @@ func test_multiply_floors_each_type_separately() -> void:
 	ArmyOps.add_soldiers(s, GUARD, 5)
 	ArmyOps.multiply(s, 1.5)
 	var totals := ArmyOps.reserve_by_type_totals(s)
-	assert_eq(totals, PackedInt32Array([4, 7, 0]), "floor(4.5), floor(7.5)")
+	assert_eq(totals, PackedInt32Array([4, 7, 0, 0]), "floor(4.5), floor(7.5)")
 
 
 func test_multiply_counts_the_reserve_and_puts_the_extra_there_when_the_field_is_full() -> void:
@@ -165,7 +165,9 @@ func test_without_a_same_type_reserve_the_squad_unit_steps_in() -> void:
 	s.reserve_by_type[HEAVY] = 1
 	_kill(w, 0)
 	assert_eq(w.soldier_count, 3)
-	assert_eq(s.reserve_by_type, PackedInt32Array([0, 0, 1]), "the rifle was used, not the heavy")
+	assert_eq(
+		s.reserve_by_type, PackedInt32Array([0, 0, 1, 0]), "the rifle was used, not the heavy"
+	)
 	assert_eq(_types(w).count(GUARD), 0)
 	assert_eq(_types(w).count(RIFLE), 3)
 
@@ -199,3 +201,17 @@ func test_the_run_is_lost_only_when_field_and_reserve_are_both_empty() -> void:
 	_kill(w, 0)
 	assert_eq(w.soldier_count, 0)
 	assert_eq(w.phase, SimWorld.Phase.LOST)
+
+
+func test_a_mixed_army_gets_a_multiplier_that_adds_a_soldier() -> void:
+	# PR #3 review: 3 riflemen and 3 scatter gunners total 6, and 7 / 6 rounds up to x1.2, but
+	# ArmyOps.multiply floors each type on its own: 3 x 1.2 = 3.6 -> 3 for both, nobody joins.
+	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 2)
+	var st := SimTestKit.state(w)
+	ArmyOps.add_soldiers(st, 3, 3)
+	var army := GateRowSim.army_figures(st)
+	var m := GateValues.min_multiply(st.registry.gates, army)
+	var before := ArmyOps.total_soldiers(st)
+	ArmyOps.multiply(st, m)
+	assert_gt(ArmyOps.total_soldiers(st), before, "x%s must add someone" % m)
+	assert_almost_eq(m, 1.4, 1e-5, "the smallest step that does: 3 x 1.4 = 4.2")

@@ -4,6 +4,8 @@ extends RefCounted
 ## CAPACITY; ArmyOps sends the overflow to the reserve.
 
 const CAPACITY := 300
+## trap_step of a place no obstacle has touched: before step 0 and not the step before it.
+const NEVER := -2
 
 var count: int = 0
 var type_id := PackedInt32Array()
@@ -20,11 +22,24 @@ var slot_z := PackedFloat32Array()
 var hp := PackedFloat32Array()
 ## Seconds until the next shot; <= 0 means ready.
 var fire_timer := PackedFloat32Array()
+## The last step this place touched a barrel or spikes that fell soldiers (touch_trap).
+var trap_step := PackedInt32Array()
 
 
 func _init() -> void:
 	for array: Variant in [
-		type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, slot_x, slot_z, hp, fire_timer
+		type_id,
+		pos_x,
+		pos_z,
+		prev_x,
+		prev_z,
+		offset_x,
+		offset_z,
+		slot_x,
+		slot_z,
+		hp,
+		fire_timer,
+		trap_step
 	]:
 		array.resize(CAPACITY)
 
@@ -45,6 +60,7 @@ func add(type: int, x: float, z: float, off_x: float, off_z: float, health: floa
 	slot_z[i] = off_z
 	hp[i] = health
 	fire_timer[i] = 0.0
+	trap_step[i] = NEVER
 	count += 1
 	return i
 
@@ -64,10 +80,34 @@ func remove(i: int) -> void:
 		slot_z[i] = slot_z[last]
 		hp[i] = hp[last]
 		fire_timer[i] = fire_timer[last]
+		trap_step[i] = trap_step[last]
 	count = last
+
+
+## Soldier i touches an obstacle that fells soldiers at `step`; true if it falls. A place loses one
+## soldier per contact: CleanupSim refills it at once, and the newcomer, standing on the same
+## barrel or spikes, must not fall too or one obstacle would drain the reserve through one place.
+func touch_trap(i: int, step: int) -> bool:
+	var first_touch := trap_step[i] < step - 1
+	# Already dead of something else: the obstacle has taken nobody from this place yet.
+	if first_touch and hp[i] <= 0.0:
+		return false
+	trap_step[i] = step
+	return first_touch
 
 
 func arrays() -> Array:
 	return [
-		type_id, pos_x, pos_z, prev_x, prev_z, offset_x, offset_z, slot_x, slot_z, hp, fire_timer
+		type_id,
+		pos_x,
+		pos_z,
+		prev_x,
+		prev_z,
+		offset_x,
+		offset_z,
+		slot_x,
+		slot_z,
+		hp,
+		fire_timer,
+		trap_step
 	]

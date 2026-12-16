@@ -112,7 +112,7 @@ func step(input: SimInput) -> void            # 前進一個固定時間步
 func state_hash() -> int                      # 確定性測試用
 func drain_events(into: SimEventBuffer) -> SimEventBuffer   # 交換緩衝區，見 4.6
 var phase: int                                # SimWorld.Phase：RUNNING / LOST（P3 加 BOSS / WON）
-# 其餘唯讀屬性：step_index、squad_x、各類實體的 count、位置（本步與上一步，供插值）、
+# 其餘唯讀屬性：step_index、squad_x、squad_reach（軍團中心能離中央多遠，含貼牆擠壓）、各類實體的 count、位置（本步與上一步，供插值）、
 # 敵人最後被命中的步數（閃白用）、預備隊人數、延後生成數、累計擊殺與開火數。
 ```
 
@@ -194,7 +194,7 @@ P1 的欄位（每個 Store 都另有 `prev_x`、`prev_z`：上一步的位置�
 
 | Store | 欄位 |
 | --- | --- |
-| `SoldierStore` | `type_id`、`pos_x`、`pos_z`、`offset_x`、`offset_z`（方陣中相對軍團中心的位置）、`hp`、`fire_timer` |
+| `SoldierStore` | `type_id`、`pos_x`、`pos_z`、`offset_x`、`offset_z`（方陣中相對軍團中心的位置）、`hp`、`fire_timer`；P3 加 `trap_step`（這個站位最後一次碰到木桶或伸出的尖刺的步數，見 4.11） |
 | `EnemyStore` | `type_id`、`pos_x`、`pos_z`、`hp`、`state`（`ADVANCING`／`MELEE`）、`last_hit_step`（最後被命中的步數，閃白用） |
 | `ProjectileStore` | `type_id`（發射的兵種）、`pos_x`、`pos_z`、`speed`、`damage`、`travel_left`（剩餘射程）；P2 加 `visual_count`（這一發代表幾發射擊，一般為 1） |
 
@@ -270,6 +270,7 @@ P1 的實作（`src/sim/sim_event_buffer.gd`）：
 
 P1 的實作：`SimRng` 有 `SPAWN`、`ENEMY`、`GATE`、`CRIT` 四個串流，每個串流的種子由 run seed 與串流編號
 經 SplitMix64 混合而得。P1 只用到 `SPAWN`（生成位置）。各串流的內部狀態納入 `state_hash()`。
+D24 加第五個串流 `SCHEDULE`（遭遇排程，開局一次抽完，見 4.12）。
 
 ### 4.8 確定性的邊界
 
@@ -419,6 +420,221 @@ Debug Menu 的「生成門排」走 `SimInput.spawn_gate_row`，讓手機驗收�
   靜止的敵人是 `ez + rr`，和 U2 的公式相同。成長門與敵人的比較改用這個 z（`projectile_entry`），門的進入點不變。
   寬相的下界不變，上界多加「單步最大敵人位移」`SimState.max_enemy_step = (最大敵人速度 + 捲動速度) × DT`。
 
+### 4.10 P3：關卡、Boss、跑道物件與兵種
+
+P3 把 P1、P2 的暫代品換成真正的關卡流程。本節是 P3 的資料結構與子系統設計；實作偏離時在本節末尾補「實作差異」。
+
+**子系統順序（取代 4.2 的 P1、P2 表）**
+
+| 順序 | 子系統 | P3 的職責 |
+| --- | --- | --- |
+| 1 | `LevelDirector`（新，取代 `SpawnerSim` 的固定節奏與 `GateRowSim` 的計時器） | 推進關卡時間；依 `levels.json` 的時間表生成波次、門排、補給箱；時間到觸發 Boss |
+| 2 | `SquadSim` | 不變 |
+| 3 | `EnemySim` | 不變；敵人每步位移改讀 `SimState.enemy_step`，Boss 戰停止捲動時重算 |
+| 4 | `BossSim`（新） | Boss 進場、階段、預警與衝撞、衝撞命中 |
+| 5 | `WeaponSim` | 多發兵種（霰彈兵）的扇形子彈；合併表的格子多一個「第幾發」維度 |
+| 6 | `ProjectileSim` | 擋子彈的物件從「成長門」推廣為「吃子彈的物件」（成長門、封印門、補給箱、Boss） |
+| 7 | `GateSim` | 封印門未打破時穿過不給效果；兵種門、除法門的套用 |
+| 7′ | `CrateSim`（新） | 補給箱隨捲動前進、越過底線移除；打破時立刻給獎勵；短時加成倒數 |
+| 8 | `CleanupSim` | 加上 Combo 計數、最高人數；Boss 血量歸零判定 `WON` |
+| 8′ | `StressSim` | 不變（只在 `STRESS`） |
+
+`SimWorld.Phase` 改為 `RUNNING`、`LOST`、`BOSS`、`WON`（數值依序 0～3，`LOST` 維持 1）。
+`LOST`、`WON` 是結束狀態，之後 `step()` 不再改變任何東西。`BOSS` 期間仍可能 `LOST`。
+
+**關卡（`data/levels.json` → `LevelDef`，`LevelDirector`）**
+
+- `RunConfig` 加 `level_id`（字串，預設 `levels.json` 的第一關）；`SimState.level` 是對應的 `LevelDef`。`STRESS` 模式不跑 `LevelDirector`。
+- 關卡進度：`SimState.level_time` 每步加 `DT`，Boss 登場後停止。`p = clamp(level_time ÷ duration, 0, 1)`。
+- `expected_power(p) = start_power × (end_power ÷ start_power)^p`；`hp_scale(p) = expected_power(p) ÷ reference_power`
+  （`reference_power` 是 `levels.json` 頂層欄位，90）。兩者是 `LevelDef` 的純函式。
+- 時間表沒有計時器：波次、門排、補給箱各自是「第 k 個在 `first_at + k × interval` 秒生成」，`SimState` 只記已生成的個數，
+  每步把到期的都生成。波次的 `interval = (duration − first_at) ÷ count`（波次鋪滿到 Boss 前），門排與補給箱的 `interval` 寫在資料裡。
+- 波次：一波 `round(reference_power × ttk ÷ 敵人基礎血量)` 隻（= `expected_power(p) × ttk` 的總血量，見 `GAME_BALANCE.md` 第 6 節），
+  全部進 `pending_spawns`。生成時 x = 軍團中心 ± `spread`（限制在跑道內），z = `spawn_z − U(0, arena.spawn_depth)`，
+  血量 = 基礎血量 × 生成當下的 `hp_scale(p)`。延後生成的敵人在真正生成時才決定位置與血量（與 P1 的規則相同）。
+  Debug 的 `spawn_enemies` 走同一條路。
+- 門排：`GateRowSim.spawn_row` 不變，但預算改成 `lerp(budget.base, budget.end, p)`（`GAME_BALANCE.md` 5.2 的 `budget_curve`），
+  成長門的 `level_hp` 再乘 `hp_scale(p)`。`gates.json` 的 `rows.first_delay`、`rows.interval`、`budget.rows_to_end` 移除。
+- Boss：`level_time ≥ duration` 時（或 Debug 的 `skip_to_boss`）進入 `BOSS`：世界停止捲動（`SimState.scroll_speed = 0`，
+  重算 `enemy_step`），清除跑道上的門排、補給箱與等待中的門排，生成 Boss。之後不再生成波次、門、補給箱。
+
+**Boss（`data/bosses.json` → `BossDef`，`BossSim`；P3 只有簡化版 `brute`）**
+
+Boss 只有一隻，不放進 `EnemyStore`：它的半徑遠大於一般敵人，放進欄位分桶會讓每發子彈的查詢範圍變寬（4.4）。
+狀態在 `SimState`（`boss_active`、`boss_hp`、`boss_max_hp`、`boss_phase`、`boss_state`、`boss_x`、`boss_z`、上一步位置、
+`boss_timer`、`boss_target_x`）。
+
+| `boss_state` | 行為 |
+| --- | --- |
+| `ENTER` | 從 `spawn_z` 以 `enter_speed` 走到 `home_z`，抵達後進 `IDLE` |
+| `IDLE` | 等 `cooldown` 秒後進 `TELEGRAPH` |
+| `TELEGRAPH` | 記下當下的軍團中心為 `boss_target_x`（限制在跑道內）；預警 `telegraph` 秒（資料限制 ≥ 0.8），期間 Boss 橫移到目標 x |
+| `CHARGE` | 以 `charge_speed` 往 +z 衝；Boss 前緣越過 `z = 0`（軍團前緣）的那一步結算命中，衝到 `charge_end_z` 後進 `RETURN` |
+| `RETURN` | 以 `return_speed` 退回 `home_z`，回到 `IDLE` |
+
+- 衝撞命中：場上 `|士兵 x − boss_target_x| ≤ strip_width ÷ 2 + 士兵半徑` 的士兵，由前排往後最多 `floor(場上人數 × hit_ratio)` 名
+  血量歸零（`hit_ratio` 資料上限 0.25，`GAME_BALANCE.md` 第 7 節），由 `CleanupSim` 照常補位。無敵時不命中。
+  命中只看橫向，所以在預警時間內把軍團移出預警帶就完全不受傷。
+- 階段：`boss_hp ≤ boss_max_hp × phase_thresholds[k]` 時 `boss_phase` 變成 `k + 1`；每個階段有自己的 `telegraph`、`cooldown`、
+  `charge_speed`、`strip_width`、`hit_ratio`。正在進行的攻擊照舊做完，下一次攻擊用新階段的數值：
+  預警開始時把當下的階段記在 `boss_attack_phase`，這次的衝撞速度、預警帶寬與命中比例都讀它。
+- 狂暴（Boss 戰的時限）：`boss_time` 記錄開戰秒數；超過 `enrage.after` 後，休息與預警在 `enrage.ramp` 秒內線性縮到
+  `enrage.cooldown`、`enrage.telegraph`（資料限制 ≥ 0.8 秒）。數值在每次休息與預警開始時讀取，進行中的不變。
+  `BossReadout.enraged` 讓 HUD 在血條名稱後標示「狂暴」。
+- 血量 = `end_power × boss.ttk`（`levels.json` 的關卡欄位）。血量歸零時 `CleanupSim` 把 `phase` 設成 `WON`
+  （同一步軍團也全滅時算勝利），產生 `RUN_ENDED`（x, z = Boss 位置）。
+- Boss 從 `min(spawn_z, home_z − depth)` 進場；預警期間以「剩餘時間內剛好抵達」的比例橫移到 `boss_target_x`。
+- Boss 是吃子彈的物件之一（見下），範圍為 `boss_x ± width ÷ 2`、`boss_z ± depth ÷ 2`。
+
+**吃子彈的物件（`ProjectileSim`）**
+
+P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈的物件」清單（`SimState.eater_*` 緊湊陣列，容量
+`GateStore.CAPACITY + CrateStore.CAPACITY + 1`）：每筆是種類（成長門、封印門、補給箱、Boss）、來源索引、`x_min`、`x_max`、
+前緣 `z_front` 與後緣 `z_back`。判定與 P2 的成長門完全相同（子彈的 x 在範圍內、本步線段與 z 範圍相交、與敵人比較誰先碰到），
+命中後依種類交給 `GateSim.feed`（成長門）、`GateSim.damage_seal`（封印門）、`CrateSim.damage`（補給箱）、`BossSim.damage`（Boss）。
+非敵人目標被命中時產生 `OBJECT_HIT` 事件（x、z = 子彈位置，value = 傷害），view 用它做火花與傷害數字。
+
+**跑道物件**
+
+- 封印門（P3-8）：`GateStore` 加 `seal_hp`、`seal_max`（一般門為 0）。`seal_hp > 0` 的門吃子彈，歸零時產生 `SEAL_BROKEN`
+  並變回一般門（不再擋子彈）。門排抵達時若選到的是未打破的封印門，不套用任何效果，產生 `GATE_SEALED_PASSED`。
+  封印門只會是一般門（不會同時是成長門），效果只有人數與倍率，價值為預算 × `seal.value_ratio`（倍率可超過 `plain_max`）。
+  血量 = `seal.hp_seconds × expected_power(p)`。每排門先抽成長門；沒有成長門時才以 `seal.chance` 抽封印門。
+- 補給箱（P3-9）：新的 `CrateStore`（容量 8，到達容量時該箱延後到下一步，與門排相同）。欄位：`x`、`z`、`prev_z`、`hp`、`max_hp`、
+  `reward`（`CrateReward.Kind`：`COUNT`、`SPD`、`ATK`）、`amount`。隨捲動前進，越過 `despawn_z` 移除。
+  打破時立刻給獎勵並產生 `CRATE_BROKEN`：`COUNT` 走 `ArmyOps.add_soldiers`；`SPD`、`ATK` 是短時加成
+  （`SimState.buff_spd`、`buff_atk` 與各自的剩餘秒數；再拿到同種取較大的數值並重設時間，不疊加）。
+  武器與戰力把短時加成加進同類加成：`(1 + atk_bonus + buff_atk)`，不受門的加成上限限制。
+  位置與獎勵用 `GATE` 亂數串流；血量 = `crate.hp_seconds × expected_power(p)`；人數獎勵的價值 = 預算 × `crate.count_ratio`。
+- 除法門（P3-10）：`GateEffect.Kind.DIVIDE`。數值與人數門共用整數階梯：值 `v ≤ −1` 代表 `÷(1 − v)`（−1 是 ÷2），
+  `v ≥ 0` 代表 `+v` 人，所以成長門可以從 `÷2` 被打成 `+0`、`+N`。套用 `÷d`：總人數變成 `ceil(總人數 ÷ d)`、至少 1 人，
+  差額走 `ArmyOps.remove_soldiers`。除法門不參與權重抽選，只在「負面門」與「從負值起跳的人數成長門」以 `divide.chance` 取代 `−N`。
+- 兵種門（P3-1）：`GateEffect.Kind.UNIT`，`GateStore` 加 `unit`（兵種索引，其他門為 −1）。可抽的兵種列在 `gates.json` 的
+  `effects.unit.units`，抽到兵種門時再用 `GATE` 串流抽一個兵種。人數 `N = round(v × 場上基礎 DPS ÷ 該兵種 DPS)`，至少 1，可做成成長門。
+
+**霰彈兵與扇形子彈（P3-1）**
+
+- `units.json` 加 `spread_deg`（扇形總角度，單發兵種為 0）與 `label`（門上的英文兵種名，Label3D 不能用中文）。
+- `ProjectileStore` 加 `drift`：子彈每往前（−z）飛 1 m 的橫向位移，`tan(角度)`。第 k 發的角度是 `−spread ÷ 2 + k × spread ÷ (shots − 1)`。
+  子彈的 z 速度維持 `projectile_speed`，射程仍以 z 計算。每步命中判定用該步開始時的 x，移動後才更新 x（每步誤差 ≤ `drift × 單步距離`，
+  霰彈 15° 時約 0.13 m）。
+- 彈幕合併的格子改為「兵種 × 第幾發 × 欄」（第幾發上限 16，對應 `shots` 的資料上限），同一格的子彈方向相同，合併後仍保持扇形。
+
+**P3-8～P3-10 實作與上述設計的差異**
+
+- 封印門、除法門、補給箱的抽樣只有在機率大於 0 時才抽（`GateRowSim._roll`），所以關掉這些功能的資料不會改變原本的亂數序列。
+- 封印的選擇在 `src/sim/gate_seal.gd`；門排的抽樣拆成 `_plan_row`（全部抽樣，順序固定）與 `_place_row`（放進 `GateStore`）。
+- 補給箱被打破時 `hp` 設為 0，當步不移除（`ProjectileSim` 的吃子彈清單存的是索引），`CrateSim.run` 在步驟 7′ 移除。
+  封印門打破後 `seal_hp` 為 0，門本身留在原地變成一般門。
+- 除法套用在總人數（場上加預備隊）上，差額走 `ArmyOps.remove_soldiers`，所以先扣預備隊。
+
+**其他狀態**
+
+- Combo（P3-6）：`combo`、`combo_timer`、`best_combo`。每擊殺一隻敵人，`combo_timer > 0` 時 `combo + 1`，否則 `combo = 1`，
+  並把計時設回 `battle.json` 的 `combo.window`；計時歸零時 `combo = 0`。只供顯示，不影響玩法。
+- `peak_soldiers`：每步結束時的總人數（場上加預備隊）的最大值，結算畫面用。
+- 新的唯讀介面：`SimWorld.level`（`LevelReadout`：進度、`hp_scale`、Boss 是否登場）、`SimWorld.boss`（`BossReadout`）、
+  `SimWorld.crates`（`CrateReadout`），以及門的 `gate_unit`、`gate_seal_hp`、`gate_seal_max`。readout 只有 getter，陣列回傳複本，
+  與 `SimWorld` 相同。
+- 新事件：`OBJECT_HIT`、`SEAL_BROKEN`（x, z, value = 數值, ival = 效果）、`GATE_SEALED_PASSED`、`CRATE_BROKEN`（value = 數量, ival = 獎勵種類）、
+  `BOSS_SPAWNED`、`BOSS_TELEGRAPH`（x = 目標, value = 預警秒數, ival = 階段）、`BOSS_CHARGE_HIT`（x, value = 擊倒人數）、
+  `BOSS_PHASE_CHANGED`（ival = 新階段）。Combo 不另發事件，view 讀 `SimWorld.combo`。
+- `SimInput` 加 Debug 指令 `skip_to_boss`。
+- `state_hash()` 加入所有新狀態（關卡時間與各時間表的已生成數、Boss、補給箱、短時加成、Combo、最高人數）。
+
+### 4.11 P3 手感重構（D23）
+
+使用者在 P3 驗收時要求「前期精算 → 中期養門雪球 → 後期彈幕清場」的節奏。本節取代 4.9 的門排生成器 v1 與 4.10 的補給箱；
+其餘（LevelDirector、Boss、吃子彈的物件、封印門、除法門、兵種門）不變。
+
+**門生成器 v2（`GateRowSim`，資料在 `gates.json`）**
+
+- 一排門由**排模板**產生：`templates` 是加權清單，每個模板列出 1～3 扇門，每扇門寫明效果與數值規則。
+  抽模板與模板內的隨機都走 `GATE` 串流。帶加成上限的效果若已到上限，含它的模板不抽。
+- 數值以**有效人數** `N = max(總人數, scale.floor)` 為基準：人數門、兵種門、除法門的「頂端」寫成 `N` 的倍數並四捨五入；
+  倍率門與加成門寫絕對值。例：`{"effect": "count", "start": -1.5, "top": 2.5}` 在 20 人時是從 `−30` 打到 `+50` 的成長門；
+  沒有 `top` 的是一般門。
+- 成長門每格血量 `level_hp = growth.fill_seconds × 戰力 ÷ (格數 − 1)`：不論門有多少格，全軍火力打滿都約 `fill_seconds` 秒
+  （戰力用不含短時加成的 `lasting_power`，最低以 `scale.floor` 名基本兵種計）。取代 D20 的「隨戰力增加 × hp_scale(p)」。
+  格數上限仍是 `growth.max_levels`，數值範圍大時每格跨更多。
+- 封印門：模板裡的門加 `"seal_seconds"`，血量 = 秒數 × 戰力。
+- 一排的門數仍不超過軍團選得到的門數（`reachable_gates`），多出的門從模板尾端捨去。
+- 價值預算（`budget.*`）、`GateValues` 的 v 換算與 `negative_chance`、`divide.chance`、`seal.chance` 移除。
+
+**木桶排（`CrateStore` 改為木桶，資料在新的 `data/obstacles.json`）**
+
+- `levels.json` 的 `barrel_rows` 時間表（取代 `crates`）每次放一排：`row_min`～`row_max` 個木桶平均鋪滿跑道，
+  木桶之間的縫小於一名士兵，所以一排一定要打破至少一個才能無傷通過。
+- 血量 = `hp_base × hp_scale(p) × U(1 − hp_spread, 1 + hp_spread)`；前期約 3～15，後期隨 `hp_scale` 到數百。
+- 獎勵：每個木桶依 `reward_chance` 帶獎勵（前 `early_rows` 排必帶），種類依權重：`count`（增援 `ratio × N` 人）、`weapon`（武器升一級）、
+  `spd`、`atk`（沿用 P3-9 的短時加成）。打破立刻生效（`CRATE_BROKEN`）。
+  武器剩餘可升的級數扣掉場上還沒打破的武器桶後若為 0，就不再抽 `weapon`（權重視為 0），所以每個武器桶打破時都升得了級。
+- `explosive_chance` 的木桶是炸藥桶（P3-17）：打破時以 `explosion.radius` 範圍、`explosion.damage_seconds × 戰力` 的傷害
+  打附近的木桶與敵人，被炸破的炸藥桶在同一步連鎖爆炸（佇列處理，每個木桶最多爆一次）。事件 `EXPLOSION`（x, z, value = 半徑）。
+- **碰撞**：未打破的木桶與士兵重疊（x 方向與 z 方向都重疊）時，該士兵血量歸零（`CleanupSim` 照常補位）。木桶不消失，
+  所以一排木桶會從正面削掉撞上的那幾縱列。無敵時不扣人。
+- **一個站位一次接觸只倒一人**（木桶與尖刺共用）：`SoldierStore.trap_step` 記錄站位最後一次碰到障礙物的步數。
+  上一步還碰著的站位不再扣人，所以預備隊補進來的士兵站在同一個木桶或同一片尖刺上不會跟著陣亡；
+  接觸中斷（障礙物通過、尖刺縮回再伸出）之後再碰到才會再倒一人。補位沿用原站位的陣列位置，所以不需另外傳遞。
+- 容量 `CrateStore.CAPACITY` 由 8 提高到 32（一排最多 6 個，同時最多約 4 排在畫面上）。
+
+**武器等級（P3-14，資料在 `battle.json` 的 `weapon_tiers`）**
+
+- `SimState.weapon_tier`（0 起）。每級有 `damage_mult`、`rate_mult` 與 `look`（子彈外觀編號，view 用來換色與粗細）。
+  套用到所有兵種：單發傷害 × `damage_mult`、冷卻 ÷ `rate_mult`，與門的加成相乘。戰力同步計入。
+- `ProjectileStore` 加 `look`（發射當下的武器外觀），合併的子彈沿用載體子彈的外觀。
+
+**密集圓陣與貼牆內縮（P3-15）**
+
+- `Formation.relayout` 改成圓陣：在六角格（間距 `formation_spacing`）上取離中心最近的 n 個點，前緣對齊 z = 0（圓心在 z = 半徑）。
+  依 `row_priority` 由前往後分配：先把 n 個格位依 z 排序，再依優先度與目前位置對應。人數變動時格位改變，士兵照舊走過去。
+- 貼牆內縮：軍團中心可以移到 `半寬 − formation_extent × (1 − squeeze_ratio)`；士兵的實際 x 被限制在跑道內，
+  靠牆的外圍士兵因此往內擠成一團，離開牆邊時再隨走位散開。`squeeze_ratio` 在 `battle.json` 的 `squad`。
+- 門的選擇（`GateSim.pick`）改看士兵限制後的實際橫向範圍。
+
+- 陣型形狀是資料：`squad.shape` 為 `"circle"`（正式資料）或 `"rows"`（P2 的前後排，測試資料用它來排出單一縱列等固定幾何）。
+  六角格點在開局時算好一次（`Formation.hex_points`，依距離、z、x 排序）。正式資料的間距改為 0.42 m，300 人約 7.6 m 寬。
+
+**尖刺陷阱（P3-16，`HazardStore`，資料在 `obstacles.json` 的 `spikes`）**
+
+- `levels.json` 的 `spikes` 時間表放置尖刺：x 範圍隨機、寬 `width_min`～`width_max`、深 `depth`，隨捲動前進，越過底線移除。
+- 以 `static_chance` 決定是常駐或週期伸縮（`period` 秒一循環，前 `on_fraction` 伸出，起始相位隨機）。伸出時重疊的士兵陣亡。
+- 尖刺不擋子彈。事件 `SPIKE_HIT`（x, z, value = 倒下人數）。
+- 門排、木桶排、尖刺都從 `spawn_z` 進場，所以資料驗證（`LevelRules`）要求任兩者的進場時間至少相隔
+  `max(barrels.depth, spikes.depth) ÷ scroll_speed` 秒，否則會疊在同一個 z。
+
+**子系統順序**：LevelDirector（多放木桶排與尖刺）→ Squad → Enemy → Boss → Weapon → Projectile → Gate → Crate（移動、碰撞、移除）
+→ Hazard（移動、碰撞、移除）→ Cleanup。
+
+### 4.12 P3 第二輪回饋：隨機遭遇排程與 Boss 戰（D24）
+
+**遭遇排程（`EncounterSchedule`，資料在 `levels.json` 的 `encounters`）**
+
+- 門排、木桶排、尖刺不再各自依固定間隔出現，而是開局時用 seed 產生一份排程：`SimState.schedule_time`（`PackedFloat32Array`，
+  進場時間，已排序）與 `schedule_kind`（`PackedInt32Array`：`GATE`、`BARREL`、`SPIKE`），`schedule_next` 是下一筆的索引。
+  `LevelDirector` 每步只把到期的項目交給 `GateRowSim`、`CrateSim`、`HazardSim`，三者的生成方式不變。
+- 排程用自己的亂數串流 `SimRng.Stream.SCHEDULE`，開局一次抽完。其他系統的抽樣次數與順序不受影響；
+  串流編號接在既有四個之後，既有串流的種子不變。
+- 產生規則（全部是資料）：
+  1. 門排數、木桶排數、尖刺數各在 `[min, max]` 內抽；第一排木桶固定在 `opening_barrel_at`（前 5 秒點破的開局）。
+  2. 其餘門排與木桶排依剩餘數量加權隨機排序，同種最多連續 `max_run` 排，所以有連續兩三排門、連續兩三排木桶，也不會固定「木桶接門」。
+  3. 間隔：每個間隔先抽 `gap` 範圍內的值乘上隨進度變化的 `density`（後期較密），再依前後種類加上最小間隔
+     （木桶排之後至少 `barrel_gap` 秒，讓玩家有時間點破並橫移；其餘至少 `min_gap`），最後等比例縮放，讓最後一排剛好在
+     `duration − 行進時間 − 最大物件深度 ÷ 捲動速度` 進場，也就是 Boss 登場前已穿過軍團。
+  4. 尖刺放在 `spike_after` 秒之後、長度至少 `2 × hazard_gap` 的間隔正中央，不與門排、木桶排同時進場，前後都留橫移時間。
+- 舊的固定間隔欄位（`gate_rows`、`barrel_rows`、`spikes`）保留，作為另一種排程來源（測試資料用它排出精確的時間），
+  兩者擇一，由 `LevelRules` 檢查。合併成同一份排程時，同時到期的項目依「門、木桶、尖刺」的順序，與原本三個迴圈的順序相同。
+- `GateStore.CAPACITY` 12 → 24：排程變密後，同時在跑道上的門排可達 6～7 排；容量不足時排程會被悄悄延後。
+
+**Boss 戰（`bosses.json`、`levels.json` 的 `boss`）**
+
+- 進場：`enter_speed` 提高，約 1.5～2 秒走到定位；第一次攻擊前只休息 `first_cooldown` 秒（之後照各階段的 `cooldown`）。
+- 血量：`hp = end_power × clamp(ttk × (P ÷ end_power)^power_exponent, min_ttk, max_ttk)`，P 是登場時的全隊戰力。
+  指數小於 1，所以戰力越高 Boss 越硬，但不是同比增加：強隊仍打得比較快，弱隊不會面對過硬的 Boss。
+- 狂暴：`enrage.after` 秒後休息與預警逐步縮短，另外預警帶寬度在 `enrage.ramp` 秒內從各階段的 `strip_width` 加寬到 `enrage.strip_width`。
+  加寬到整條跑道時無法閃避，小軍團不會靠一直閃避磨上好幾分鐘；勝敗定義不變（全滅才算輸）。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
@@ -435,11 +651,16 @@ P1 的實作：
 | --- | --- | --- |
 | `data/units.json` | `data/schema/units.schema.json` | `Array[UnitDef]`，索引即 `type_id` |
 | `data/enemies.json` | `data/schema/enemies.schema.json` | `Array[EnemyDef]` |
-| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、P1 生成器（`spawner`）、彈幕合併門檻（`volley`，P2）、壓力情境（`stress`） |
-| `data/gates.json`（P2） | `data/schema/gates.schema.json` | `GatesDef`：門排節奏、價值預算、成長門、各效果的取整單位與加成上限 |
+| `data/battle.json` | `data/schema/battle.schema.json` | `BattleDef`：跑道（`arena`）、開局軍團（`squad`）、彈幕合併門檻（`volley`，P2）、壓力情境（`stress`）、Combo 時限（`combo`，P3） |
+| `data/gates.json`（P2） | `data/schema/gates.schema.json` | `GatesDef`：每排門數、價值預算、成長門、各效果的取整單位與加成上限 |
+| `data/levels.json`（P3） | `data/schema/levels.schema.json` | `Array[LevelDef]`：關卡長度、戰力曲線、波次、門排與補給箱的時間表、Boss |
+| `data/bosses.json`（P3） | `data/schema/bosses.schema.json` | `Array[BossDef]`：Boss 尺寸、移動速度、各階段的預警與衝撞數值 |
+
+`battle.json` 在 P3 移除 `spawner`（由 `levels.json` 的波次取代），加入 `arena.spawn_depth`、`stress.enemy`、`combo.window`。
+關卡與 Boss 的跨檔規則（id 唯一、引用存在、最後一排門與最後一個補給箱都在 Boss 前抵達、一波大小不落在四捨五入的邊界、Boss 的階段數 = 門檻數 + 1 且門檻遞減）在 `src/data/level_rules.gd`。
 
 - 結構定義是本專案自訂的小型格式（不是完整的 JSON Schema），由 `src/data/schema_validator.gd` 解讀：
-  `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤）、`array`（`min_items`、`max_items`、`items`）、
+  `object`（列出全部欄位，缺欄位或多出未知欄位都是錯誤；欄位定義加 `"optional": true` 的可以省略，P3 起）、`array`（`min_items`、`max_items`、`items`）、
   `number`／`int`（`min`、`max`）、`string`、`id`（小寫英數與底線）、`bool`。
 - 結構檢查之後，`DataRegistry` 再檢查 id 不重複、跨檔引用存在（例如 `squad.unit` 必須是 `units.json` 的 id），
   以及跨欄位的條件（例如整排方陣不得比跑道寬、`arena.despawn_z` 必須在最深一排士兵之後）。
@@ -466,7 +687,7 @@ P1 的實作：
 | 閃白 | `assets/shaders/unit_flash.gdshader` | `INSTANCE_CUSTOM.r` 為 1 時畫成白色；view 依 `enemy_last_hit_step` 在命中後 0.05 秒內寫 1 |
 | 擊殺粒子 | `src/view/vfx/kill_particles.gd` | 24 個 `CPUParticles3D` 的物件池，輪流使用；每幀最多 8 次爆散 |
 | 音效 | `src/view/audio/sfx_bank.gd`、`sfx_player.gd` | 佔位音效在啟動時用程式合成；播放器是物件池。槍聲最多每 0.07 秒一聲；同一幀的擊殺合併成一聲，音高隨數量上升 |
-| HUD 與面板 | `src/ui/hud/`、`src/ui/result/fail_panel.gd` | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、失敗畫面 |
+| HUD 與面板 | `src/ui/hud/`、`src/ui/result/`（P1 為 `fail_panel.gd`，P3 改為 `result_panel.gd`） | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、結算畫面 |
 | Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關 |
 
 P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改模擬狀態）：
@@ -480,6 +701,49 @@ P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改�
 | 音效與震動 | `src/view/audio/`、`src/view/haptics.gd` | 穿門音（有利：上行三音；代價：低沉下行；倍率門升調）、成長刻度聲、新兵落地聲，皆由程式合成。`Haptics` 是唯一呼叫 `Input.vibrate_handheld` 的地方（有利 28 ms、代價 45 ms、倍率 90 ms 且全強度）；需要 `VIBRATE` 權限（D18），設定開關在 P3-5 |
 | 相機 | `src/view/battle_camera.gd` | 隊形很深時（300 人約 22 排、深 10.5 m）沿視線方向平滑後拉，剛好讓最後一排與最寬處留在畫面內（最後一排不低於畫面高度 90%，最寬處不超過半寬 92%）。沿視線後拉不改變俯角，且能看到更遠的敵人與門。小隊伍不後拉，原本的取景不變 |
 | 數字格式 | `src/ui/text_format.gd` | HUD 與門標示共用：最多一位小數、`−` 用減號字元 |
+
+P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `_ready` 建立，戰鬥中不新增、不釋放）：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| Boss | `src/view/boss/boss_view.gd` | 只有一隻，所以是一個本體 `MeshInstance3D`、一個英文名稱 `Label3D`、一條地面預警帶，顯示或隱藏。本體在 `prev_x/z` 與 `x/z` 之間插值。預警帶只在 `BossSim.State.TELEGRAPH` 顯示，寬 `strip_width`、置中於 `target_x`，從 Boss 前緣延伸到軍團後方（z = 12），剩餘預警時間越少閃得越快越亮。`OBJECT_HIT` 落在 Boss 範圍內時閃白 0.05 秒 |
+| 補給箱 | `src/view/crates/crate_view.gd`、`crate_slot.gd` | 固定 8 個 `CrateSlot`（`CrateStore.CAPACITY`）：方塊、血條（兩個方塊，血量比例改變時才更新）、獎勵文字（`+5`、`SPD +50%`、`ATK +50%`，英文與符號）。z 插值 |
+| 封印門 | `src/view/gates/gate_slot.gd`、`gate_text.gd` | `gate_seal_hp > 0` 時門是深色鋼板，shader 的進度條改顯示封印剩餘血量（橘色），說明加 `BREAK`，數值變暗但仍顯示。`seal_hp` 歸零後外觀回到一般門 |
+| 傷害數字 | `src/view/vfx/damage_numbers.gd` | 固定 24 個 `Label3D`（只有數字）。`ENEMY_HIT`、`OBJECT_HIT` 先在每幀依 1.5 × 3 m 的格子加總（每次命中 O(1)），每格再併入 0.3 秒內、位置相近的數字，否則取空的標籤；每幀最多新增 6 個，其餘丟棄，每個標籤每幀最多改一次文字。高於近期一般數值 3 倍的為金色放大。可由設定關閉 |
+| 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
+| 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
+| HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
+| 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
+| 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |
+
+P3 手感重構（D23）新增的呈現元件（只讀唯讀屬性與事件；節點都在 `_ready` 建立，戰鬥中不新增、不釋放）：
+
+| 元件 | 檔案 | 說明 |
+| --- | --- | --- |
+| 子彈外觀 | `src/view/entity_renderer.gd`、`assets/shaders/unit_flash.gdshader` | 子彈 renderer 依 `projectile_look` 把顏色寫進 custom data 的 `gba`，並依外觀乘上粗細與長度：0 小橘彈、1 較亮較長的橘黃彈、2 青色光條、3 又長又寬的藍色光束（大量重疊成光束瀑布）。仍是一個 MultiMesh；shader 的 `custom_tint` 開啟時以 custom data 為顏色，士兵與敵人不受影響 |
+| 木桶 | `src/view/crates/crate_view.gd`、`crate_slot.gd` | 固定 32 個 `CrateSlot`（`CrateStore.CAPACITY`）：暖棕色桶身寬度 = `2 × half_width − 0.08`（相鄰木桶留細縫）、兩道鐵箍、血條。炸藥桶是紅色桶身、黃色危險箍、微發光。有獎勵的顯示獎勵（`+12`、`GUN UP`、`SPD +50%`），一般木桶顯示剩餘血量（無條件進位），只在數字改變時改字 |
+| 尖刺陷阱 | `src/view/hazards/hazard_view.gd`、`hazard_slot.gd`、`assets/shaders/spike.gdshader` | 固定 8 個 `HazardSlot`（`HazardStore.CAPACITY`）：深色金屬底板（`x_min..x_max` × `depth`）加一個 MultiMesh 的尖刺床（間距 0.3 m，最多 32 × 4 根），排列只在寬度改變時重算。`active` 時尖刺立起、紅色尖端發光、底板偏紅；收起時只把尖刺節點的 y 縮成 12% |
+| 爆炸 | `src/view/vfx/battle_vfx.gd`、`src/view/audio/` | `EXPLOSION`：火球、擴散到 `value`（爆炸半徑）的衝擊波光圈、四散的燃燒碎片，每幀最多 3 次；爆炸聲、輕微鏡頭震動（0.4）、短震動 |
+| 尖刺命中 | 同上 | `SPIKE_HIT`：紅色噴濺與小光圈（每幀最多 4 處）、金屬音效 |
+| 金色光圈 | `src/view/vfx/battle_vfx.gd`、`src/view/battle_view.gd` | `GATE_PASSED` 帶來增益（`BattleView.is_gain`：倍率大於 1、其他大於 0）時，在軍團中心放金色擴散光圈（獨立物件池），音效沿用有利門音；`is_big_gain`（倍率門，或至少讓人數翻倍、或達 20 人的人數門）再加一圈大光圈與金色光柱。成長門跨過 0 的同一幀就由紅轉藍（`GateSlot` 比較正負號，不等其他變化） |
+| 相機 | `src/view/battle_camera.gd` | 俯角 32 度。靜止位置依螢幕長寬比由 `rest_for()` 計算：軍團前緣在畫面高度 81%、該排畫面半寬 5.8 m（小隊伍貼牆不觸發後拉）。大陣型照舊沿視線後拉，最後一排下限 93%。地面與跑道加長到 200 m |
+
+**App 與場景流程（P3）**
+
+```
+scenes/main.tscn（MainApp，run/main_scene）
+├─ MainMenu ──「開始」──> MainApp.start_battle()：instantiate scenes/battle.tscn，
+│                          把 MainApp 的 GameSettings 交給 BattleApp.settings 後 add_child
+├─ SettingsPanel ←「設定」：直接改 GameSettings
+└─ Battle（BattleApp）── ResultPanel「主選單」──> BattleApp.menu_requested
+                                                   ──> MainApp.back_to_menu()：queue_free 戰鬥場景
+```
+
+- `scenes/battle.tscn` 仍可單獨執行（測試直接 instantiate 它）：此時用預設設定，結算畫面沒有「主選單」按鈕。
+- 設定由 `BattleApp._apply_settings()` 套用，連到 `GameSettings.changed`，戰鬥中變更也立即生效：
+  靈敏度乘上相機換算的拖曳比例（`BattleView.drag_scale()`），音量設 `Master` bus（0 時靜音），
+  震動設 `Haptics.enabled`，傷害數字呼叫 `BattleView.set_damage_numbers()`。
+- Boss 戰（`Phase.BOSS`）與 `RUNNING` 一樣在兩步之間插值；`LOST`、`WON` 不再步進，畫面停在最後一步並顯示結算畫面。
 
 ## 7. 永久成長與存檔
 
@@ -534,6 +798,9 @@ bot 與重播也產生同樣的 `SimInput`，所以模擬不知道也不在乎�
 - 匯出後 `tools/export_android.sh` 會讀 APK 的 manifest，套件名稱不符或要求 `VIBRATE` 以外的權限即失敗（D18）。
 
 ## P2.5 固定路線與救援桶
+
+> **未實作。** P2.5 的主體已併入 P3：救援桶是 4.11 節的木桶排（帶增援的木桶），排程沿用 `LevelDirector` 的時間表，
+> 沒有路線游標與物件 ID。本節保留為之後做固定路線短關（`ROADMAP.md` P5-10 候選）時的設計起點；實作前先依現況更新本節。
 
 - 由 app 建立短關設定。資料層解析路線長度、速度、初始人數、物件 ID、縱向距離、橫向位置、尺寸、耐久、獎勵或損失。驗證唯一 ID、合法範圍、兵種引用及同時在場容量。開場可見物件直接預置。
 - 模擬層以固定步推進距離，按距離及穩定 ID 排程。短關替代 P2 的定時生怪與隨機門排來源，重用既有生成與結算函式。保留舊場景測試入口。P3 LevelDirector 接手同一份資料。

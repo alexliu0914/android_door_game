@@ -93,9 +93,12 @@ static func put_gate(
 	value: float,
 	z: float = 0.0,
 	x_range: Vector2 = Vector2(-4.5, 4.5),
-	row: int = 0
+	row: int = 0,
+	unit: int = -1
 ) -> int:
-	return state(w).gates.add(row, kind, x_range.x, x_range.y, z, value)
+	var i := state(w).gates.add(row, kind, x_range.x, x_range.y, z, value)
+	state(w).gates.unit[i] = unit
+	return i
 
 
 ## Puts a growth gate whose value is base + level x step for `levels` levels, each level taking

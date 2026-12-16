@@ -1,36 +1,39 @@
 {
 	"arena": {
 		"lane_width": 9.0,
-		"scroll_speed": 2.0,
+		"scroll_speed": 5.0,
 		"spawn_z": -40.0,
 		"despawn_z": 12.0,
-		"melee_reach": 0.15
+		"melee_reach": 0.15,
+		"spawn_depth": 8.0
 	},
 	"squad": {
 		"unit": "assault",
-		"start_soldiers": 3,
-		"formation_spacing": 0.5,
+		"start_soldiers": 1,
+		"formation_spacing": 0.42,
 		"formation_aspect": 2.0,
 		"formation_max_width_ratio": 0.8,
-		"formation_move_speed": 4.0
-	},
-	"spawner": {
-		"enemy": "grunt",
-		"first_delay": 2.0,
-		"interval": 2.5,
-		"batch_size": 3,
-		"batch_growth_every": 4,
-		"batch_growth": 1,
-		"max_batch": 30,
-		"aim_spread": 2.0
+		"formation_move_speed": 4.0,
+		"shape": "circle",
+		"squeeze_ratio": 0.5
 	},
 	"volley": {
 		"merge_threshold": 3
 	},
 	"stress": {
+		"enemy": "grunt",
 		"soldiers": 300,
 		"enemies": 500,
 		"projectiles": 1000,
 		"enemy_hp_scale": 10.0
-	}
+	},
+	"combo": {
+		"window": 2.0
+	},
+	"weapon_tiers": [
+		{ "damage": 1.0, "rate": 1.0, "look": 0 },
+		{ "damage": 1.0, "rate": 1.6, "look": 1 },
+		{ "damage": 1.25, "rate": 2.4, "look": 2 },
+		{ "damage": 1.6, "rate": 3.2, "look": 3 }
+	]
 }

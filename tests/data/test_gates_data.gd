@@ -1,23 +1,30 @@
 extends GutTest
-## data/gates.json: the real file matches GAME_BALANCE.md, and each kind of mistake is rejected
-## with a message naming the field.
+## data/gates.json (D23, GAME_BALANCE.md section 11): the real file matches the documented numbers,
+## and each kind of template mistake is rejected with a message naming the field.
 
 
-func test_real_gates_match_game_balance_tables() -> void:
+func test_real_gates_match_game_balance() -> void:
 	var g := DataRegistry.load_dir().gates
-	assert_eq([g.min_gates, g.max_gates, g.rows_to_end], [2, 3, 15])
-	assert_eq([g.budget_base, g.budget_end], [0.35, 0.15])
-	assert_eq(g.bonus_cap(GateEffect.Kind.ATK), 4.0, "GAME_BALANCE 5.4: ATK +400%")
-	assert_eq(g.bonus_cap(GateEffect.Kind.SPD), 2.0, "GAME_BALANCE 5.4: SPD +200%")
-	assert_eq(g.bonus_cap(GateEffect.Kind.RANGE), 0.5, "GAME_BALANCE 5.4: RANGE +50%")
+	assert_eq([g.scale_floor, g.scale_cap], [10, 300])
+	assert_eq([g.growth_fill_seconds, g.growth_max_levels], [4.0, 100])
+	assert_eq(g.bonus_cap(GateEffect.Kind.ATK), 4.0, "ATK +400%")
+	assert_eq(g.bonus_cap(GateEffect.Kind.SPD), 2.0, "SPD +200%")
+	assert_eq(g.bonus_cap(GateEffect.Kind.RANGE), 0.5, "RANGE +50%")
 	assert_eq(g.bonus_cap(GateEffect.Kind.COUNT), INF, "count gates are not bonuses")
+	assert_gt(g.templates.size(), 0)
 
 
-func test_real_growth_numbers_match_game_balance_5_5() -> void:
-	var g := DataRegistry.load_dir().gates
-	assert_eq(
-		[g.growth_max_levels, g.growth_hp_per_level, g.growth_reference_power], [100, 10.0, 90.0]
-	)
+func test_most_real_templates_hold_a_growth_gate_from_a_negative_start() -> void:
+	# D23: gates mostly start red and are shot blue.
+	var weight := 0.0
+	var negative_growth := 0.0
+	for t in DataRegistry.load_dir().gates.templates:
+		weight += t.weight
+		for spec in t.gates:
+			if spec.is_growth() and spec.start < 0.0:
+				negative_growth += t.weight
+				break
+	assert_gt(negative_growth / weight, 0.5)
 
 
 func test_a_growth_gate_with_one_level_is_rejected() -> void:
@@ -26,103 +33,91 @@ func test_a_growth_gate_with_one_level_is_rejected() -> void:
 	_assert_rejected(docs, "gates.json: growth.max_levels")
 
 
-func test_zero_damage_per_level_is_rejected() -> void:
-	var docs := _real_docs()
-	docs["gates"]["growth"]["hp_per_level"] = 0
-	_assert_rejected(docs, "gates.json: growth.hp_per_level")
-
-
-func test_zero_reference_power_is_rejected() -> void:
-	var docs := _real_docs()
-	docs["gates"]["growth"]["reference_power"] = 0
-	_assert_rejected(docs, "gates.json: growth.reference_power")
-
-
 func test_gates_file_is_required() -> void:
 	var docs := _real_docs()
 	docs.erase("gates")
 	_assert_rejected(docs, "gates.json: file missing")
 
 
-func test_more_than_three_gates_per_row_is_rejected() -> void:
+func _first_gate(docs: Dictionary) -> Dictionary:
+	return docs["gates"]["templates"][0]["gates"][0]
+
+
+func test_more_than_three_gates_in_a_template_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["gates"]["rows"]["max_gates"] = 4
-	_assert_rejected(docs, "gates.json: rows.max_gates: must be <= 3")
+	var gates: Array = docs["gates"]["templates"][0]["gates"]
+	for k in 4 - gates.size():
+		gates.append({"effect": "count", "start": 1.0})
+	_assert_rejected(docs, "gates.json: templates[0].gates: expected 1 to 3 items")
 
 
-func test_min_gates_above_max_gates_is_rejected() -> void:
+func test_an_unknown_effect_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["gates"]["rows"]["min_gates"] = 3
-	docs["gates"]["rows"]["max_gates"] = 2
-	_assert_rejected(docs, "gates.json: rows.min_gates: must be <= rows.max_gates")
+	_first_gate(docs)["effect"] = "teleport"
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].effect: unknown effect 'teleport'")
 
 
-func test_inverted_value_band_is_rejected() -> void:
+func test_a_growth_gate_that_does_not_rise_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["gates"]["budget"]["best_min"] = 1.2
-	_assert_rejected(docs, "gates.json: budget.best_min: must be <= budget.best_max")
+	_first_gate(docs)["start"] = 3.0
+	_first_gate(docs)["top"] = 2.0
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].top: a growth gate must rise")
 
 
-func test_positive_negative_gate_value_is_rejected() -> void:
+func test_a_sealed_growth_gate_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["gates"]["budget"]["negative_value"] = 0.3
-	_assert_rejected(docs, "gates.json: budget.negative_value: must be <= -0.01")
+	_first_gate(docs)["seal_seconds"] = 2.0
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].seal_seconds")
 
 
-func test_growth_start_above_full_value_is_rejected() -> void:
+func test_a_unit_gate_needs_a_known_unit() -> void:
 	var docs := _real_docs()
-	docs["gates"]["growth"]["start_ratio"] = 2.0
-	_assert_rejected(docs, "gates.json: growth.start_ratio: must be <= growth.full_ratio")
+	_first_gate(docs).erase("top")
+	_first_gate(docs)["effect"] = "unit"
+	_first_gate(docs)["unit"] = "dragon"
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].unit: no such id in units.json")
 
 
-func test_bonus_step_above_its_cap_is_rejected() -> void:
+func test_only_a_unit_gate_names_a_unit() -> void:
 	var docs := _real_docs()
-	docs["gates"]["effects"]["spd"]["round"] = 3.0
-	_assert_rejected(docs, "gates.json: effects.spd.round")
+	_first_gate(docs)["unit"] = "shotgun"
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].unit: only a unit gate")
 
 
-func test_gates_without_a_count_weight_are_rejected() -> void:
-	# COUNT has no cap, so it is the effect that can always be drawn. Without it, capped bonuses
-	# could leave a row with nothing to draw.
+func test_a_multiplier_off_its_step_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["gates"]["effects"]["count"]["weight"] = 0
-	_assert_rejected(docs, "gates.json: effects.count.weight: must be above 0")
+	_first_gate(docs).erase("top")
+	_first_gate(docs)["effect"] = "multiply"
+	_first_gate(docs)["start"] = 1.25
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].a multiplier must be")
 
 
-func test_a_range_amount_off_its_rounding_step_is_rejected() -> void:
-	# The amount is shown as is but applied snapped to the step: 0.01 on a 0.05 step shows +1%
-	# and gives nothing.
+func test_a_bonus_above_its_cap_is_rejected() -> void:
 	var docs := _real_docs()
-	docs["gates"]["effects"]["range"]["amount"] = 0.01
-	_assert_rejected(
-		docs, "gates.json: effects.range.amount: must be a whole number of round steps"
-	)
+	_first_gate(docs).erase("top")
+	_first_gate(docs)["effect"] = "range"
+	_first_gate(docs)["start"] = 0.6
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].a bonus must be")
 
 
-func test_a_bonus_cap_off_its_rounding_step_is_rejected() -> void:
-	# The last gate before the cap is sized to the room left: with a cap of 0.52 on a 0.05 step
-	# it shows +7% and, applied snapped to the step, gives +5%.
+func test_a_divide_gate_must_start_at_a_divisor() -> void:
 	var docs := _real_docs()
-	docs["gates"]["effects"]["atk"]["cap"] = 0.52
-	_assert_rejected(docs, "gates.json: effects.atk.cap: must be a whole number of round steps")
-
-
-func test_a_plain_multiply_ceiling_off_its_rounding_step_is_rejected() -> void:
-	# The ceiling is shown as is but applied snapped: 1.86 on a 0.1 step shows x1.86 and gives x1.9.
-	var docs := _real_docs()
-	docs["gates"]["effects"]["multiply"]["plain_max"] = 1.86
-	_assert_rejected(
-		docs, "gates.json: effects.multiply.plain_max: must be a whole number of round steps"
-	)
+	_first_gate(docs)["effect"] = "divide"
+	_first_gate(docs)["start"] = -0.5
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].start: a divide gate starts")
 
 
 func test_a_multiply_step_that_does_not_divide_one_is_rejected() -> void:
-	# Multipliers sit on the grid 1, 1 + round, ...; with round 0.3 the x1.3 floor is off a grid
-	# measured from 0 and would be applied as x1.2.
 	var docs := _real_docs()
 	docs["gates"]["effects"]["multiply"]["round"] = 0.3
-	docs["gates"]["effects"]["multiply"]["plain_max"] = 1.8
 	_assert_rejected(docs, "gates.json: effects.multiply.round: must divide 1")
+
+
+func test_templates_without_any_weight_are_rejected() -> void:
+	var docs := _real_docs()
+	for t: Dictionary in docs["gates"]["templates"]:
+		t["weight"] = 0
+	_assert_rejected(docs, "gates.json: templates: at least one template")
 
 
 func _real_docs() -> Dictionary:

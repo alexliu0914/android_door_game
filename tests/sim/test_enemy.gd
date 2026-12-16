@@ -46,26 +46,26 @@ func test_invincible_input_prevents_soldier_damage() -> void:
 	assert_eq(w.enemy_count, 1)
 
 
-func test_spawner_releases_batches_on_its_fixed_rhythm() -> void:
+func test_waves_release_their_enemies_on_the_level_schedule() -> void:
+	# P3-2 replaced P1's fixed-rhythm spawner: 3 waves from 1 s to the boss at 10 s, every 3 s,
+	# each of reference 90 x ttk 1 / dummy hp 30 = 3 enemies.
 	var w := (
 		SimTestKit
 		. world(
 			{
-				"battle.spawner.first_delay": 1.0,
-				"battle.spawner.interval": 2.0,
-				"battle.spawner.batch_size": 2,
-				"battle.spawner.max_batch": 9,
-				"battle.spawner.batch_growth_every": 2,
-				"battle.spawner.batch_growth": 1,
+				"levels.levels.0.duration": 10.0,
+				"levels.levels.0.waves.count": 3,
+				"levels.levels.0.waves.first_at": 1.0,
+				"levels.levels.0.waves.ttk": 1.0,
 				"units.units.0.damage": 0,
 			}
 		)
 	)
 	SimTestKit.run(w, SimTestKit.seconds(0.99))
 	assert_eq(w.enemies_spawned, 0)
-	# Batches at 1 s, 3 s, 5 s, 7 s with sizes 2, 2, 3, 3; stop at 7.1 s, before the next.
-	SimTestKit.run(w, SimTestKit.seconds(6.1))
-	assert_eq(w.enemies_spawned, 2 + 2 + 3 + 3)
+	# Waves at 1 s, 4 s and 7 s; stop at 7.1 s, before the boss.
+	SimTestKit.run(w, SimTestKit.seconds(6.1), SimTestKit.input(0.0, 0, true))
+	assert_eq(w.enemies_spawned, 3 + 3 + 3)
 
 
 func test_fast_small_enemy_cannot_step_through_a_soldier() -> void:

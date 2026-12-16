@@ -46,7 +46,8 @@ static func _check_object(
 	var fields := schema.get("fields", {}) as Dictionary
 	for key: String in fields:
 		if not object.has(key):
-			errors.append("%s: missing field '%s'" % [path, key])
+			if not (fields[key] as Dictionary).get("optional", false):
+				errors.append("%s: missing field '%s'" % [path, key])
 		else:
 			_check(object[key], fields[key] as Dictionary, _join(path, key), errors)
 	for key: Variant in object:

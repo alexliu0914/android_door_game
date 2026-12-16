@@ -27,8 +27,26 @@ static func button(text: String, size: int = FONT_SIZE) -> Button:
 
 ## Top inset in viewport pixels that keeps UI clear of notches and punch-hole cameras.
 static func safe_top(viewport: Viewport) -> int:
+	return int(_safe_insets(viewport).position.y)
+
+
+## Bottom inset in viewport pixels (gesture bar, rounded corners).
+static func safe_bottom(viewport: Viewport) -> int:
+	return int(_safe_insets(viewport).size.y)
+
+
+static func safe_left(viewport: Viewport) -> int:
+	return int(_safe_insets(viewport).position.x)
+
+
+## Insets of the display's safe area in viewport pixels: position holds left and top, size holds
+## right and bottom.
+static func _safe_insets(viewport: Viewport) -> Rect2:
 	var window_size := Vector2(DisplayServer.window_get_size())
-	if window_size.y <= 0.0:
-		return 0
+	if window_size.x <= 0.0 or window_size.y <= 0.0:
+		return Rect2()
 	var safe := Rect2(DisplayServer.get_display_safe_area())
-	return int(safe.position.y * viewport.get_visible_rect().size.y / window_size.y)
+	var screen := Vector2(DisplayServer.screen_get_size())
+	var k := viewport.get_visible_rect().size / window_size
+	var far := (screen - safe.end).max(Vector2.ZERO) if screen.x > 0.0 else Vector2.ZERO
+	return Rect2(safe.position * k, far * k)

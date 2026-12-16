@@ -10,7 +10,7 @@ const OVERLAP_EPSILON := 1e-5
 
 static func run(s: SimState) -> void:
 	var g := s.gates
-	var dz := s.battle.scroll_speed * SimState.DT
+	var dz := s.scroll_speed * SimState.DT
 	for i in g.count:
 		g.prev_z[i] = g.z[i]
 		g.z[i] += dz
@@ -35,6 +35,17 @@ static func feed(s: SimState, i: int, damage: float) -> void:
 		s.events.push(SimEventBuffer.Kind.GATE_GREW, _centre(g, i), g.z[i], g.value(i), g.effect[i])
 	if not g.can_grow(i):
 		g.damage[i] = 0.0
+
+
+## A sealed gate takes bullet damage; at 0 it breaks and from then on is an ordinary gate.
+static func damage_seal(s: SimState, i: int, amount: float, x: float, z: float) -> void:
+	var g := s.gates
+	g.seal_hp[i] = maxf(g.seal_hp[i] - amount, 0.0)
+	s.events.push(SimEventBuffer.Kind.OBJECT_HIT, x, z, amount, -1)
+	if g.seal_hp[i] <= 0.0:
+		s.events.push(
+			SimEventBuffer.Kind.SEAL_BROKEN, _centre(g, i), g.z[i], g.value(i), g.effect[i]
+		)
 
 
 static func _first_arrived(g: GateStore) -> int:
@@ -74,7 +85,7 @@ static func pick(s: SimState, row: int) -> int:
 static func _pick_by_reach(s: SimState, row: int) -> int:
 	var g := s.gates
 	var half := s.half_lane()
-	var reach := half - s.formation_extent
+	var reach := SquadSim.lane_limit(s)
 	var x := 0.0 if reach <= 0.0 else clampf(s.squad_x / reach, -1.0, 1.0) * half
 	# The gate under x: the one starting furthest right but not right of x. The leftmost gate starts
 	# at the lane's edge, so there always is one.
@@ -87,8 +98,9 @@ static func _pick_by_reach(s: SimState, row: int) -> int:
 
 static func _pick_by_overlap(s: SimState, row: int) -> int:
 	var g := s.gates
-	var lo := s.squad_x - s.formation_extent
-	var hi := s.squad_x + s.formation_extent
+	# Squeezed against a wall the formation ends at the lane edge (D23).
+	var lo := maxf(s.squad_x - s.formation_extent, -s.half_lane())
+	var hi := minf(s.squad_x + s.formation_extent, s.half_lane())
 	var chosen := -1
 	var best_overlap := -1.0
 	for i in g.count:
@@ -117,11 +129,16 @@ static func _beats(
 
 static func _apply(s: SimState, i: int) -> void:
 	var g := s.gates
+	if g.is_sealed(i):
+		s.events.push(
+			SimEventBuffer.Kind.GATE_SEALED_PASSED, _centre(g, i), g.z[i], g.value(i), g.effect[i]
+		)
+		return
 	# The float32 ladder stores x1.3 as 1.2999999523, and 30 soldiers x that floors to 38, so
 	# fractional values are snapped back to their step. COUNT is generated as whole soldiers, not
 	# in steps, so it is only rounded to the nearest soldier.
 	var value := g.value(i)
-	if g.effect[i] == GateEffect.Kind.COUNT:
+	if g.effect[i] in [GateEffect.Kind.COUNT, GateEffect.Kind.UNIT, GateEffect.Kind.DIVIDE]:
 		value = roundf(value)
 	else:
 		value = snappedf(value, s.registry.gates.effect_round[g.effect[i]])
@@ -131,6 +148,13 @@ static func _apply(s: SimState, i: int) -> void:
 				ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(value))
 			elif value < 0.0:
 				ArmyOps.remove_soldiers(s, roundi(-value))
+		GateEffect.Kind.UNIT:
+			ArmyOps.add_soldiers(s, g.unit[i], roundi(value))
+		GateEffect.Kind.DIVIDE:
+			if value < 0.0:
+				ArmyOps.divide(s, 1 - roundi(value))
+			else:
+				ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(value))
 		GateEffect.Kind.MULTIPLY:
 			ArmyOps.multiply(s, value)
 		var kind:

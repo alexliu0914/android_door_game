@@ -12,29 +12,62 @@ extends RefCounted
 ## dozen member arrays). _resolve then applies hits in order; a target already killed earlier in
 ## this step is looked up again with the slow _first_hit, which is rare.
 ##
-## Growth gates eat bullets (ARCHITECTURE.md 4.9): _find_targets also records, per projectile, the
-## eating gate its path reaches (only a handful exist, so the check is an inlined loop over a
-## short list that is empty most of the time). _resolve decides whether the gate or the enemy is
-## met first, after any re-lookup, so an enemy killed earlier in the step cannot shield the gate.
+## Some objects eat bullets (ARCHITECTURE.md 4.9, 4.10): growth gates, sealed gates, supply crates
+## and the boss. _find_eaters records, per projectile, the eater its path reaches (only a handful
+## exist, so the check is an inlined loop over a short list that is often empty). _resolve
+## decides whether the eater or the enemy is met first, after any re-lookup, so an enemy killed
+## earlier in the step cannot shield the eater.
+
+enum Eater { GROWTH, SEAL, CRATE, BOSS }
 
 
 static func run(s: SimState) -> void:
-	_collect_eating_gates(s)
+	_collect_eaters(s)
 	_sweep(s)
 	_find_targets(s)
-	_find_gates(s)
+	_find_eaters(s)
 	_resolve(s)
 
 
-## The growth gates that can still rise; a gate at its top level lets bullets through.
-static func _collect_eating_gates(s: SimState) -> void:
+## This step's eaters: growth gates that can still rise (one at its top lets bullets through),
+## sealed gates, unbroken crates and the boss.
+static func _collect_eaters(s: SimState) -> void:
 	var g := s.gates
 	var n := 0
+	var half := s.registry.gates.row_depth * 0.5
 	for i in g.count:
-		if g.can_grow(i):
-			s.eating_gates[n] = i
+		var kind := Eater.SEAL if g.is_sealed(i) else (Eater.GROWTH if g.can_grow(i) else -1)
+		if kind >= 0:
+			_set_eater(s, n, kind, i, Vector2(g.x_min[i], g.x_max[i]), g.z[i], half)
 			n += 1
-	s.eating_count = n
+	var c := s.crates
+	var crate_half_z := s.registry.obstacles.depth * 0.5
+	# Half a gap on each side: the gap keeps soldiers from slipping through a row, but bullets
+	# lined up with it would otherwise fly past the row those soldiers are about to hit.
+	var crate_pad := s.registry.obstacles.gap * 0.5
+	for i in c.count:
+		if c.hp[i] > 0.0:
+			var half_w := c.half_width[i] + crate_pad
+			var span := Vector2(c.x[i] - half_w, c.x[i] + half_w)
+			_set_eater(s, n, Eater.CRATE, i, span, c.z[i], crate_half_z)
+			n += 1
+	if BossSim.is_target(s):
+		var half_w := s.boss_def().width * 0.5
+		var span := Vector2(s.boss_x - half_w, s.boss_x + half_w)
+		_set_eater(s, n, Eater.BOSS, 0, span, s.boss_z, s.boss_def().depth * 0.5)
+		n += 1
+	s.eater_count = n
+
+
+static func _set_eater(
+	s: SimState, n: int, kind: int, index: int, span: Vector2, z: float, half_depth: float
+) -> void:
+	s.eater_kind[n] = kind
+	s.eater_index[n] = index
+	s.eater_x0[n] = span.x
+	s.eater_x1[n] = span.y
+	s.eater_front[n] = z + half_depth
+	s.eater_back[n] = z - half_depth
 
 
 ## Pass 1: each projectile's step segment end (the last step stops at the end of its range, so
@@ -123,43 +156,36 @@ static func _find_targets(s: SimState) -> void:
 		entry_out[i] = best
 
 
-## Pass 3: the eating gate whose z band each projectile's path crosses and that is met first
-## (largest z). Only a handful of gates exist and the list is usually empty.
-static func _find_gates(s: SimState) -> void:
+## Pass 3: the eater whose range each projectile's path crosses and that is met first (largest
+## z). Only a handful exist and the list is often empty.
+static func _find_eaters(s: SimState) -> void:
 	var p := s.projectiles
-	var gate_out := s.projectile_gate
-	var eating_n := s.eating_count
-	if eating_n == 0:
+	var out := s.projectile_gate
+	var n := s.eater_count
+	if n == 0:
 		for i in p.count:
-			gate_out[i] = -1
+			out[i] = -1
 		return
 	var px := p.pos_x
 	var pz := p.pos_z
 	var to_z := s.projectile_to_z
-	var eating := s.eating_gates
-	var gx0 := s.gates.x_min
-	var gx1 := s.gates.x_max
-	var gz := s.gates.z
-	var gate_half := s.registry.gates.row_depth * 0.5
+	var x0 := s.eater_x0
+	var x1 := s.eater_x1
+	var front := s.eater_front
+	var back := s.eater_back
 	for i in p.count:
 		var x := px[i]
 		var z := pz[i]
 		var new_z := to_z[i]
-		var gate := -1
-		var gate_entry := -INF
-		for k in eating_n:
-			var j := eating[k]
-			if (
-				x >= gx0[j]
-				and x <= gx1[j]
-				and z >= gz[j] - gate_half
-				and new_z <= gz[j] + gate_half
-			):
-				var entry := minf(z, gz[j] + gate_half)
-				if entry > gate_entry:
-					gate_entry = entry
-					gate = j
-		gate_out[i] = gate
+		var found := -1
+		var found_entry := -INF
+		for k in n:
+			if x >= x0[k] and x <= x1[k] and z >= back[k] and new_z <= front[k]:
+				var entry := minf(z, front[k])
+				if entry > found_entry:
+					found_entry = entry
+					found = k
+		out[i] = found
 
 
 static func _resolve(s: SimState) -> void:
@@ -169,11 +195,10 @@ static func _resolve(s: SimState) -> void:
 	var ppx := p.prev_x
 	var ppz := p.prev_z
 	var travel := p.travel_left
+	var drift := p.drift
 	var targets := s.projectile_target
 	var ehp := s.enemies.hp
 	var dt := SimState.DT
-	var gates := s.gates
-	var gate_half := s.registry.gates.row_depth * 0.5
 	# Backwards, so swap-remove only moves projectiles that were already resolved.
 	var i := p.count - 1
 	while i >= 0:
@@ -185,9 +210,9 @@ static func _resolve(s: SimState) -> void:
 		var target := targets[i]
 		if target >= 0 and ehp[target] <= 0.0:
 			target = _first_hit(s, i, x, z, z - minf(step, travel[i]), p.radius[i])
-		var gate := s.projectile_gate[i]
-		if gate >= 0 and gates.can_grow(gate) and _gate_first(s, gate, target, i, z, gate_half):
-			GateSim.feed(s, gate, p.damage[i])
+		var eater := s.projectile_gate[i]
+		if eater >= 0 and _eater_alive(s, eater) and _eater_first(s, eater, target, i, z):
+			_feed(s, eater, p.damage[i], x, minf(z, s.eater_front[eater]))
 			p.remove(i)
 		elif target >= 0:
 			_hit(s, target, p.damage[i])
@@ -196,18 +221,45 @@ static func _resolve(s: SimState) -> void:
 			p.remove(i)
 		else:
 			pz[i] = z - step
+			# A fan pellet drifts sideways; this step's hit test used its x at the step's start.
+			px[i] = x + drift[i] * step
 			travel[i] -= step
 		i -= 1
 
 
-## Whether projectile i, at z, meets the gate before the enemy `target` (-1 for none). The
-## larger z is met first; a tie goes to the gate.
-static func _gate_first(
-	s: SimState, gate: int, target: int, i: int, z: float, gate_half: float
-) -> bool:
+## Whether projectile i, at z, meets eater k before the enemy `target` (-1 for none). The larger
+## z is met first; a tie goes to the eater.
+static func _eater_first(s: SimState, k: int, target: int, i: int, z: float) -> bool:
 	if target < 0:
 		return true
-	return minf(z, s.gates.z[gate] + gate_half) >= s.projectile_entry[i]
+	return minf(z, s.eater_front[k]) >= s.projectile_entry[i]
+
+
+## An eater fed earlier this step may be full (growth gate at its top) or broken by now.
+static func _eater_alive(s: SimState, k: int) -> bool:
+	var index := s.eater_index[k]
+	match s.eater_kind[k]:
+		Eater.GROWTH:
+			return s.gates.can_grow(index)
+		Eater.SEAL:
+			return s.gates.is_sealed(index)
+		Eater.CRATE:
+			return s.crates.hp[index] > 0.0
+		_:
+			return BossSim.is_target(s)
+
+
+static func _feed(s: SimState, k: int, damage: float, x: float, z: float) -> void:
+	var index := s.eater_index[k]
+	match s.eater_kind[k]:
+		Eater.GROWTH:
+			GateSim.feed(s, index, damage)
+		Eater.SEAL:
+			GateSim.damage_seal(s, index, damage, x, z)
+		Eater.CRATE:
+			CrateSim.damage(s, index, damage, x, z)
+		_:
+			BossSim.damage(s, damage, x, z)
 
 
 ## The z a projectile moving from z_from to z_to (z_to <= z_from) has reached when it first
