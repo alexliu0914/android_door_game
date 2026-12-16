@@ -23,6 +23,8 @@ const BULLETS_SHOWN := 220
 const BULLET_OPACITY := 0.55
 ## A barrel blast jolts the camera lightly; the boss's charge is the heavy one.
 const EXPLOSION_SHAKE := 0.4
+## A jump's landing: a light jolt, lighter than a charge that hits (P4-A).
+const LANDING_SHAKE := 0.55
 ## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
 ## the army.
 const BIG_GAIN_SOLDIERS := 20.0
@@ -232,9 +234,13 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 			_vfx.crate_burst(x, z, CrateSlot.COLORS.get(ival, Color.WHITE))
 			_sfx.play(SfxPlayer.OneShot.CRATE)
 			Haptics.vibrate(Haptics.BREAK)
-		SimEventBuffer.Kind.BOSS_TELEGRAPH:
-			_boss.telegraph_started(value)
+		SimEventBuffer.Kind.BOSS_TELEGRAPH, SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH:
 			_sfx.play(SfxPlayer.OneShot.WARNING)
+		SimEventBuffer.Kind.BOSS_JUMP_LANDED:
+			_vfx.shockwave(x, z, _world.boss.jump_radius if _world != null else 2.0)
+			_sfx.play(SfxPlayer.OneShot.BOOM)
+			_camera.shake(LANDING_SHAKE)
+			Haptics.vibrate(Haptics.CHARGE_HIT if value > 0.0 else Haptics.BREAK)
 		SimEventBuffer.Kind.BOSS_CHARGE_HIT:
 			_sfx.play(SfxPlayer.OneShot.BOOM)
 			_camera.shake(0.8 if value > 0.0 else 0.3)

@@ -47,7 +47,7 @@ func test_the_boss_body_is_drawn_between_its_last_two_positions() -> void:
 	SimTestKit.run(w, 10)
 	view.render(w, 0.5)
 	assert_true(view.body.visible)
-	assert_almost_eq(view.body.position.z, (w.boss.prev_z + w.boss.z) * 0.5, 1e-5)
+	assert_almost_eq(view.rig.position.z, (w.boss.prev_z + w.boss.z) * 0.5, 1e-5)
 	assert_eq(view.name_label.text, w.boss.label)
 
 
@@ -183,8 +183,9 @@ func test_boss_crates_and_seals_add_no_nodes_during_play() -> void:
 	var telegraph := func() -> bool: return app.world().boss.state == BossSim.State.TELEGRAPH
 	await wait_until(telegraph, 20.0)
 	assert_true(app.world().boss.active)
-	assert_true((app.get_node("BattleView/Boss") as BossView).strip.visible)
-	assert_eq(_count_nodes(app), nodes_before, "the boss and its strip were there all along")
+	var boss_view := app.get_node("BattleView/Boss") as BossView
+	assert_true(boss_view.strip.visible or boss_view.marks.circle.visible, "a warning is shown")
+	assert_eq(_count_nodes(app), nodes_before, "the boss and its marks were there all along")
 
 
 func _count_nodes(node: Node) -> int:

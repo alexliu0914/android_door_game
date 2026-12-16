@@ -12,6 +12,10 @@ var spawn_gate_row: bool = false
 var skip_to_boss: bool = false
 ## Debug command: soldiers take no damage during this step.
 var invincible: bool = false
+## Debug commands (P4-A): force the boss's next attacks (BossAttack.Force), and keep it from
+## approaching or strafing between attacks.
+var boss_attack: int = 0
+var boss_hold: bool = false
 
 
 func clear_commands() -> void:

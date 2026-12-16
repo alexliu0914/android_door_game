@@ -33,12 +33,14 @@ static func play(
 	var limit := roundi(max_seconds / SimWorld.DT)
 	var army := {}
 	var stats := BotStats.new()
+	var boss_stats := BossStats.new(registry)
 	while world.step_index < limit and _running(world):
 		bot.decide(world, input)
 		stats.before_step(world)
 		world.step(input)
 		events = world.drain_events(events)
 		stats.after_step(world, events)
+		boss_stats.after_step(world, events)
 		for t in SNAPSHOTS:
 			if world.step_index == roundi(t / SimWorld.DT):
 				army["soldiers_%d" % t] = world.soldier_total
@@ -62,6 +64,7 @@ static func play(
 		result["soldiers_%d" % t] = army.get("soldiers_%d" % t, 0)
 		result["tier_%d" % t] = army.get("tier_%d" % t, world.weapon_tier)
 	stats.add_to(result, world)
+	boss_stats.add_to(result, world)
 	return result
 
 

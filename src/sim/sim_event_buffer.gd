@@ -23,6 +23,9 @@ enum Kind {
 	BOSS_PHASE_CHANGED,
 	EXPLOSION,
 	SPIKE_HIT,
+	BOSS_JUMP_TELEGRAPH,
+	BOSS_JUMP_LANDED,
+	BOSS_ATTACK_CANCELLED,
 }
 
 const CAPACITY := 4096
@@ -40,12 +43,15 @@ var z := PackedFloat32Array()
 ## value. CRATE_BROKEN: the reward amount. BOSS_TELEGRAPH (x = where the charge will run): warning
 ## seconds. BOSS_CHARGE_HIT (x = the charge's line): soldiers knocked out. EXPLOSION: blast
 ## radius. SPIKE_HIT (x, z = the trap's centre): soldiers it felled this step.
+## BOSS_JUMP_TELEGRAPH (x, z = where it will land): warning seconds. BOSS_JUMP_LANDED (x, z = where
+## it landed): soldiers knocked out. BOSS_ATTACK_CANCELLED (x, z = the boss): 0.
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED, SOLDIER_LANDED: type_id.
 ## RUN_ENDED: final SimWorld.Phase.
 ## GATE_PASSED, GATE_GREW, SEAL_BROKEN, GATE_SEALED_PASSED: GateEffect.Kind. SHOT_FIRED: the
-## firing unit's type_id. CRATE_BROKEN: CrateReward.Kind. BOSS_TELEGRAPH, BOSS_PHASE_CHANGED: the
-## boss phase (0-based). OBJECT_HIT: -1.
+## firing unit's type_id. CRATE_BROKEN: CrateReward.Kind. BOSS_TELEGRAPH, BOSS_PHASE_CHANGED,
+## BOSS_CHARGE_HIT, BOSS_JUMP_TELEGRAPH, BOSS_JUMP_LANDED: the boss phase (0-based). OBJECT_HIT,
+## BOSS_ATTACK_CANCELLED: -1.
 var ival := PackedInt32Array()
 
 

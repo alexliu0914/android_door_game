@@ -41,7 +41,7 @@ func test_the_boss_appears_with_the_fight() -> void:
 
 func test_it_walks_to_its_home_and_rests() -> void:
 	var w := _boss_world()
-	var steps := _until_state(w, BOSS_STATE.IDLE)
+	var steps := _until_state(w, BOSS_STATE.REST)
 	# 20 m at 10 m/s.
 	assert_almost_eq(steps / 60.0, 2.0, 0.1)
 	assert_almost_eq(w.boss.z, -10.0, 1e-4)
@@ -64,7 +64,7 @@ func test_every_charge_is_warned_at_the_squad_for_long_enough() -> void:
 
 func test_a_charge_takes_at_most_a_quarter_of_the_field_front_first() -> void:
 	var w := _boss_world(11)
-	_until_state(w, BOSS_STATE.RETURN)
+	_until_state(w, BOSS_STATE.RECOVER)
 	var ev := SimTestKit.drain(w)
 	var i := _find(ev, SimEventBuffer.Kind.BOSS_CHARGE_HIT)
 	assert_gte(i, 0)
@@ -75,7 +75,7 @@ func test_a_charge_takes_at_most_a_quarter_of_the_field_front_first() -> void:
 func test_a_charge_takes_at_least_one_soldier_from_a_small_army() -> void:
 	# Otherwise a squad too small to lose a quarter and too weak to hurt the boss fights forever.
 	var w := _boss_world(1)
-	_until_state(w, BOSS_STATE.RETURN)
+	_until_state(w, BOSS_STATE.RECOVER)
 	assert_eq(w.soldier_total, 1)
 
 
@@ -85,27 +85,32 @@ func test_leaving_the_warned_strip_avoids_the_charge() -> void:
 	# The strip is 2 m wide around the squad; step 4 m aside within the warning.
 	var dodge := SimTestKit.input(4.0 / 30.0)
 	SimTestKit.run(w, 30, dodge)
-	_until_state(w, BOSS_STATE.RETURN)
+	_until_state(w, BOSS_STATE.RECOVER)
 	assert_eq(w.soldier_total, 4)
 
 
 func test_invincible_soldiers_shrug_off_a_charge() -> void:
 	var w := _boss_world(11)
-	_until_state(w, BOSS_STATE.RETURN, SimTestKit.input(0.0, 0, true))
+	_until_state(w, BOSS_STATE.RECOVER, SimTestKit.input(0.0, 0, true))
 	assert_eq(w.soldier_total, 12)
 
 
-func test_after_a_charge_it_returns_home_and_rests_again() -> void:
+func test_after_a_charge_it_walks_home_while_it_rests() -> void:
+	# P4-A: a boss without a motion block rests from the end of its recovery and walks home during
+	# the rest (10 m/s over 11 m, well inside the 2 s rest), then warns from home.
 	var w := _boss_world()
 	var guarded := SimTestKit.input(0.0, 0, true)
-	_until_state(w, BOSS_STATE.RETURN, guarded)
-	_until_state(w, BOSS_STATE.IDLE, guarded)
-	assert_almost_eq(w.boss.z, -10.0, 1e-4)
+	_until_state(w, BOSS_STATE.RECOVER, guarded)
+	_until_state(w, BOSS_STATE.REST, guarded)
+	# Its rest starts the step after the charge ended, already one 10 m/s step on the way home.
+	assert_almost_eq(w.boss.z, 1.0 - 10.0 / 60.0, 1e-4, "rests from where the charge ended")
+	_until_state(w, BOSS_STATE.TELEGRAPH, guarded)
+	assert_almost_eq(w.boss.z, -10.0, 1e-4, "back home before the next warning")
 
 
 func test_bullets_hit_the_boss() -> void:
 	var w := _boss_world(0, {"units.units.0.damage": 10, "units.units.0.range": 30.0})
-	_until_state(w, BOSS_STATE.IDLE)
+	_until_state(w, BOSS_STATE.REST)
 	var hp := w.boss.hp
 	SimTestKit.run(w, SimTestKit.seconds(1.0))
 	assert_lt(w.boss.hp, hp)
@@ -178,7 +183,9 @@ func test_an_attack_under_way_keeps_the_phase_it_was_warned_in() -> void:
 
 ## Seconds of the next rest and of the warning that follows it.
 func _next_rest_and_warning(w: SimWorld, input: SimInput) -> Vector2:
-	_until_state(w, BOSS_STATE.IDLE, input, 4000)
+	# A whole rest: from the end of an attack, not from wherever a rest already is.
+	_until_state(w, BOSS_STATE.RECOVER, input, 4000)
+	_until_state(w, BOSS_STATE.REST, input, 4000)
 	SimTestKit.drain(w)
 	var rest := _until_state(w, BOSS_STATE.TELEGRAPH, input) / 60.0
 	var ev := SimTestKit.drain(w)

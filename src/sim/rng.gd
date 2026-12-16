@@ -3,9 +3,9 @@ extends RefCounted
 ## The only source of gameplay randomness (CLAUDE.md rule 4). One generator per purpose, so a
 ## system that draws more or fewer numbers does not shift any other system's results.
 
-enum Stream { SPAWN, ENEMY, GATE, CRIT, SCHEDULE }
+enum Stream { SPAWN, ENEMY, GATE, CRIT, SCHEDULE, BOSS }
 
-const STREAM_COUNT := 5
+const STREAM_COUNT := 6
 # SplitMix64 constants written as signed 64-bit values (GDScript ints are signed).
 const GOLDEN := -7046029254386353131
 const MIX_A := -4658895280553007687

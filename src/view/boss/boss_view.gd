@@ -6,7 +6,9 @@ extends Node3D
 ## charge, a translucent red strip marks the warned lane from the boss to past the squad; it
 ## pulses faster and brightens as the warning runs out. D24: drawn bigger than its hit box with a
 ## head and glowing eyes, it reddens while it winds up a charge, bright edges mark the strip, and
-## each hit squashes it a little.
+## each hit squashes it a little. P4-A: the body is posed by BossPose (stomping, leaning into a
+## strafe, pressing down before a charge, crouching and arcing through a jump) on a rig node,
+## and BossMarks draws its shadow and a jump's landing circle. Warnings draw over the bullets.
 
 const HEIGHT := 3.4
 ## How much wider the body is drawn than the hit box the sim uses.
@@ -29,8 +31,10 @@ const FLASH_COLOR := Color(1.0, 1.0, 1.0)
 const HIT_FLASH_SECONDS := 0.05
 const BIG_FLASH_SECONDS := 0.18
 
+var rig: Node3D
 var body: MeshInstance3D
 var strip: MeshInstance3D
+var marks: BossMarks
 var name_label: Label3D
 var head: MeshInstance3D
 var eyes: Array[MeshInstance3D] = []
@@ -42,26 +46,31 @@ var _flash_left: float = 0.0
 var _flash_length: float = HIT_FLASH_SECONDS
 var _shown_flash: float = -1.0
 var _clock: float = 0.0
-var _warn_total: float = 1.0
 var _shown_label: String = ""
 var _eye_material: StandardMaterial3D
 var _punch_left: float = 0.0
 var _warn_urgency: float = 0.0
+var _pulse: float = 0.0
 
 
 func _ready() -> void:
 	_body_material = StandardMaterial3D.new()
 	_body_material.albedo_color = BODY_COLOR
+	rig = Node3D.new()
+	add_child(rig)
 	body = MeshInstance3D.new()
 	body.mesh = BoxMesh.new()
 	body.material_override = _body_material
 	body.visible = false
-	add_child(body)
+	rig.add_child(body)
+	marks = BossMarks.new()
+	add_child(marks)
 	_strip_material = StandardMaterial3D.new()
 	_strip_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_strip_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_strip_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_strip_material.albedo_color = STRIP_COLOR
+	_strip_material.render_priority = BossMarks.PRIORITY
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
 	strip = MeshInstance3D.new()
@@ -88,7 +97,7 @@ func _make_head() -> void:
 	head.mesh = BoxMesh.new()
 	head.material_override = _body_material
 	head.visible = false
-	add_child(head)
+	rig.add_child(head)
 	_eye_material = StandardMaterial3D.new()
 	_eye_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_eye_material.albedo_color = EYE_COLOR
@@ -97,12 +106,13 @@ func _make_head() -> void:
 		eye.mesh = BoxMesh.new()
 		eye.material_override = _eye_material
 		eye.visible = false
-		add_child(eye)
+		rig.add_child(eye)
 		eyes.append(eye)
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	edge_material.albedo_color = EDGE_COLOR
+	edge_material.render_priority = BossMarks.PRIORITY
 	for k in 2:
 		var edge := MeshInstance3D.new()
 		edge.mesh = BoxMesh.new()
@@ -124,35 +134,38 @@ func render(w: SimWorld, alpha: float) -> void:
 		strip.visible = false
 		for edge in edges:
 			edge.visible = false
+		marks.render(boss, 0.0, 0.0, 0.0, 0.0, 0.0)
 		return
 	var x := lerpf(boss.prev_x, boss.x, alpha)
 	var z := lerpf(boss.prev_z, boss.z, alpha)
-	var squash := 1.0 - PUNCH_SQUASH * (_punch_left / PUNCH_SECONDS)
-	var height := HEIGHT * squash
+	var speed := Vector2(boss.x - boss.prev_x, boss.z - boss.prev_z).length() / SimWorld.DT
+	var pose := BossPose.of(boss, speed, _clock)
+	_warn_urgency = pose.urgency
+	var squash := pose.squash + PUNCH_SQUASH * (_punch_left / PUNCH_SECONDS)
+	rig.position = Vector3(x, pose.lift, z)
+	rig.rotation = Vector3(pose.pitch, 0.0, pose.roll)
+	rig.scale = Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5)
 	var width := boss.width * DRAW_WIDEN
-	body.scale = Vector3(width, height, boss.depth)
-	body.position = Vector3(x, height * 0.5, z)
-	_place_head(x, z, width, height, boss.depth)
+	body.scale = Vector3(width, HEIGHT, boss.depth)
+	body.position = Vector3(0.0, HEIGHT * 0.5, 0.0)
+	_place_head(width, HEIGHT, boss.depth)
 	if boss.label != _shown_label:
 		_shown_label = boss.label
 		name_label.text = _shown_label
-	name_label.position = Vector3(x, height * (1.0 + HEAD_SIZE.y) + 0.6, z)
+	var top := HEIGHT * (1.0 - squash) * (1.0 + HEAD_SIZE.y)
+	name_label.position = Vector3(x, pose.lift + top + 0.6, z)
 	_render_strip(boss, z)
+	marks.render(boss, x, z, pose.lift, pose.urgency, _pulse)
 
 
-func _place_head(x: float, z: float, width: float, height: float, depth: float) -> void:
+func _place_head(width: float, height: float, depth: float) -> void:
 	var size := Vector3(width, height, depth) * HEAD_SIZE
 	head.scale = size
-	head.position = Vector3(x, height + size.y * 0.5, z)
-	var front := z + depth * 0.5
+	head.position = Vector3(0.0, height + size.y * 0.5, 0.0)
+	var front := depth * 0.5
 	for k in 2:
 		eyes[k].scale = Vector3(width * 0.12, height * 0.06, 0.05)
-		eyes[k].position = Vector3(x + width * (0.18 if k == 0 else -0.18), height * 0.82, front)
-
-
-## A new warning of `seconds`; the strip's pulse speeds up over that time.
-func telegraph_started(seconds: float) -> void:
-	_warn_total = maxf(seconds, 0.01)
+		eyes[k].position = Vector3(width * (0.18 if k == 0 else -0.18), height * 0.82, front)
 
 
 ## A bullet hit at (x, z): flash the body if it hit the boss rather than something else.
@@ -186,23 +199,21 @@ func tick(delta: float) -> void:
 
 
 func _render_strip(boss: BossReadout, boss_z: float) -> void:
-	strip.visible = boss.state == BossSim.State.TELEGRAPH
+	var charging := boss.attack_kind == BossAttack.Kind.CHARGE
+	strip.visible = boss.state == BossSim.State.TELEGRAPH and charging
 	for edge in edges:
 		edge.visible = strip.visible
+	_pulse = 0.5 + 0.5 * sin(_clock * TAU * lerpf(2.0, 8.0, _warn_urgency))
 	if not strip.visible:
-		_warn_urgency = 0.0
 		return
 	var front := boss_z + boss.depth * 0.5
 	var length := maxf(STRIP_REAR_Z - front, 0.1)
 	strip.scale = Vector3(boss.strip_width, 1.0, length)
 	strip.position = Vector3(boss.target_x, 0.03, front + length * 0.5)
-	var urgency := 1.0 - clampf(boss.telegraph_left / _warn_total, 0.0, 1.0)
-	_warn_urgency = urgency
 	for k in 2:
 		var side := -1.0 if k == 0 else 1.0
 		edges[k].scale = Vector3(EDGE_WIDTH, 0.02, length)
 		var edge_x := boss.target_x + side * boss.strip_width * 0.5
 		edges[k].position = Vector3(edge_x, 0.05, front + length * 0.5)
-	var pulse := 0.5 + 0.5 * sin(_clock * TAU * lerpf(2.0, 8.0, urgency))
-	var a := lerpf(STRIP_ALPHA_MIN, STRIP_ALPHA_MAX, maxf(urgency, pulse * 0.6))
+	var a := lerpf(STRIP_ALPHA_MIN, STRIP_ALPHA_MAX, maxf(_warn_urgency, _pulse * 0.6))
 	_strip_material.albedo_color = Color(STRIP_COLOR, a)

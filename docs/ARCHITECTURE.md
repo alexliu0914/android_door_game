@@ -271,6 +271,7 @@ P1 的實作（`src/sim/sim_event_buffer.gd`）：
 P1 的實作：`SimRng` 有 `SPAWN`、`ENEMY`、`GATE`、`CRIT` 四個串流，每個串流的種子由 run seed 與串流編號
 經 SplitMix64 混合而得。P1 只用到 `SPAWN`（生成位置）。各串流的內部狀態納入 `state_hash()`。
 D24 加第五個串流 `SCHEDULE`（遭遇排程，開局一次抽完，見 4.12）。
+P4-A 加第六個串流 `BOSS`（Boss 的攻擊選擇與移動目標，只在 Boss 戰抽，見 4.13）；既有串流的種子不變。
 
 ### 4.8 確定性的邊界
 
@@ -635,6 +636,71 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
 - 狂暴：`enrage.after` 秒後休息與預警逐步縮短，另外預警帶寬度在 `enrage.ramp` 秒內從各階段的 `strip_width` 加寬到 `enrage.strip_width`。
   加寬到整條跑道時無法閃避，小軍團不會靠一直閃避磨上好幾分鐘；勝敗定義不變（全滅才算輸）。
 
+### 4.13 P4-A：Boss 行為（移動與攻擊兩條狀態機，D25）
+
+P3 的 Boss 只會站在 `home_z` 往前衝撞。P4-A 把 `BossSim` 拆成三個無狀態的模組，狀態仍全部在 `SimState`：
+
+| 模組 | 職責 |
+| --- | --- |
+| `BossSim` | 入口：生成、每步呼叫移動與攻擊、受傷、換階段、死亡時取消攻擊 |
+| `BossMotion` | 移動狀態機：進場、逼近、橫移、停留；只在攻擊層休息（`REST`）時移動 Boss |
+| `BossAttack` | 攻擊狀態機：選擇、預警、執行（衝撞或跳躍）、恢復 |
+| `BossStrike` | 落地那一步的命中結算（衝撞的帶、跳躍的圓），兩種攻擊共用上限與「至少 1 人」的規則 |
+
+**移動（`boss_move`：`ENTER`、`WALK`、`HOLD`）**
+
+- `ENTER`：與 P3 相同，以 `enter_speed` 走到 `home_z`；到達後攻擊層開始第一次休息（`first_cooldown`）。
+- `WALK`：朝一個目標點 `(boss_goal_x, boss_goal_z)` 移動。
+  - z：往前以該階段的 `approach_speed`，往後以 `return_speed`。目標 z 由「與軍團前緣的距離」`boss_gap` 決定：
+    `goal_z = 軍團前緣 − boss_gap − depth ÷ 2`，軍團前緣是場上存活士兵的最小 z（不大於 0）。`boss_gap` 不小於 `motion.near_gap`，
+    所以移動本身永遠碰不到軍團，也沒有接觸傷害。
+  - x：速度 `boss_vx` 以 `motion.strafe_accel` 加減速、最大為該階段的 `strafe_speed`，在剩餘距離內剛好停下（`v² ≤ 2ad`），不瞬移。
+    目標 x 限制在 `±(半跑道 − width ÷ 2)`，身體不出跑道。
+- `HOLD`：到達目標後停 `[hold_min, hold_max]` 秒，之後選下一段：x 抽一個與目前位置相距至少 `strafe_min_move` 的新位置；
+  若 `boss_gap > near_gap`，`boss_gap` 再縮短 `[step_min, step_max]`（逐步逼近，不小於 `near_gap`）。
+- 攻擊結束（`RECOVER` 結束）後，`boss_gap` 抽一個 `[retreat_min, retreat_max]` 的「中距離」，Boss 往後退到那裡而不是退回 `home_z`，
+  再從那裡繼續逼近；所以不是固定的前進後退循環。
+- 沒有 `motion` 區塊的 Boss 不橫移也不逼近，攻擊後走回 `home_z`（測試資料用它驗證攻擊本身）。
+
+**攻擊（`boss_state`：`ENTER`、`REST`、`TELEGRAPH`、`CHARGE`、`JUMP`、`RECOVER`）**
+
+| 狀態 | 行為 |
+| --- | --- |
+| `REST` | 計時 `boss_timer`（第一次 `first_cooldown`，之後 `rest_seconds`）；移動層照常運作。計時到就選攻擊並進 `TELEGRAPH` |
+| `TELEGRAPH` | 預警開始時**一次鎖定**：種類 `boss_attack_kind`、階段 `boss_attack_phase`、目標 `boss_target_x`／`boss_target_z`、範圍 `boss_strip`（衝撞帶寬或跳躍半徑）、命中上限 `boss_hit_ratio`、預警長度 `boss_warn_total`。之後換階段、進狂暴都不改這些值。衝撞的預警期間 Boss 橫移到目標 x（P3 行為）；跳躍的預警期間 Boss 原地下蹲 |
+| `CHARGE` | P3 行為：往 +z 衝，前緣越過軍團前緣（z = 0）的那一步結算一次，衝到 `charge_end_z` 後進 `RECOVER`。起跑線鎖在 `boss_target_z`（離軍團前緣至少 `near_gap`；沒有 `motion` 的 Boss 是 `home_z`），預警期間 Boss 一併退到起跑線：休息可能在 Boss 還沒從軍團退出時就結束（Debug 的「不移動」時一定如此），否則衝撞不會越過前緣 |
+| `JUMP` | 從起跳點沿直線（地面投影）在 `jump.airtime` 秒內移到 `(boss_target_x, boss_target_z)`；`boss_jump_t` 是已飛行秒數，高度只在畫面計算。到達的那一步結算一次並進 `RECOVER` |
+| `RECOVER` | 停 `recover` 秒（衝撞讀 `phases[k].recover`，跳躍讀 `jump.phases[k].recover`），之後回到 `REST`，移動層選中距離 |
+
+- **選擇**（`BossAttack.choose`，`BOSS` 串流）：
+  - 第一次攻擊的種類由 `BOSS` 串流抽。
+  - 之後不連續兩次同種（只有兩種攻擊，所以是交替），前兩次一定有衝撞與跳躍。
+  - 完全狂暴（`enrage_level = 1`，即 `enrage.after + enrage.ramp` 秒後）只用衝撞（全跑道寬的預警帶，P3 的終局壓力）。
+    狂暴漸進期間仍交替：衝撞照 P3 漸進加寬，跳躍半徑不變、預警照衝撞的規則縮短但不小於 0.8 秒。
+  - 沒有 `jump` 區塊的 Boss 只衝撞。Debug 的 `SimInput.boss_attack`（`AUTO`、`CHARGE`、`JUMP`）可強制種類，`SimInput.boss_hold` 讓移動層不動；
+    兩者都經過輸入，所以不破壞確定性。強制跳躍在完全狂暴時仍跳躍。
+- **跳躍落點**：預警開始時的軍團中心 `squad_x`，限制在 `±(半跑道 − width ÷ 2)`；`boss_target_z = 軍團前緣 + jump.reach`。
+- **跳躍結算**：場上與落點距離 `≤ radius + 士兵半徑` 的士兵，由近到遠（同距離依索引）最多 `floor(場上人數 × hit_ratio)` 名，
+  但圈內有人時至少 1 名（與衝撞相同的終局保護）。圈外的士兵不受影響。只在落地那一步判定一次。
+- **受擊**：Boss 在任何狀態都可被命中，命中範圍是 `boss_x`、`boss_z`（跳躍時是地面投影）加上寬深，沒有無敵時間。
+- **死亡**：`BossSim.damage` 把血量打到 0 的那一步，若有預警或執行中的攻擊，狀態改回 `REST` 並送出 `BOSS_ATTACK_CANCELLED`；
+  `CleanupSim` 照舊判 `WON`。因為 Boss 在 `ProjectileSim` 之前執行，死亡那一步之後不會再結算任何攻擊。
+
+**新增狀態（`SimState`，全部納入 `state_hash()`）**：`boss_move`、`boss_move_timer`、`boss_goal_x`、`boss_goal_z`、`boss_gap`、`boss_vx`、
+`boss_attack_kind`（也是下一次選擇時的「上一次」）、`boss_target_z`、`boss_hit_ratio`、`boss_warn_total`、`boss_from_x`、`boss_from_z`、`boss_jump_t`、
+`boss_debug_attack`、`boss_debug_hold`。`SimRng.Stream.BOSS` 的狀態也納入。
+
+**新事件**：`BOSS_JUMP_TELEGRAPH`（x, z = 落點；value = 預警秒數；ival = 階段）、`BOSS_JUMP_LANDED`（x, z = 落點；value = 倒下人數；ival = 階段）、
+`BOSS_ATTACK_CANCELLED`（x, z = Boss 位置）。衝撞沿用 `BOSS_TELEGRAPH`、`BOSS_CHARGE_HIT`。
+
+**`BossReadout` 新增**：`attack_kind`、`attacking`、`move_state`、`target_z`、`jump_radius`、`attack_hit_ratio`、`telegraph_total`、
+`jump_progress`（0～1）、`recover_left`、`vx`、`gap`（攻擊之間與軍團前緣的距離）。
+
+**資料（`bosses.json`，`BossDef`）**：`phases[k].recover`（衝撞後的恢復秒數）、`motion`（`near_gap`、`step_min`／`step_max`、
+`retreat_min`／`retreat_max`、`strafe_min_move`、`strafe_accel`、`hold_min`／`hold_max`、`phases[k]` 的 `approach_speed`、`strafe_speed`）、
+`jump`（`reach`、`phases[k]` 的 `telegraph`、`radius`、`hit_ratio`、`airtime`、`recover`）。`motion`、`jump` 可省略；
+`LevelRules` 檢查兩者的 `phases` 數量等於 Boss 的階段數、各範圍的最小值不大於最大值、`near_gap ≤ retreat_min`。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
@@ -688,7 +754,7 @@ P1 的實作：
 | 擊殺粒子 | `src/view/vfx/kill_particles.gd` | 24 個 `CPUParticles3D` 的物件池，輪流使用；每幀最多 8 次爆散 |
 | 音效 | `src/view/audio/sfx_bank.gd`、`sfx_player.gd` | 佔位音效在啟動時用程式合成；播放器是物件池。槍聲最多每 0.07 秒一聲；同一幀的擊殺合併成一聲，音高隨數量上升 |
 | HUD 與面板 | `src/ui/hud/`、`src/ui/result/`（P1 為 `fail_panel.gd`，P3 改為 `result_panel.gd`） | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、結算畫面 |
-| Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關 |
+| Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關。P4-A 加「Boss：自動／只衝撞／只跳躍」與「Boss 攻擊之間不移動」，經 `SimInput.boss_attack`、`boss_hold` 傳入 |
 
 P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改模擬狀態）：
 
@@ -712,6 +778,7 @@ P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `
 | 傷害數字 | `src/view/vfx/damage_numbers.gd` | 固定 24 個 `Label3D`（只有數字）。`ENEMY_HIT`、`OBJECT_HIT` 先在每幀依 1.5 × 3 m 的格子加總（每次命中 O(1)），每格再併入 0.3 秒內、位置相近的數字，否則取空的標籤；每幀最多新增 6 個，其餘丟棄，每個標籤每幀最多改一次文字。高於近期一般數值 3 倍的為金色放大。可由設定關閉 |
 | 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
 | 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
+| Boss 的姿勢與地面標記（P4-A） | `src/view/boss/boss_pose.gd`、`boss_marks.gd` | `BossPose.of(readout)` 只由 readout 算出抬升、壓扁與傾斜（踏步、橫移傾斜、衝撞下壓前傾、跳躍下蹲、拋物線高度 4.5 m、恢復下沉），`BossView` 套在 `rig` 節點上。`BossMarks` 畫陰影（隨高度縮小變淡）與跳躍的圓形預警（半透明圓、亮邊、隨預警填滿的內圈；邊框與淡紅色另以 `no_depth_test` 疊在士兵之上，大型軍團站滿圓時仍看得到），只在跳躍的預警與飛行期間顯示；長條預警只在衝撞的預警期間顯示。預警的材質 `render_priority` 高於子彈。落地：`BattleVfx.shockwave` 地面環與塵土、鏡頭震動 0.55、依設定震動 |
 | HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
 | 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
 | 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |
