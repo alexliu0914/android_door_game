@@ -93,13 +93,25 @@ func gate_value(world: SimWorld, i: int, value: float = NAN) -> float:
 	return v
 
 
-## Squad x that clears a warned boss strip with the most room, or NAN when no charge is coming.
-## The strip stays dangerous until the charge has landed, not only while it is shown.
-static func dodge_x(world: SimWorld) -> float:
+## Squad x that avoids the warned boss attack best, or NAN when none is coming. A warned area
+## stays dangerous until the attack has landed, not only while it is shown. Only what the warning
+## shows is used: its place, size, the share it may take and the time left.
+func dodge_x(world: SimWorld) -> float:
 	var boss := world.boss
-	var coming := boss.state == BossSim.State.TELEGRAPH or boss.state == BossSim.State.CHARGE
-	if not boss.active or not coming:
+	if not boss.active:
 		return NAN
+	var charging := boss.state == BossSim.State.TELEGRAPH or boss.state == BossSim.State.CHARGE
+	var jumping := boss.state == BossSim.State.TELEGRAPH or boss.state == BossSim.State.JUMP
+	if boss.attack_kind == BossAttack.Kind.CHARGE and charging:
+		return _strip_dodge_x(world)
+	if boss.attack_kind == BossAttack.Kind.JUMP and jumping:
+		return _circle_dodge_x(world)
+	return NAN
+
+
+## Clears the strip with the most room.
+static func _strip_dodge_x(world: SimWorld) -> float:
+	var boss := world.boss
 	var e := extent(world)
 	# Squeezing against the wall lets the centre go further out, as in squad_x_for_gate.
 	var limit := world.squad_reach
@@ -111,6 +123,59 @@ static func dodge_x(world: SimWorld) -> float:
 	if is_equal_approx(left_gap, right_gap):
 		return left if absf(left - world.squad_x) < absf(right - world.squad_x) else right
 	return left if left_gap > right_gap else right
+
+
+## A wide army cannot always leave the circle, so this weighs every squad position it can still
+## reach before the landing by the soldiers it would lose there (each soldier's own place, not the
+## squad centre), and takes the one losing fewest; ties go to the most room, then the nearest.
+func _circle_dodge_x(world: SimWorld) -> float:
+	var boss := world.boss
+	var centre := Vector2(boss.target_x, boss.target_z)
+	var radius := boss.jump_radius + registry.units[registry.battle.squad_unit].radius
+	var xs := world.soldier_x
+	var zs := world.soldier_z
+	var speed := minf(MAX_SPEED, registry.battle.formation_move_speed)
+	var reach := speed * boss.telegraph_left
+	if boss.state == BossSim.State.JUMP:
+		reach = 0.0
+	var cap := maxi(1, floori(xs.size() * boss.attack_hit_ratio + 1e-6))
+	var limit := world.squad_reach
+	var best_x := world.squad_x
+	var here := _circle_score(xs, zs, 0.0, centre, radius + DODGE_MARGIN)
+	var best := Vector3(mini(int(here.x), cap), here.y, 0.0)
+	var x := -limit
+	while x <= limit + 1e-4:
+		if absf(x - world.squad_x) <= reach:
+			var score := _circle_score(xs, zs, x - world.squad_x, centre, radius + DODGE_MARGIN)
+			var lost := mini(int(score.x), cap)
+			var option := Vector3(lost, score.y, absf(x - world.squad_x))
+			if _better(option, best):
+				best = option
+				best_x = x
+		x += AIM_STEP * 0.5
+	return best_x
+
+
+## Soldiers inside the circle with the squad shifted by `shift`, and the room the nearest one has.
+static func _circle_score(
+	xs: PackedFloat32Array, zs: PackedFloat32Array, shift: float, centre: Vector2, radius: float
+) -> Vector2:
+	var inside := 0
+	var room := INF
+	for i in xs.size():
+		var d := Vector2(xs[i] + shift, zs[i]).distance_to(centre) - radius
+		inside += 1 if d <= 0.0 else 0
+		room = minf(room, d)
+	return Vector2(inside, room)
+
+
+## Fewer lost, then more room, then less to move.
+static func _better(a: Vector3, b: Vector3) -> bool:
+	if a.x != b.x:
+		return a.x < b.x
+	if not is_equal_approx(a.y, b.y):
+		return a.y > b.y
+	return a.z < b.z
 
 
 ## The lane position with the most enemies (and crates) ahead in the line of fire; nearer ones

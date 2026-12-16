@@ -75,7 +75,9 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 	if moved > 1e-4:
 		_strafe_metres += moved
 		_strafe_steps += 1
-	_min_gap = minf(_min_gap, _army_front(world) - (boss.z + boss.depth * 0.5))
+	# Backing off after an attack starts inside the army; only the approach counts.
+	if boss.z >= boss.prev_z - 1e-6:
+		_min_gap = minf(_min_gap, _army_front(world) - (boss.z + boss.depth * 0.5))
 
 
 func _on_warning(world: SimWorld, kind: int) -> void:
@@ -109,7 +111,7 @@ func _on_hit(kind: int, knocked: int, x: float, z: float) -> void:
 
 
 ## Older boss versions have no `attacking`; there the boss is between attacks only while it rests
-## at home (BossSim.State.IDLE was 1) or walks in.
+## at home (BossSim.State.IDLE was 1, now REST) or walks in.
 static func _between_attacks(boss: BossReadout) -> bool:
 	if "attacking" in boss:
 		return not boss.get("attacking")

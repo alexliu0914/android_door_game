@@ -31,7 +31,7 @@ func choose_x(world: SimWorld) -> float:
 
 func _look(world: SimWorld) -> float:
 	_seen = world
-	var dodge := Bot.dodge_x(world)
+	var dodge := dodge_x(world)
 	if not is_nan(dodge):
 		return dodge
 	var through := BotLane.through_barrels(world, _random_barrel)

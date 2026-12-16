@@ -1,13 +1,14 @@
 class_name GreedyBot
 extends Bot
-## TEST_PLAN.md section 4 "greedy", the skilled player: dodges every warned boss charge, breaks
-## through the best barrel of the next row (or slips through a gap), heads for the gate of the next
-## row worth most once shot up as far as there is time for, lines up with the boss, and otherwise
-## aims at the densest enemies. Keeps clear of spike traps (Bot.decide).
+## TEST_PLAN.md section 4 "greedy", the skilled player: dodges every warned boss charge and jump
+## the moment it is shown, breaks through the best barrel of the next row (or slips through a gap),
+## heads for the gate of the next row worth most once shot up as far as there is time for, follows
+## the boss as it strafes, and otherwise aims at the densest enemies. Keeps clear of spike traps
+## (Bot.decide).
 
 
 func choose_x(world: SimWorld) -> float:
-	var dodge := Bot.dodge_x(world)
+	var dodge := dodge_x(world)
 	if not is_nan(dodge):
 		return dodge
 	var pick := func(row: PackedInt32Array) -> int: return BotLane.best_barrel(world, row)
