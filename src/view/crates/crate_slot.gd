@@ -66,6 +66,8 @@ func _init() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.shaded = false
 	label.render_priority = 2
+	# Always on top, like the gate numbers: the volley must not hide how many shots are left.
+	label.no_depth_test = true
 	label.position.y = BAR_Y + 0.45
 	add_child(label)
 	visible = false

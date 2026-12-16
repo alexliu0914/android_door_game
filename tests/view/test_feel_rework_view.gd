@@ -27,7 +27,8 @@ func test_each_bullet_look_gets_its_own_colour_and_the_beam_is_the_longest() -> 
 	assert_gt(colours[3].b, colours[3].r, "the top tier is blue")
 	var length_0 := b[10]
 	var length_3 := b[3 * EntityRenderer.STRIDE + 10]
-	assert_gt(length_3, length_0 * 3.0, "the laser is a long beam")
+	# D24 shortened the beams (5 x to 3 x) so a full volley no longer hides its targets.
+	assert_gt(length_3, length_0 * 2.5, "the laser is still a long beam")
 	assert_gt(b[3 * EntityRenderer.STRIDE], b[0], "and wider")
 
 

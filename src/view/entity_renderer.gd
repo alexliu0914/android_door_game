@@ -8,18 +8,23 @@ extends MultiMeshInstance3D
 
 const STRIDE := 16
 ## Largest scale of a merged bullet, so a huge volley stays a bullet and not a wall.
-const MAX_HEAVY := 3.0
+const MAX_HEAVY := 2.0
 ## Bullet looks by weapon tier (P3-14, battle.json weapon_tiers.look): 0 a small orange bullet,
-## 1 a brighter, longer orange-yellow one, 2 a cyan streak, 3 a long, wide blue beam. Width and
-## length multiply the mesh; with hundreds of bullets the beams overlap into a laser waterfall.
-const LOOK_WIDTH: Array[float] = [1.0, 1.3, 1.6, 2.6]
-const LOOK_LENGTH: Array[float] = [1.0, 1.7, 2.8, 5.0]
+## 1 a brighter, longer orange-yellow one, 2 a cyan streak, 3 a longer blue beam. Width and length
+## multiply the mesh. Kept narrow (D24): at 2.6 x width and 5 x length, a full army's beams merged
+## into one blue sheet that hid the enemies, gate numbers and the boss.
+const LOOK_WIDTH: Array[float] = [1.0, 1.15, 1.3, 1.5]
+const LOOK_LENGTH: Array[float] = [1.0, 1.5, 2.2, 3.0]
 const LOOK_COLORS: Array[Color] = [
 	Color(1.0, 0.55, 0.12),
 	Color(1.0, 0.82, 0.28),
 	Color(0.3, 0.88, 1.0),
 	Color(0.35, 0.6, 1.0),
 ]
+
+## Most instances drawn; above it every k-th entity is drawn so there are gaps between streaks.
+## 0 draws all. Presentation only: the sim's bullets and damage are untouched.
+var max_visible: int = 0
 
 var _buffer := PackedFloat32Array()
 var _capacity: int = 0
@@ -63,9 +68,18 @@ func set_custom_tint(on: bool) -> void:
 	(material_override as ShaderMaterial).set_shader_parameter("custom_tint", on)
 
 
+## Draws with the translucent bullet shader (colour from custom data) instead of the unit one.
+func set_translucent(opacity: float) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/bullet.gdshader")
+	material.set_shader_parameter("opacity", opacity)
+	material_override = material
+
+
 ## flash, counts and looks may be empty, meaning no instance flashes, none is heavy and all keep
 ## the base look. counts is how many shots an instance stands for: a merged bullet is drawn
-## thicker and longer by sqrt(count). looks is each bullet's look (LOOK_*).
+## thicker and longer by sqrt(count). looks is each bullet's look (LOOK_*). Past max_visible only
+## every k-th entity is drawn (instance j is entity j x k).
 func draw(
 	n: int,
 	x: PackedFloat32Array,
@@ -77,15 +91,19 @@ func draw(
 	counts: PackedInt32Array = PackedInt32Array(),
 	looks: PackedInt32Array = PackedInt32Array()
 ) -> void:
-	var count := mini(n, _capacity)
+	var step := 1
+	if max_visible > 0 and n > max_visible:
+		step = ceili(float(n) / float(max_visible))
+	var count := mini(ceili(float(n) / float(step)), _capacity)
 	var buf := _buffer
 	var has_flash := not flash.is_empty()
 	var has_counts := not counts.is_empty()
 	var has_looks := not looks.is_empty()
 	var last_look := LOOK_WIDTH.size() - 1
 	var y := _height
-	for i in count:
-		var o := i * STRIDE
+	for slot in count:
+		var i := slot * step
+		var o := slot * STRIDE
 		buf[o + 3] = lerpf(px[i], x[i], alpha)
 		buf[o + 7] = y
 		buf[o + 11] = lerpf(pz[i], z[i], alpha)

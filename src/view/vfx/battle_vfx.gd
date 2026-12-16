@@ -126,9 +126,9 @@ func crate_burst(x: float, z: float, color: Color) -> void:
 ## The boss goes down in a big golden burst.
 func boss_burst(x: float, z: float, width: float) -> void:
 	_shatter(Vector2(x - width, x + width), z, BOSS_COLOR, BOSS_SHARDS, 0.45)
-	for k in 2:
-		var size := Vector2(3.0 + 2.0 * k, 1.0)
-		_rings.spawn(Vector3(x, 0.5 + k, z), Vector3.ZERO, 0.7, size, 3.5, BOSS_COLOR)
+	for k in 3:
+		var size := Vector2(3.0 + 2.5 * k, 1.0)
+		_rings.spawn(Vector3(x, 0.5 + k, z), Vector3.ZERO, 0.7 + 0.15 * k, size, 3.5, BOSS_COLOR)
 
 
 ## An explosive barrel went off: a fireball, a shockwave ring that ends at the blast radius, and

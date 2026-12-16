@@ -17,6 +17,10 @@ const MARK_MARGIN := 0.2
 ## The short pause when the boss changes phase (GAME_DESIGN.md 10). Presentation only: the app
 ## holds the sim clock, so the same inputs still give the same run.
 const HITSTOP_SECONDS := 0.1
+## Most bullets drawn at once and their opacity (D24): a 300-soldier volley at the top weapon
+## tier otherwise filled the lane with one solid colour.
+const BULLETS_SHOWN := 220
+const BULLET_OPACITY := 0.55
 ## A barrel blast jolts the camera lightly; the boss's charge is the heavy one.
 const EXPLOSION_SHAKE := 0.4
 ## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
@@ -55,10 +59,13 @@ func _ready() -> void:
 	_enemies = _add_renderer(
 		_capsule(0.35, 1.2), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
 	)
+	# Low, under the enemies' heads and the boss, and thinned and translucent past
+	# BULLETS_SHOWN, so a big volley does not hide what it is shooting at (D24).
 	_projectiles = _add_renderer(
-		_box(0.08, 0.08, 0.45), Color(1.0, 0.85, 0.3), ProjectileStore.CAPACITY, 0.7, true
+		_box(0.07, 0.07, 0.45), Color(1.0, 0.85, 0.3), ProjectileStore.CAPACITY, 0.3, true
 	)
-	_projectiles.set_custom_tint(true)
+	_projectiles.set_translucent(BULLET_OPACITY)
+	_projectiles.max_visible = BULLETS_SHOWN
 	_marks = _make_marks()
 	add_child(_marks)
 	_gates = GateView.new()
@@ -242,7 +249,8 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 		SimEventBuffer.Kind.RUN_ENDED:
 			if ival == SimWorld.Phase.WON:
 				_vfx.boss_burst(x, z, _world.boss.width if _world != null else 2.0)
-				_camera.shake(1.0)
+				_hitstop_left = HITSTOP_SECONDS
+				_camera.shake(1.6)
 				_sfx.play(SfxPlayer.OneShot.VICTORY)
 				Haptics.vibrate(Haptics.BOSS_DEFEATED)
 		_:

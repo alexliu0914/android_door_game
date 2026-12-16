@@ -173,6 +173,8 @@ func _make_label(font_size: int, y: float, outline: int) -> Label3D:
 	label.double_sided = false
 	label.alpha_cut = Label3D.ALPHA_CUT_DISABLED
 	label.render_priority = 2
+	# Always on top: a dense volley in front must not hide the number being shot up (D24).
+	label.no_depth_test = true
 	label.position = Vector3(0.0, y, 0.03)
 	add_child(label)
 	return label

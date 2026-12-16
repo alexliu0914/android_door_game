@@ -158,3 +158,20 @@ func _renderers() -> Array[EntityRenderer]:
 		if child is EntityRenderer:
 			out.append(child as EntityRenderer)
 	return out
+
+
+func test_a_huge_volley_is_thinned_to_max_visible_with_gaps() -> void:
+	var r := EntityRenderer.new()
+	r.setup(BoxMesh.new(), Color.WHITE, 600, 0.3, true)
+	r.max_visible = 200
+	add_child_autofree(r)
+	var xs := PackedFloat32Array()
+	for i in 600:
+		xs.append(float(i))
+	r.draw(600, xs, xs, xs, xs, 1.0, PackedFloat32Array())
+	assert_eq(r.multimesh.visible_instance_count, 200)
+	var b := r.multimesh.buffer
+	assert_eq(b[3], 0.0, "instance 0 is bullet 0")
+	assert_eq(b[EntityRenderer.STRIDE + 3], 3.0, "instance 1 is bullet 3: every third one")
+	r.draw(150, xs, xs, xs, xs, 1.0, PackedFloat32Array())
+	assert_eq(r.multimesh.visible_instance_count, 150, "below the limit all are drawn")
