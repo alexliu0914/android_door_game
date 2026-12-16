@@ -270,3 +270,23 @@ func test_boss_stats_keep_a_cancelled_attack_out_of_the_dodges() -> void:
 	assert_eq(jump["cancelled"], 1)
 	assert_eq(jump["resolved"], 0)
 	assert_eq(jump["hit"], 0)
+
+
+func test_growth_stats_follow_the_army_and_each_growth_gate() -> void:
+	# P4-A1.5: army samples, milestones, sources and each growth gate's fate, for balance work.
+	var reg := DataRegistry.load_dir()
+	var r := BotRunner.play("greedy", "", 105, reg, 31.0)
+	var army: Dictionary = r["army_at"]
+	for t in ["5", "10", "15", "20", "25", "30"]:
+		assert_true(army.has(t), "sampled at %s s" % t)
+		assert_eq((army[t] as Array).size(), 2, "field and reserve")
+	assert_false(army.has("35"), "not past the run's end")
+	assert_gt(float(r["sources"].get("crate", 0.0)), 0.0, "barrels gave soldiers")
+	var gates: Array = r["growth_gates"]
+	assert_gt(gates.size(), 0)
+	for g: Dictionary in gates:
+		if g["chosen"]:
+			assert_true(g.has("gain"))
+		for name in ["pos_share", "beat_share", "top_share"]:
+			if g.has(name):
+				assert_between(float(g[name]), 0.0, 1.0, name)
