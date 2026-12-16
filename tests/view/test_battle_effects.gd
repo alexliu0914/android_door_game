@@ -106,7 +106,8 @@ func test_landing_pillars_are_capped_per_frame() -> void:
 	var before := vfx.live_count()
 	for k in BattleVfx.PILLARS_PER_FRAME + 5:
 		events.push(SimEventBuffer.Kind.SOLDIER_LANDED, 0.0, 0.5 * k, 0.0, 0)
-	view.consume_events(events, 0.001)
+	# No time passes, so no effect left from the running battle expires in the same call.
+	view.consume_events(events, 0.0)
 	assert_eq(vfx.live_count() - before, BattleVfx.PILLARS_PER_FRAME)
 
 
