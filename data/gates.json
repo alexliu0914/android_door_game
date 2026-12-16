@@ -10,6 +10,13 @@
 		"hit_rate": 0.55,
 		"fill_share": 0.9,
 		"durability_scale": 1.0,
+		"reference_safe": 0.25,
+		"max_loss": 0.6,
+		"risks": {
+			"low": { "top": 1.8, "positive_at": 0.25 },
+			"normal": { "top": 2.0, "positive_at": 0.33 },
+			"high": { "top": 2.5, "positive_at": 0.4 }
+		},
 		"max_levels": 100
 	},
 	"effects": {
@@ -25,14 +32,14 @@
 		{
 			"weight": 4,
 			"gates": [
-				{ "effect": "count", "start": -1.5, "top": 1.2 },
+				{ "effect": "count", "risk": "normal" },
 				{ "effect": "count", "start": 0.25 }
 			]
 		},
 		{
 			"weight": 3,
 			"gates": [
-				{ "effect": "count", "start": -3.0, "top": 1.6 },
+				{ "effect": "count", "risk": "high" },
 				{ "effect": "multiply", "start": 1.2 }
 			]
 		},
@@ -47,13 +54,13 @@
 			"weight": 2,
 			"gates": [
 				{ "effect": "count", "start": 1.2, "seal_seconds": 3.0 },
-				{ "effect": "count", "start": -1.0, "top": 1.2 }
+				{ "effect": "count", "risk": "low" }
 			]
 		},
 		{
 			"weight": 1,
 			"gates": [
-				{ "effect": "divide", "start": -1, "top": 1.6 },
+				{ "effect": "divide", "start": -1, "risk": "normal" },
 				{ "effect": "count", "start": 0.4 }
 			]
 		},
@@ -61,7 +68,7 @@
 			"weight": 1,
 			"gates": [
 				{ "effect": "unit", "unit": "shotgun", "start": 0.25 },
-				{ "effect": "count", "start": -2.0, "top": 2.4 }
+				{ "effect": "count", "risk": "high" }
 			]
 		},
 		{
@@ -69,7 +76,7 @@
 			"gates": [
 				{ "effect": "atk", "start": 0.3 },
 				{ "effect": "spd", "start": 0.3 },
-				{ "effect": "count", "start": -1.0, "top": 1.6 }
+				{ "effect": "count", "risk": "normal" }
 			]
 		}
 	]

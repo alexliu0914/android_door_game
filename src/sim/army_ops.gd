@@ -90,6 +90,14 @@ static func multiply(s: SimState, m: float) -> void:
 		add_soldiers(s, type, extra)
 
 
+## Soldiers a multiplier m gives an army of `total` (field plus reserve), counted as one group;
+## the gate generator compares gates with it. Nothing below m = 1.
+static func multiply_gain(total: int, m: float) -> int:
+	if m <= 1.0:
+		return 0
+	return floori(total * m + MULTIPLY_EPSILON) - total
+
+
 ## Additive team bonus (ATK, SPD or RANGE), kept between 0 and the cap in gates.json.
 static func add_bonus(s: SimState, kind: GateEffect.Kind, amount: float) -> void:
 	var cap := s.registry.gates.bonus_cap(kind)

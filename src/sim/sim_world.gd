@@ -255,6 +255,11 @@ var gate_top_value: PackedFloat32Array:
 		for i in gate_count:
 			out.append(g.base[i] + (g.levels[i] - 1) * g.step[i])
 		return out
+## A risk gate's comparable safe gain (soldiers the row's best plain gate gave when the row was
+## made, P4-A1.5); NAN when nothing compares and for other gates.
+var gate_compare_gain: PackedFloat32Array:
+	get:
+		return _state.gates.compare_gain.slice(0, gate_count)
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []

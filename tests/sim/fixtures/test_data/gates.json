@@ -10,6 +10,13 @@
 		"hit_rate": 0.5,
 		"fill_share": 1.0,
 		"durability_scale": 1.0,
+		"reference_safe": 0.25,
+		"max_loss": 0.6,
+		"risks": {
+			"low": { "top": 1.8, "positive_at": 0.25 },
+			"normal": { "top": 2.0, "positive_at": 0.33 },
+			"high": { "top": 2.5, "positive_at": 0.4 }
+		},
 		"max_levels": 100
 	},
 	"effects": {

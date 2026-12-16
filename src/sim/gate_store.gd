@@ -30,6 +30,9 @@ var damage := PackedFloat32Array()
 ## While seal_hp > 0 the gate eats bullets and passing it gives nothing.
 var seal_hp := PackedFloat32Array()
 var seal_max := PackedFloat32Array()
+## A risk gate's comparable safe gain: the soldiers the row's best plain gate gave when the row was
+## made (P4-A1.5); NAN when nothing in the row compares, and for every other gate.
+var compare_gain := PackedFloat32Array()
 
 
 func _init() -> void:
@@ -68,6 +71,7 @@ func add(
 	damage[i] = 0.0
 	seal_hp[i] = 0.0
 	seal_max[i] = 0.0
+	compare_gain[i] = NAN
 	count += 1
 	return i
 
@@ -90,6 +94,7 @@ func remove(i: int) -> void:
 		damage[i] = damage[last]
 		seal_hp[i] = seal_hp[last]
 		seal_max[i] = seal_max[last]
+		compare_gain[i] = compare_gain[last]
 	count = last
 
 
@@ -124,6 +129,7 @@ func arrays() -> Array:
 		damage,
 		seal_hp,
 		seal_max,
+		compare_gain,
 	]
 
 
