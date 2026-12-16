@@ -82,10 +82,9 @@ func test_the_best_plain_gate_of_the_row_is_the_comparison() -> void:
 
 
 func test_rows_without_a_comparable_gate_use_the_reference_and_compare_nothing() -> void:
-	# Bonuses, a sealed gate, a second growth gate: none is a soldier gain to compare with.
+	# Bonuses, a second growth gate, a negative gate: none is a soldier gain to compare with.
 	var rows := [
 		[_risk("normal"), {"effect": "atk", "start": 0.3}],
-		[_risk("normal"), {"effect": "count", "start": 1.2, "seal_seconds": 3.0}],
 		[_risk("normal"), {"effect": "count", "risk": "low"}],
 		[_risk("normal"), {"effect": "count", "start": -0.5}],
 	]
@@ -123,3 +122,16 @@ func test_the_comparison_is_fixed_when_the_row_is_made() -> void:
 	var w: SimWorld = r["world"]
 	ArmyOps.add_soldiers(SimTestKit.state(w), 0, 200)
 	assert_almost_eq(w.gate_compare_gain[r["index"]], 10.0, 1e-4, "growth later does not move it")
+
+
+func test_a_growth_gate_beside_a_sealed_gate_tops_above_the_seals_reward() -> void:
+	# Phone video, seed 4076280281 (~27 s): sealed +89 beside a low-risk growth gate -16 -> MAX +74.
+	# The seal's reward was left out of the base, so the growth gate could never beat it. Its base is
+	# now the best soldier gain the row offers, the sealed gate's included; the gold comparison still
+	# leaves the sealed gate out, since it pays nothing until broken.
+	var sealed := {"effect": "count", "start": 1.2, "seal_seconds": 3.0}
+	var r := _row(74, [_risk("low"), sealed])
+	var seal_reward := roundf(1.2 * 74.0)
+	assert_gt(r["top"], seal_reward, "the growth gate can beat the sealed gate")
+	assert_almost_eq(r["top"], roundf(1.8 * seal_reward), 1e-4)
+	assert_true(is_nan(r["compare"]), "no gold comparison against a sealed gate")

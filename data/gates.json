@@ -53,7 +53,7 @@
 		{
 			"weight": 2,
 			"gates": [
-				{ "effect": "count", "start": 1.2, "seal_seconds": 3.0 },
+				{ "effect": "count", "start": 0.7, "seal_seconds": 3.0 },
 				{ "effect": "count", "risk": "low" }
 			]
 		},

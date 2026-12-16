@@ -725,7 +725,8 @@ P3 的成長門有三個問題（`GAME_BALANCE.md` 14）：耐久鎖在「生成
   | 倍率門 | `ArmyOps.multiply_gain(生成時總兵力, 倍率)` |
   | 兵種門 | 人數 × 該兵種的 `power_cost`（基本兵等值） |
   | 有多扇時 | 取最大的一扇 |
-  | 加成門、封印門、沒有安全門（單門、雙成長門） | 無法比較：`compare_gain` 記為 NAN，B 改用 `round(growth.reference_safe × n_eff)` |
+  | 封印人數門 | 計入 B（成長門必須能超過同排拿得到的獎勵），但不計入 `compare_gain`：封印打破前它不給任何東西，所以不顯示金色比較 |
+  | 加成門、沒有安全門（單門、雙成長門、負數門） | 無法比較：`compare_gain` 記為 NAN，B 改用 `round(growth.reference_safe × n_eff)` |
 - 最高值 = `round(risk.top × B)`；起始值 = `−round(最高值 × p ÷ (1 − p))`，p 是 `positive_at`；
   負數不超過 `max(1, floor(growth.max_loss × 生成時的實際總兵力))`（不用 `n_eff` 的下限）；單門的起始值不低於 0。
 - 除法門的起始仍是 ÷2（它的損失本來就隨兵力縮放），只有最高值改依 B。

@@ -40,22 +40,29 @@ static func spawn_row(s: SimState) -> void:
 	_shuffle(s, specs)
 	var width := s.battle.lane_width / float(n)
 	var n_eff := effective_head_count(s)
-	var safe := row_safe_gain(s, specs, n_eff, army)
+	var safe := row_safe_gain(s, specs, n_eff, army, false)
+	var best := row_safe_gain(s, specs, n_eff, army, true)
 	for i in n:
 		var x0 := -s.half_lane() + width * i
-		_place(s, specs[i], Vector2(x0, x0 + width), n_eff, army, n == 1, safe)
+		_place(s, specs[i], Vector2(x0, x0 + width), n_eff, army, n == 1, Vector2(safe, best))
 	s.gate_rows_spawned += 1
 
 
 ## The soldiers the row's best plain gate gives now, as basic soldiers (P4-A1.5): a soldier gate
-## its count, a multiplier its ArmyOps.multiply_gain, a unit gate its count x power_cost. Sealed
-## gates and bonuses do not compare; NAN when no plain gate gives soldiers.
+## its count, a multiplier its ArmyOps.multiply_gain, a unit gate its count x power_cost; NAN when
+## no plain gate gives soldiers. Bonuses never count. A sealed gate pays only once broken, so it is
+## left out of the safe comparison (the gold frame), but `with_sealed` counts it: a growth gate is
+## priced against the best reward its row offers, or it could never beat the seal beside it.
 static func row_safe_gain(
-	s: SimState, specs: Array[GateTemplate.Spec], n_eff: int, army: GateValues.Army
+	s: SimState,
+	specs: Array[GateTemplate.Spec],
+	n_eff: int,
+	army: GateValues.Army,
+	with_sealed: bool
 ) -> float:
 	var best := NAN
 	for spec in specs:
-		if spec.is_growth() or spec.seal_seconds > 0.0:
+		if spec.is_growth() or (spec.seal_seconds > 0.0 and not with_sealed):
 			continue
 		var v := _value(s, spec, spec.start, n_eff, army)
 		var gain := NAN
@@ -79,7 +86,7 @@ static func _place(
 	n_eff: int,
 	army: GateValues.Army,
 	alone: bool,
-	safe: float
+	safe: Vector2
 ) -> void:
 	var def := s.registry.gates
 	var kind := spec.kind as GateEffect.Kind
@@ -90,7 +97,8 @@ static func _place(
 	if spec.is_growth():
 		var top := NAN
 		if spec.risk >= 0:
-			var base := safe
+			# safe.x: the comparable safe gain (gold frame); safe.y: the best reward of the row.
+			var base := safe.y
 			if is_nan(base):
 				base = roundf(def.growth_reference_safe * n_eff)
 			var ends := risk_ends(def, spec, maxf(base, 1.0), army.total_soldiers)
@@ -107,7 +115,7 @@ static func _place(
 				row, kind, span.x, span.y, z, ladder.base, ladder.step, ladder.levels, hp
 			)
 			if spec.risk >= 0:
-				s.gates.compare_gain[gate] = safe
+				s.gates.compare_gain[gate] = safe.x
 	if gate < 0:
 		gate = s.gates.add(row, kind, span.x, span.y, z, start)
 	s.gates.unit[gate] = spec.unit
