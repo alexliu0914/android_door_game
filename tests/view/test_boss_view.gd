@@ -41,6 +41,8 @@ func test_the_circle_marks_a_jump_from_its_warning_to_its_landing() -> void:
 		var marked := st == BossSim.State.TELEGRAPH or st == BossSim.State.JUMP
 		assert_eq(view.marks.circle.visible, marked, "step %d state %d" % [k, st])
 		assert_eq(view.marks.rim.visible, marked)
+		assert_eq(view.marks.overlay_rim.visible, marked, "the rim is drawn over the army too")
+		assert_eq(view.marks.overlay_tint.visible, marked)
 		assert_false(view.strip.visible, "no strip for a jump")
 		seen[st] = true
 		if marked:
@@ -130,3 +132,16 @@ func test_the_pose_is_neutral_without_a_boss() -> void:
 	view.render(w, 1.0)
 	assert_false(view.marks.shadow.visible)
 	assert_false(view.marks.circle.visible)
+
+
+func test_the_circle_rim_shows_through_a_large_army() -> void:
+	# Phone round 1 of P4-A: soldiers standing on the circle hid it.
+	var view := _view()
+	for mark in [view.marks.overlay_rim, view.marks.overlay_tint]:
+		var m := mark.material_override as StandardMaterial3D
+		assert_true(m.no_depth_test, "drawn over the soldiers")
+		assert_gt(m.render_priority, (view.marks.rim.material_override as Material).render_priority)
+	assert_false(
+		(view.marks.circle.material_override as StandardMaterial3D).no_depth_test,
+		"the ground disc itself stays under the soldiers"
+	)

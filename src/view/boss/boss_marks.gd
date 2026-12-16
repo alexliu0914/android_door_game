@@ -4,6 +4,9 @@ extends Node3D
 ## height, and the warned landing circle of a jump: a translucent disc with a bright rim and an
 ## inner disc that fills up as the warning runs out, shown from the warning until the landing.
 ## Drawn after the translucent bullets (render_priority) so a storm of fire never hides them.
+## A large army stands on the circle and hides the ground (phone round 1 of P4-A), so the rim and a
+## faint tint are drawn again without the depth test, over the soldiers: the edge stays readable
+## and the soldiers inside the circle look red.
 
 const CIRCLE_COLOR := Color(1.0, 0.12, 0.08)
 const RIM_COLOR := Color(1.0, 0.35, 0.1, 0.95)
@@ -16,15 +19,22 @@ const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.4)
 const SHADOW_GROUND := 1.15
 const SHADOW_HIGH := 0.55
 const PRIORITY := 1
+## Over the soldiers: a pulsing rim and a faint red tint of everything inside the circle.
+const OVERLAY_PRIORITY := 2
+const OVERLAY_RIM_ALPHA := Vector2(0.55, 0.95)
+const OVERLAY_TINT_ALPHA := 0.22
 
 var circle: MeshInstance3D
 var rim: MeshInstance3D
 var fill: MeshInstance3D
 var shadow: MeshInstance3D
+var overlay_rim: MeshInstance3D
+var overlay_tint: MeshInstance3D
 
 var _circle_material: StandardMaterial3D
 var _fill_material: StandardMaterial3D
 var _shadow_material: StandardMaterial3D
+var _overlay_rim_material: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -38,6 +48,9 @@ func _ready() -> void:
 	torus.rings = 48
 	torus.ring_segments = 4
 	rim = _mesh(torus, _flat(RIM_COLOR), 0.06)
+	_overlay_rim_material = _overlay(RIM_COLOR)
+	overlay_rim = _mesh(torus, _overlay_rim_material, 0.06)
+	overlay_tint = _disc(_overlay(Color(CIRCLE_COLOR, OVERLAY_TINT_ALPHA)), 0.05)
 	_shadow_material = _flat(SHADOW_COLOR)
 	_shadow_material.render_priority = 0
 	shadow = _disc(_shadow_material, 0.02)
@@ -56,6 +69,8 @@ func render(
 	circle.visible = jumping
 	rim.visible = jumping
 	fill.visible = jumping
+	overlay_rim.visible = jumping
+	overlay_tint.visible = jumping
 	if not boss.active:
 		return
 	var high := clampf(lift / BossPose.JUMP_HEIGHT, 0.0, 1.0)
@@ -72,6 +87,12 @@ func render(
 	circle.position = at + Vector3.UP * circle.position.y
 	rim.scale = Vector3(r, 0.15, r)
 	rim.position = at + Vector3.UP * rim.position.y
+	overlay_rim.scale = rim.scale
+	overlay_rim.position = rim.position
+	overlay_tint.scale = circle.scale
+	overlay_tint.position = circle.position
+	var glow := lerpf(OVERLAY_RIM_ALPHA.x, OVERLAY_RIM_ALPHA.y, maxf(urgency, pulse))
+	_overlay_rim_material.albedo_color = Color(RIM_COLOR, glow)
 	var filled := 1.0 if boss.state == BossSim.State.JUMP else urgency
 	fill.scale = Vector3(r * filled, 1.0, r * filled)
 	fill.position = at + Vector3.UP * fill.position.y
@@ -108,4 +129,11 @@ static func _flat(color: Color) -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_color = color
 	m.render_priority = PRIORITY
+	return m
+
+
+static func _overlay(color: Color) -> StandardMaterial3D:
+	var m := _flat(color)
+	m.no_depth_test = true
+	m.render_priority = OVERLAY_PRIORITY
 	return m
