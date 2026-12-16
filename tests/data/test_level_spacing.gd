@@ -9,6 +9,8 @@ func _docs(gate_first: float, barrel_first: float, spike_first: float) -> Dictio
 		var text := FileAccess.get_file_as_string("res://data/%s.json" % file)
 		docs[file] = JSON.parse_string(text)
 	var level: Dictionary = docs["levels"]["levels"][0]
+	# These rules are about the fixed schedule, so the level uses one instead of encounters.
+	level.erase("encounters")
 	# These schedules span the old 120 s level; fixing the duration keeps the test about spacing.
 	level["duration"] = 120
 	level["gate_rows"] = {"count": 11, "first_at": gate_first, "interval": 9.0}

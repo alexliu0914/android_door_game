@@ -5,7 +5,7 @@ extends RefCounted
 ## step = 0); a growth gate has many, each one rounding unit of the effect apart (D20), so the
 ## store keeps three numbers per gate instead of one number per level.
 
-const CAPACITY := 12
+const CAPACITY := 24
 
 var count: int = 0
 ## Which gate row it belongs to; a row yields exactly one gate when passed.

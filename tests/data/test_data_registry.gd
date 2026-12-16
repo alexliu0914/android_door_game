@@ -168,7 +168,10 @@ func test_a_wave_size_on_a_rounding_edge_is_rejected() -> void:
 func test_a_crate_due_after_the_boss_is_rejected() -> void:
 	# The boss clears the lane; a crate still on its way (or not yet due) would vanish unseen.
 	var docs := _real_docs()
-	docs["levels"]["levels"][0]["barrel_rows"]["count"] = 20
+	var level: Dictionary = docs["levels"]["levels"][0]
+	# The rule is about the fixed schedule, so this level uses one instead of encounters.
+	level.erase("encounters")
+	level["barrel_rows"] = {"count": 20, "first_at": -4.0, "interval": 4.0}
 	_assert_rejected(
 		docs, "levels.json: levels[0].barrel_rows: the last row has crossed the squad only at"
 	)

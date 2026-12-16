@@ -12,7 +12,7 @@ enum State { ENTER, IDLE, TELEGRAPH, CHARGE, RETURN }
 static func spawn(s: SimState) -> void:
 	var def := s.boss_def()
 	s.boss_active = true
-	s.boss_max_hp = s.level.boss_hp()
+	s.boss_max_hp = s.level.boss_hp(ArmyOps.lasting_power(s))
 	s.boss_hp = s.boss_max_hp
 	s.boss_phase = 0
 	s.boss_state = State.ENTER

@@ -47,6 +47,7 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 	if level.wave_count > 0 and level.wave_first_at >= level.duration:
 		errors.append(path + "waves.first_at: must be before duration")
 	_check_wave_size(r, level, path, errors)
+	EncounterRules.check(r, level, path, errors)
 	var b := r.battle
 	if level.barrel_count > 0 and level.barrel_first_at >= level.duration:
 		errors.append(path + "barrel_rows.first_at: must be before duration")

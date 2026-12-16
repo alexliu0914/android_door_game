@@ -12,6 +12,8 @@ func _errors(gate_first: float) -> PackedStringArray:
 		var text := FileAccess.get_file_as_string("res://data/%s.json" % file)
 		docs[file] = JSON.parse_string(text)
 	var level: Dictionary = docs["levels"]["levels"][0]
+	# These rules are about the fixed schedule, so the level uses one instead of encounters.
+	level.erase("encounters")
 	level["duration"] = 45
 	level["gate_rows"] = {"count": 10, "first_at": gate_first, "interval": 4.0}
 	level["barrel_rows"] = {"count": 1, "first_at": -4.0, "interval": 4.0}

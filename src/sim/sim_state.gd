@@ -50,6 +50,11 @@ var circle_slots := PackedVector2Array()
 var pending_spawns: int = 0
 ## Seconds of the level so far; stops when the boss arrives. LevelDirector's schedule reads it.
 var level_time: float = 0.0
+## Gate rows, barrel rows and spike traps of this run in entry order (EncounterSchedule, D24),
+## drawn once at the start; schedule_next is the next entry LevelDirector has not released yet.
+var schedule_time := PackedFloat32Array()
+var schedule_kind := PackedInt32Array()
+var schedule_next: int = 0
 ## Waves and scheduled gate rows released so far (LevelDirector).
 var waves_spawned: int = 0
 var rows_scheduled: int = 0
@@ -187,6 +192,7 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 		level_index = 0
 	level = p_registry.levels[level_index]
 	rng = SimRng.new(p_config.run_seed)
+	EncounterSchedule.build(p_registry, level, rng, schedule_time, schedule_kind)
 	scroll_speed = battle.scroll_speed
 	gates = GateStore.new()
 	var z_from := battle.spawn_z - battle.spawn_depth - 1.0

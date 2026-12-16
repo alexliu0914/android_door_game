@@ -29,8 +29,16 @@ var spike_count: int
 ## May be negative like barrel_first_at.
 var spike_first_at: float
 var spike_interval: float
+## The seeded schedule's rules (D24), or null when the fixed gate_rows/barrel_rows/spikes apply.
+var encounters: EncounterDef = null
 var boss: int
+## Seconds of end_power the boss's hit points stand for, at the reference army (see boss_hp).
 var boss_ttk: float
+## How boss hit points follow the army's power: 0 not at all (end_power x ttk), 1 in proportion.
+var boss_power_exponent: float = 0.0
+## Bounds of the boss's hit points in seconds of end_power; 0 leaves that side open.
+var boss_min_ttk: float = 0.0
+var boss_max_ttk: float = 0.0
 
 
 static func from_dict(
@@ -49,21 +57,29 @@ static func from_dict(
 	def.wave_enemy = enemy_index
 	def.wave_ttk = waves["ttk"]
 	def.wave_spread = waves["spread"]
-	var rows := d["gate_rows"] as Dictionary
-	def.row_count = int(rows["count"])
-	def.row_first_at = rows["first_at"]
-	def.row_interval = rows["interval"]
-	var barrels := d["barrel_rows"] as Dictionary
-	def.barrel_count = int(barrels["count"])
-	def.barrel_first_at = barrels["first_at"]
-	def.barrel_interval = barrels["interval"]
-	var spikes := d["spikes"] as Dictionary
-	def.spike_count = int(spikes["count"])
-	def.spike_first_at = spikes["first_at"]
-	def.spike_interval = spikes["interval"]
+	if d.has("gate_rows"):
+		var rows := d["gate_rows"] as Dictionary
+		def.row_count = int(rows["count"])
+		def.row_first_at = rows["first_at"]
+		def.row_interval = rows["interval"]
+	if d.has("barrel_rows"):
+		var barrels := d["barrel_rows"] as Dictionary
+		def.barrel_count = int(barrels["count"])
+		def.barrel_first_at = barrels["first_at"]
+		def.barrel_interval = barrels["interval"]
+	if d.has("spikes"):
+		var spikes := d["spikes"] as Dictionary
+		def.spike_count = int(spikes["count"])
+		def.spike_first_at = spikes["first_at"]
+		def.spike_interval = spikes["interval"]
+	if d.has("encounters"):
+		def.encounters = EncounterDef.from_dict(d["encounters"])
 	var boss_doc := d["boss"] as Dictionary
 	def.boss = boss_index
 	def.boss_ttk = boss_doc["ttk"]
+	def.boss_power_exponent = boss_doc.get("power_exponent", 0.0)
+	def.boss_min_ttk = boss_doc.get("min_ttk", 0.0)
+	def.boss_max_ttk = boss_doc.get("max_ttk", 0.0)
 	return def
 
 
@@ -111,6 +127,16 @@ func wave_size(enemy_hp: float) -> int:
 	return maxi(1, roundi(reference_power * wave_ttk / enemy_hp))
 
 
-## Boss hit points: the end power for boss.ttk seconds (GAME_BALANCE.md section 7).
-func boss_hp() -> float:
-	return end_power * boss_ttk
+## Boss hit points for an army of `power` (GAME_BALANCE.md section 7, D24): end_power for boss.ttk
+## seconds, scaled by (power / end_power)^power_exponent and kept within [min_ttk, max_ttk]
+## seconds of end_power. An exponent below 1 makes a stronger army face a harder boss without
+## erasing its lead: it still kills faster.
+func boss_hp(power: float) -> float:
+	var seconds := boss_ttk
+	if boss_power_exponent > 0.0:
+		seconds *= pow(maxf(power, 1.0) / end_power, boss_power_exponent)
+	if boss_min_ttk > 0.0:
+		seconds = maxf(seconds, boss_min_ttk)
+	if boss_max_ttk > 0.0:
+		seconds = minf(seconds, boss_max_ttk)
+	return end_power * seconds

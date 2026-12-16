@@ -211,7 +211,8 @@ func test_stress_mode_never_makes_gate_rows() -> void:
 func test_a_row_that_does_not_fit_waits_instead_of_being_dropped() -> void:
 	var w := SimTestKit.world()
 	var st := SimTestKit.state(w)
-	for k in 8:
+	# One more row a step, more steps than the store has room for even with 1-gate rows.
+	for k in GateStore.CAPACITY + 1:
 		w.step(SimTestKit.input(0.0, 0, false, true))
 	assert_lte(w.gate_count, GateStore.CAPACITY)
 	assert_gt(st.pending_gate_rows, 0, "the store is full, so rows wait")

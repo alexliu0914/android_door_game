@@ -1,7 +1,8 @@
 class_name LevelDirector
 extends RefCounted
 ## Step 1 (ARCHITECTURE.md 4.10): runs the level's clock and releases what its schedule says is
-## due: waves of enemies, gate rows and supply crates. When the clock reaches the level's
+## due: waves of enemies, and the gate rows, barrel rows and spike traps of the run's encounter
+## schedule (EncounterSchedule, D24). When the clock reaches the level's
 ## duration (or the debug menu skips ahead) the world stops scrolling and the boss fight begins.
 ## BATTLE mode only; STRESS keeps its own constant load.
 
@@ -25,29 +26,33 @@ static func _advance_schedule(s: SimState, input: SimInput) -> void:
 	while s.waves_spawned < level.wave_count and level.wave_time(s.waves_spawned) <= s.level_time:
 		s.pending_spawns += level.wave_size(s.registry.enemies[level.wave_enemy].hp)
 		s.waves_spawned += 1
-	while s.rows_scheduled < level.row_count and level.row_time(s.rows_scheduled) <= s.level_time:
-		s.pending_gate_rows += 1
-		s.rows_scheduled += 1
-	while (
-		s.crates_scheduled < level.barrel_count
-		and level.barrel_time(s.crates_scheduled) <= s.level_time
-	):
-		if s.pending_crates == 0:
-			s.barrel_lead = s.level_time - level.barrel_time(s.crates_scheduled)
-		s.pending_crates += 1
-		s.crates_scheduled += 1
-	while (
-		s.spikes_scheduled < level.spike_count
-		and level.spike_time(s.spikes_scheduled) <= s.level_time
-	):
-		if s.pending_spikes == 0:
-			s.spike_lead = s.level_time - level.spike_time(s.spikes_scheduled)
-		s.pending_spikes += 1
-		s.spikes_scheduled += 1
+	var times := s.schedule_time
+	while s.schedule_next < times.size() and times[s.schedule_next] <= s.level_time:
+		_release(s, s.schedule_kind[s.schedule_next], times[s.schedule_next])
+		s.schedule_next += 1
 	if input.spawn_gate_row:
 		s.pending_gate_rows += 1
 	if s.level_time >= level.duration:
 		start_boss(s)
+
+
+## Hands one due schedule entry to its system. Barrel rows and spike traps due before the start
+## (or overdue for room) are placed further along the lane by how late they are.
+static func _release(s: SimState, kind: int, due: float) -> void:
+	match kind:
+		EncounterSchedule.Kind.GATE:
+			s.pending_gate_rows += 1
+			s.rows_scheduled += 1
+		EncounterSchedule.Kind.BARREL:
+			if s.pending_crates == 0:
+				s.barrel_lead = s.level_time - due
+			s.pending_crates += 1
+			s.crates_scheduled += 1
+		EncounterSchedule.Kind.SPIKE:
+			if s.pending_spikes == 0:
+				s.spike_lead = s.level_time - due
+			s.pending_spikes += 1
+			s.spikes_scheduled += 1
 
 
 ## The run-up is over: no more scrolling, gates or waves; the boss takes the field.

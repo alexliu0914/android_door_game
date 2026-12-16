@@ -270,6 +270,7 @@ P1 的實作（`src/sim/sim_event_buffer.gd`）：
 
 P1 的實作：`SimRng` 有 `SPAWN`、`ENEMY`、`GATE`、`CRIT` 四個串流，每個串流的種子由 run seed 與串流編號
 經 SplitMix64 混合而得。P1 只用到 `SPAWN`（生成位置）。各串流的內部狀態納入 `state_hash()`。
+D24 加第五個串流 `SCHEDULE`（遭遇排程，開局一次抽完，見 4.12）。
 
 ### 4.8 確定性的邊界
 
@@ -605,6 +606,34 @@ P2 只有成長門擋子彈。P3 把它推廣：每步開頭收集「吃子彈�
 
 **子系統順序**：LevelDirector（多放木桶排與尖刺）→ Squad → Enemy → Boss → Weapon → Projectile → Gate → Crate（移動、碰撞、移除）
 → Hazard（移動、碰撞、移除）→ Cleanup。
+
+### 4.12 P3 第二輪回饋：隨機遭遇排程與 Boss 戰（D24）
+
+**遭遇排程（`EncounterSchedule`，資料在 `levels.json` 的 `encounters`）**
+
+- 門排、木桶排、尖刺不再各自依固定間隔出現，而是開局時用 seed 產生一份排程：`SimState.schedule_time`（`PackedFloat32Array`，
+  進場時間，已排序）與 `schedule_kind`（`PackedInt32Array`：`GATE`、`BARREL`、`SPIKE`），`schedule_next` 是下一筆的索引。
+  `LevelDirector` 每步只把到期的項目交給 `GateRowSim`、`CrateSim`、`HazardSim`，三者的生成方式不變。
+- 排程用自己的亂數串流 `SimRng.Stream.SCHEDULE`，開局一次抽完。其他系統的抽樣次數與順序不受影響；
+  串流編號接在既有四個之後，既有串流的種子不變。
+- 產生規則（全部是資料）：
+  1. 門排數、木桶排數、尖刺數各在 `[min, max]` 內抽；第一排木桶固定在 `opening_barrel_at`（前 5 秒點破的開局）。
+  2. 其餘門排與木桶排依剩餘數量加權隨機排序，同種最多連續 `max_run` 排，所以有連續兩三排門、連續兩三排木桶，也不會固定「木桶接門」。
+  3. 間隔：每個間隔先抽 `gap` 範圍內的值乘上隨進度變化的 `density`（後期較密），再依前後種類加上最小間隔
+     （木桶排之後至少 `barrel_gap` 秒，讓玩家有時間點破並橫移；其餘至少 `min_gap`），最後等比例縮放，讓最後一排剛好在
+     `duration − 行進時間 − 最大物件深度 ÷ 捲動速度` 進場，也就是 Boss 登場前已穿過軍團。
+  4. 尖刺放在 `spike_after` 秒之後、長度至少 `2 × hazard_gap` 的間隔正中央，不與門排、木桶排同時進場，前後都留橫移時間。
+- 舊的固定間隔欄位（`gate_rows`、`barrel_rows`、`spikes`）保留，作為另一種排程來源（測試資料用它排出精確的時間），
+  兩者擇一，由 `LevelRules` 檢查。合併成同一份排程時，同時到期的項目依「門、木桶、尖刺」的順序，與原本三個迴圈的順序相同。
+- `GateStore.CAPACITY` 12 → 24：排程變密後，同時在跑道上的門排可達 6～7 排；容量不足時排程會被悄悄延後。
+
+**Boss 戰（`bosses.json`、`levels.json` 的 `boss`）**
+
+- 進場：`enter_speed` 提高，約 1.5～2 秒走到定位；第一次攻擊前只休息 `first_cooldown` 秒（之後照各階段的 `cooldown`）。
+- 血量：`hp = end_power × clamp(ttk × (P ÷ end_power)^power_exponent, min_ttk, max_ttk)`，P 是登場時的全隊戰力。
+  指數小於 1，所以戰力越高 Boss 越硬，但不是同比增加：強隊仍打得比較快，弱隊不會面對過硬的 Boss。
+- 狂暴：`enrage.after` 秒後休息與預警逐步縮短，另外預警帶寬度在 `enrage.ramp` 秒內從各階段的 `strip_width` 加寬到 `enrage.strip_width`。
+  加寬到整條跑道時無法閃避，小軍團不會靠一直閃避磨上好幾分鐘；勝敗定義不變（全滅才算輸）。
 
 ## 5. 資料層
 
