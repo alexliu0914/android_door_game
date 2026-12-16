@@ -157,3 +157,16 @@ func test_a_squeezed_army_dodges_as_far_as_it_can_reach() -> void:
 			break
 	assert_true(seen_charge)
 	assert_eq(w.soldier_total, start, "the whole army cleared the strip")
+
+
+func test_a_gate_row_nearer_than_the_barrel_row_is_taken_first() -> void:
+	# The barrel row further back must not pull the squad through the nearer row's worse gate.
+	var w := _world()
+	SimTestKit.put_gate(w, COUNT, -15.0, -5.0, Vector2(-4.5, 0.0))
+	SimTestKit.put_gate(w, COUNT, 3.0, -5.0, Vector2(0.0, 4.5))
+	var crates := SimTestKit.state(w).crates
+	crates.add(-3.0, 1.4, -12.0, 5.0, CrateReward.Kind.WEAPON, 1.0)
+	crates.add(0.0, 1.4, -12.0, 5.0, CrateReward.Kind.NONE, 0.0)
+	crates.add(3.0, 1.4, -12.0, 5.0, CrateReward.Kind.NONE, 0.0)
+	var bot := GreedyBot.new(SimTestKit.state(w).registry)
+	assert_almost_eq(bot.choose_x(w), 2.25, 1e-4, "the +3 gate, not the weapon barrel behind")

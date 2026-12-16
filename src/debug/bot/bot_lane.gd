@@ -11,15 +11,25 @@ const SPIKE_MARGIN := 0.2
 
 ## Squad x that gets through the nearest barrel row: the middle of an open gap wide enough for
 ## the formation, else the barrel the bot shoots its way through (chosen by `pick`, a Callable
-## taking the row's barrel indices and returning one). NAN when no row is near.
+## taking the row's barrel indices and returning one). NAN when no row is near, or when a gate row
+## comes first.
 static func through_barrels(world: SimWorld, pick: Callable) -> float:
 	var row := nearest_barrel_row(world)
-	if row.is_empty():
+	if row.is_empty() or _gate_row_before(world, world.crates.z[row[0]]):
 		return NAN
 	var gap := widest_gap(world, row)
 	if gap.y - gap.x >= Bot.extent(world) * 2.0:
 		return (gap.x + gap.y) * 0.5
 	return world.crates.x[pick.call(row)]
+
+
+## Whether a gate row lies between the squad and a barrel row at barrel_z: deal with it first,
+## or lining up for the barrel can carry the squad through that row's worse gate.
+static func _gate_row_before(world: SimWorld, barrel_z: float) -> bool:
+	for z in world.gate_z:
+		if z > barrel_z and z < 0.5:
+			return true
+	return false
 
 
 ## Indices of the unbroken barrels of the nearest row ahead within LOOKAHEAD.
