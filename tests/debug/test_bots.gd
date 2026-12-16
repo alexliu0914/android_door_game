@@ -182,3 +182,21 @@ func test_a_bot_run_reports_its_schedule_gates_and_boss_figures() -> void:
 	assert_lte(r["negative_flipped"], r["negative_growth_passed"])
 	assert_lte(r["growth_passed"], r["gates_passed"])
 	assert_eq(r["boss_attacks"], -1, "no boss within 20 s")
+
+
+func test_stats_match_a_passed_gate_to_its_own_row_not_a_later_one() -> void:
+	# Two rows with the same gate centre: the plain front one is passed, the growth one behind is not.
+	var w := SimTestKit.world({"units.units.0.damage": 0, "battle.arena.scroll_speed": 3.0})
+	SimTestKit.put_gate(w, COUNT, 2.0, -0.5, Vector2(-4.5, 4.5), 0)
+	SimTestKit.put_growth_gate(w, COUNT, -10.0, 1.0, 20, 1e6, -6.0, Vector2(-4.5, 4.5), 1)
+	var stats := BotStats.new()
+	var events := SimEventBuffer.new()
+	for k in 30:
+		stats.before_step(w)
+		w.step(SimTestKit.input())
+		events = w.drain_events(events)
+		stats.after_step(w, events)
+	var r := {}
+	stats.add_to(r, w)
+	assert_eq(r["gates_passed"], 1)
+	assert_eq(r["growth_passed"], 0, "the plain gate, not the growth gate behind it")

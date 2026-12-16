@@ -12,6 +12,7 @@ var _start_value := {}
 var _pre_row := PackedInt32Array()
 var _pre_x0 := PackedFloat32Array()
 var _pre_x1 := PackedFloat32Array()
+var _pre_z := PackedFloat32Array()
 var _pre_levels := PackedInt32Array()
 var _pre_top := PackedFloat32Array()
 var _passed := 0
@@ -31,6 +32,7 @@ func before_step(world: SimWorld) -> void:
 	_pre_row = world.gate_row
 	_pre_x0 = world.gate_x_min
 	_pre_x1 = world.gate_x_max
+	_pre_z = world.gate_z
 	_pre_levels = world.gate_levels
 	_pre_top = world.gate_top_value
 	var values := world.gate_value
@@ -57,19 +59,26 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 		_boss_end_step = world.step_index
 
 
+## Rows in flight reuse the same gate centres, so the passed gate is the one at the event's centre
+## nearest the squad (largest z): the row being passed, not a later one.
 func _count_gate(centre: float, value: float, effect: int) -> void:
 	_passed += 1
 	_by_effect[effect] = int(_by_effect.get(effect, 0)) + 1
-	for i in _pre_row.size():
-		if absf((_pre_x0[i] + _pre_x1[i]) * 0.5 - centre) > 1e-3 or _pre_levels[i] <= 1:
-			continue
-		_growth_passed += 1
-		var start: float = _start_value.get(Vector2(_pre_row[i], _pre_x0[i]), value)
-		if start < 0.0:
-			_negative_growth += 1
-			_flipped += 1 if value > 0.0 else 0
-		_filled += 1 if value >= _pre_top[i] - 1e-3 else 0
+	var i := -1
+	for j in _pre_row.size():
+		if (
+			absf((_pre_x0[j] + _pre_x1[j]) * 0.5 - centre) <= 1e-3
+			and (i < 0 or _pre_z[j] > _pre_z[i])
+		):
+			i = j
+	if i < 0 or _pre_levels[i] <= 1:
 		return
+	_growth_passed += 1
+	var start: float = _start_value.get(Vector2(_pre_row[i], _pre_x0[i]), value)
+	if start < 0.0:
+		_negative_growth += 1
+		_flipped += 1 if value > 0.0 else 0
+	_filled += 1 if value >= _pre_top[i] - 1e-3 else 0
 
 
 ## Adds this run's figures to a BotRunner result.
