@@ -130,3 +130,26 @@ func test_a_sealed_gate_is_not_the_safe_comparison() -> void:
 	var out := _play(2.0, 1e9)
 	var g: Dictionary = (out[0]["growth_gates"] as Array)[0]
 	assert_true(g["safe"] == null or is_nan(float(g["safe"])))
+
+
+func test_gates_still_on_the_way_when_the_run_ends_are_kept_as_unfinished() -> void:
+	# PR #6 review: a run that ends (the army falls, or the time limit) before a row arrives must not
+	# drop that row's growth gate from the "appeared" count.
+	var w := SimTestKit.world({"battle.arena.scroll_speed": 5.0}, RunConfig.Mode.BATTLE, 1, 9)
+	var st := SimTestKit.state(w)
+	SimTestKit.put_growth_gate(w, COUNT, -10.0, 1.0, 31, 1e9, -30.0, LEFT, 0)
+	SimTestKit.put_gate(w, COUNT, 20.0, -30.0, RIGHT, 0)
+	var stats := GrowthStats.new(st.registry)
+	var events := SimEventBuffer.new()
+	for k in 10:
+		stats.before_step(w)
+		w.step(SimInput.new())
+		events = w.drain_events(events)
+		stats.after_step(w, events)
+	var r := {}
+	stats.add_to(r)
+	var gates: Array = r["growth_gates"]
+	assert_eq(gates.size(), 1, "the gate appeared")
+	assert_true(gates[0]["unfinished"])
+	assert_false(gates[0]["chosen"])
+	assert_false(gates[0].has("window"), "no completed window to judge")

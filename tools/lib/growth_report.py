@@ -82,7 +82,8 @@ def funnel(runs):
     """Growth soldier gates: appeared, shot at, chosen, positive when passed, filled; with timing
     shares over every gate with a shooting window (successes and failures together)."""
     g = [x for r in runs for x in r["growth_gates"] if x["effect"] == "COUNT"]
-    passed = [x for x in g if not x.get("cleared", False)]
+    # Rows the boss cleared, or that never arrived before the run ended, were never a choice.
+    passed = [x for x in g if not x.get("cleared", False) and not x.get("unfinished", False)]
     shot = [x for x in passed if x["shot"]]
     chosen = [x for x in passed if x["chosen"]]
     neg = [x for x in chosen if x["start"] < 0]
@@ -118,7 +119,8 @@ def by_row(runs):
     """P4-A1.5 review: growth soldier gates by what stands beside them, each kind apart. Ratio is
     the generator's own: the gate's top as soldiers over the row's comparable safe gain, both when
     the row appeared (rows with no comparable gate have none)."""
-    g = [x for r in runs for x in r["growth_gates"] if x["effect"] == "COUNT" and not x.get("cleared")]
+    g = [x for r in runs for x in r["growth_gates"]
+         if x["effect"] == "COUNT" and not x.get("cleared") and not x.get("unfinished")]
     out = {}
     rows = {}
     for x in g:

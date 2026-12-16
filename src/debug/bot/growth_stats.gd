@@ -268,7 +268,7 @@ func add_to(result: Dictionary) -> void:
 	var gates := []
 	for key: String in _gates:
 		var g: Dictionary = _gates[key]
-		if g["growth"] and g.has("end_step"):
+		if g["growth"]:
 			gates.append(_gate_record(g))
 	result["growth_gates"] = gates
 
@@ -289,12 +289,14 @@ static func _gate_record(g: Dictionary) -> Dictionary:
 		"cmp_sim": g.get("cmp_sim", NAN),
 		"max_sim": g.get("max_sim", NAN),
 		"cleared": g.get("cleared", false),
+		# The run ended (army fallen or time limit) before its row arrived (PR #6 review).
+		"unfinished": not g.has("end_step"),
 	}
 	if g["chosen"]:
 		r["value"] = g["pass_value"]
 		r["gain"] = g["pass_gain"]
 	var r0: int = g["range_step"]
-	if r0 < 0 or g.get("cleared", false):
+	if r0 < 0 or g.get("cleared", false) or not g.has("end_step"):
 		return r
 	var window := maxf((g["end_step"] - r0) * SimWorld.DT, SimWorld.DT)
 	r["window"] = snappedf(window, 0.01)

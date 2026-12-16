@@ -88,7 +88,8 @@ func test_a_bot_run_is_reproducible_from_its_seed() -> void:
 	# Cut short well before the 45 s level's boss and before most early deaths.
 	var a := BotRunner.play("mediocre", "", 7, reg, 8.0)
 	var b := BotRunner.play("mediocre", "", 7, reg, 8.0)
-	assert_eq(a, b)
+	# Compared as text: growth gates with no comparable safe gain carry NAN, and NAN != NAN.
+	assert_eq(var_to_str(a), var_to_str(b))
 	assert_eq(a["seconds"], 8.0)
 	assert_false(a["ended"], "8 s is before the boss")
 
