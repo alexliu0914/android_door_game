@@ -121,6 +121,22 @@ static func multiply_gain(total: int, m: float) -> int:
 	return floori(mini(total, SoldierStore.CAPACITY) * (m - 1.0) + MULTIPLY_EPSILON)
 
 
+## Soldiers a gate of `kind` showing `value` gives an army of `total` now, what its label must
+## promise (P4-A1.5); NAN for bonuses, which give no soldiers. A unit gate counts its own units.
+static func soldier_gain(total: int, kind: int, value: float) -> float:
+	match kind:
+		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
+			return roundf(value)
+		GateEffect.Kind.MULTIPLY:
+			return multiply_gain(total, value)
+		GateEffect.Kind.DIVIDE:
+			if value < 0.0:
+				var keep := maxi(1, ceili(float(total) / float(1 - roundi(value))))
+				return -float(total - mini(keep, total))
+			return roundf(value)
+	return NAN
+
+
 ## Additive team bonus (ATK, SPD or RANGE), kept between 0 and the cap in gates.json.
 static func add_bonus(s: SimState, kind: GateEffect.Kind, amount: float) -> void:
 	var cap := s.registry.gates.bonus_cap(kind)

@@ -40,3 +40,25 @@ func test_multiply_gain_is_nothing_at_or_below_one() -> void:
 	assert_eq(ArmyOps.multiply_gain(500, 1.0), 0)
 	assert_eq(ArmyOps.multiply_gain(500, 0.5), 0, "dividing is not a negative multiply")
 	assert_eq(ArmyOps.multiply_gain(50, 1.2), 10)
+
+
+func test_what_a_gate_label_promises_is_what_passing_it_gives() -> void:
+	# P4-A1.5: gate_gain (the label's soldiers) equals the head count change when passed.
+	var cases := [
+		[GateEffect.Kind.MULTIPLY, 1.2, 1002],
+		[GateEffect.Kind.MULTIPLY, 1.3, 40],
+		[GateEffect.Kind.COUNT, 7.0, 10],
+		[GateEffect.Kind.DIVIDE, -1.0, 30],
+	]
+	for case in cases:
+		var w := SimTestKit.world(
+			{"battle.arena.scroll_speed": 5.0}, RunConfig.Mode.BATTLE, 1, case[2]
+		)
+		SimTestKit.put_gate(w, case[0], case[1], -0.05)
+		var promised := w.gate_gain[0]
+		var before := w.soldier_total
+		w.step(SimInput.new())
+		assert_eq(w.gate_count, 0, "passed")
+		assert_eq(
+			float(w.soldier_total - before), promised, "kind %d value %s" % [case[0], case[1]]
+		)

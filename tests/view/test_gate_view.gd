@@ -105,11 +105,20 @@ func test_every_gate_is_drawn_with_its_text() -> void:
 			continue
 		shown += 1
 		var kind := w.gate_effect[i]
-		assert_eq(slots[i].value_label.text, GateText.value_text(kind, w.gate_value[i]))
+		var growth := w.gate_is_growth[i]
+		var value := GateText.value_text(kind, w.gate_value[i])
+		var extra := ""
+		if kind == GateEffect.Kind.MULTIPLY and not growth:
+			var capped := w.soldier_total > SoldierStore.CAPACITY
+			var texts := GateText.multiply_texts(w.gate_value[i], w.gate_gain[i], capped)
+			value = texts[0]
+			extra = texts[1]
+		assert_eq(slots[i].value_label.text, value)
 		var unit := w.gate_unit[i]
 		var unit_label := w.unit_label(unit) if unit >= 0 else ""
 		var sealed := w.gate_seal_hp[i] > 0.0
-		var caption := GateText.caption_text(kind, w.gate_is_growth[i], unit_label, sealed)
+		var top := w.gate_max_gain[i] if growth else NAN
+		var caption := GateText.caption_text(kind, growth, unit_label, sealed, top, extra)
 		assert_eq(slots[i].caption_label.text, caption)
 		assert_eq(slots[i].caption_label.visible, not caption.is_empty())
 		var centre := (w.gate_x_min[i] + w.gate_x_max[i]) * 0.5
@@ -175,3 +184,46 @@ func test_a_slot_that_shows_another_gate_does_not_keep_the_old_pop() -> void:
 	slot.show_gate(2, GateEffect.Kind.COUNT, 3.0, false, span, -40.0, 1.0)
 	slot.tick(0.0)
 	assert_eq(slot.scale, Vector3.ONE, "the next row's gate starts without the pop")
+
+
+func test_a_growth_gate_shows_its_max_gain_and_turns_gold_only_past_the_safe_gate() -> void:
+	# P4-A1.5: the label promises what the gate gives full, and gold means "already beats the
+	# row's safe gate", nothing else.
+	var slot := GateSlot.new()
+	add_child_autofree(slot)
+	var span := Vector2(-2.0, 2.0)
+	var material := (slot.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	slot.max_gain = 40.0
+	slot.gain = -10.0
+	slot.show_gate(1, GateEffect.Kind.COUNT, -10.0, true, span, -10.0, 0.1)
+	assert_eq(slot.caption_label.text, "MAX +40")
+	assert_ne(material.get_shader_parameter("edge_color"), GateSlot.GROWTH_EDGE, "not gold yet")
+	slot.gain = 25.0
+	slot.beats_safe = true
+	slot.show_gate(1, GateEffect.Kind.COUNT, 25.0, true, span, -10.0, 0.7)
+	assert_eq(material.get_shader_parameter("edge_color"), GateSlot.GROWTH_EDGE)
+	assert_eq(slot.value_label.text, "+25", "the big number stays the live value")
+
+
+func test_a_growth_gate_flashes_once_when_it_fills() -> void:
+	var slot := GateSlot.new()
+	add_child_autofree(slot)
+	var span := Vector2(-2.0, 2.0)
+	slot.max_gain = 40.0
+	slot.show_gate(1, GateEffect.Kind.COUNT, 30.0, true, span, -10.0, 0.9)
+	slot.tick(1.0)
+	assert_eq(slot.scale, Vector3.ONE)
+	slot.show_gate(1, GateEffect.Kind.COUNT, 40.0, true, span, -9.0, 1.0)
+	slot.tick(0.01)
+	assert_gt(slot.scale.x, 1.0, "bumps when full")
+	slot.tick(1.0)
+	slot.show_gate(1, GateEffect.Kind.COUNT, 40.0, true, span, -8.0, 1.0)
+	slot.tick(0.01)
+	assert_eq(slot.scale, Vector3.ONE, "only once")
+
+
+func test_a_multiplier_shows_the_soldiers_it_adds() -> void:
+	# Below the field it counts: the factor, with the soldiers as caption. Past it: the soldiers.
+	assert_eq(GateText.multiply_texts(1.2, 12.0, false), PackedStringArray(["×1.2", "+12"]))
+	assert_eq(GateText.multiply_texts(1.2, 60.0, true), PackedStringArray(["+60", "×1.2"]))
+	assert_eq(GateText.caption_text(GateEffect.Kind.COUNT, true, "", false, 80.0), "MAX +80")
