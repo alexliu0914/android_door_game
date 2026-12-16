@@ -82,11 +82,14 @@ def funnel(runs):
     """Growth soldier gates: appeared, shot at, chosen, positive when passed, filled; with timing
     shares over every gate with a shooting window (successes and failures together)."""
     g = [x for r in runs for x in r["growth_gates"] if x["effect"] == "COUNT"]
-    shot = [x for x in g if x["shot"]]
-    chosen = [x for x in g if x["chosen"]]
+    passed = [x for x in g if not x.get("cleared", False)]
+    shot = [x for x in passed if x["shot"]]
+    chosen = [x for x in passed if x["chosen"]]
     neg = [x for x in chosen if x["start"] < 0]
     out = {
-        "成長人數門 出現／被射擊／被選": f"{len(g)} / {len(shot)} ({pct(len(shot), len(g))}) / {len(chosen)} ({pct(len(chosen), len(g))})",
+        "成長人數門 出現／所在排被通過／被射擊／被選": (
+            f"{len(g)} / {len(passed)} / {len(shot)} ({pct(len(shot), len(passed))})"
+            f" / {len(chosen)} ({pct(len(chosen), len(passed))})"),
         "被選中、起始為負的：轉正": pct(sum(x.get("value", 0) > 0 for x in neg), len(neg)),
         "被選中的：填滿": pct(sum("top_share" in x for x in chosen), len(chosen)),
         "被選中的：超過安全門": pct(sum("beat_share" in x for x in chosen), len(chosen)),
@@ -102,6 +105,45 @@ def funnel(runs):
     starts = [x["start"] / max(x["total"], 1) for x in g if x["start"] < 0]
     out["起始負數 ÷ 當時總兵力（P10/P50/最低）"] = (
         f"{q(starts, 10):.2f} / {st.median(starts):.2f} / {min(starts):.2f}") if starts else "-"
+    return out
+
+
+ROW_NAMES = {
+    "count": "普通安全人數門", "multiply": "安全倍率門", "unit": "兵種門", "sealed": "封印人數門",
+    "growth": "雙成長門", "bonus+bonus": "加成門（ATK、SPD）", "negative": "負數人數門（成長倍率門旁）",
+}
+
+
+def by_row(runs):
+    """P4-A1.5 review: growth soldier gates by what stands beside them, each kind apart. Ratio is
+    the generator's own: the gate's top as soldiers over the row's comparable safe gain, both when
+    the row appeared (rows with no comparable gate have none)."""
+    g = [x for r in runs for x in r["growth_gates"] if x["effect"] == "COUNT" and not x.get("cleared")]
+    out = {}
+    rows = {}
+    for x in g:
+        rows.setdefault(x.get("row", ""), []).append(x)
+    for row, xs in sorted(rows.items(), key=lambda kv: -len(kv[1])):
+        chosen = [x for x in xs if x["chosen"]]
+        filled = [x for x in chosen if "top_share" in x]
+        ratios = [x["max_sim"] / x["cmp_sim"] for x in xs
+                  if x.get("cmp_sim") is not None and x.get("max_sim") is not None and x["cmp_sim"] > 0]
+        plain = [x["top_gain"] / x["safe"] for x in xs
+                 if x.get("safe") is not None and x.get("top_gain") is not None and x["safe"] > 0]
+        line = f"{len(xs)} 扇；被選 {pct(len(chosen), len(xs))}，被選的填滿 {pct(len(filled), len(chosen))}"
+        if ratios:
+            line += (f"；最高 ÷ 可比較安全：< 1 {pct(sum(r < 0.999 for r in ratios), len(ratios))}、"
+                     f"= 1 {pct(sum(abs(r - 1) <= 0.001 for r in ratios), len(ratios))}、"
+                     f"1～1.5 {pct(sum(1.001 < r <= 1.5 for r in ratios), len(ratios))}、"
+                     f"1.5～1.8 {pct(sum(1.5 < r < 1.795 for r in ratios), len(ratios))}、"
+                     f"1.8～2.5 {pct(sum(1.795 <= r <= 2.505 for r in ratios), len(ratios))}、"
+                     f"> 2.5 {pct(sum(r > 2.505 for r in ratios), len(ratios))}")
+        elif plain:
+            line += (f"；無可比較安全門。最高 ÷ 旁邊的門（生成時）：< 1 {pct(sum(r < 0.999 for r in plain), len(plain))}、"
+                     f"中位 {st.median(plain):.2f}")
+        else:
+            line += "；無可比較安全門"
+        out[ROW_NAMES.get(row, row or "（單門）")] = line
     return out
 
 
@@ -149,6 +191,7 @@ def main(argv):
     table("里程碑", [(label, milestones(runs)) for label, runs in files])
     table("增員來源", [(label, {"正收益占比": sources(runs)}) for label, runs in files])
     table("成長門", [(label, funnel(runs)) for label, runs in files])
+    table("成長人數門的同排類型", [(label, by_row(runs)) for label, runs in files])
     table("難度保護", [(label, guards(runs)) for label, runs in files])
     return 0
 

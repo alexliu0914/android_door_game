@@ -8,6 +8,12 @@ extends RefCounted
 const TIMES: PackedInt32Array = [5, 10, 15, 20, 25, 30, 35, 40]
 const MILESTONES: PackedInt32Array = [100, 200, 300, 500, 1000]
 const K := SimEventBuffer.Kind
+## Row tags of plain gates besides soldier gates (_tag).
+const TAGS := {
+	GateEffect.Kind.MULTIPLY: "multiply",
+	GateEffect.Kind.UNIT: "unit",
+	GateEffect.Kind.DIVIDE: "divide",
+}
 
 var _range: float
 var _samples := {}
@@ -17,6 +23,7 @@ var _sources := {}
 ## Per gate key "row:x0": what it was when it appeared and when its milestones came.
 var _gates := {}
 var _before := 0
+var _boss_closed := false
 var _pre_row := PackedInt32Array()
 var _pre_x0 := PackedFloat32Array()
 var _pre_x1 := PackedFloat32Array()
@@ -58,10 +65,7 @@ func before_step(world: SimWorld) -> void:
 		if not _gates.has(key):
 			_gates[key] = _new_gate(world, i, values[i])
 			if levels[i] > 1:
-				# Top against the row's best plain gate, both as soldiers when the gate appeared.
-				var top := gain_of(effects[i], world.gate_top_value[i], _before)
-				_gates[key]["safe"] = _best_safe(i, values, effects, levels)
-				_gates[key]["top_gain"] = top
+				_note_row(world, i, _gates[key])
 		var g: Dictionary = _gates[key]
 		g["shot"] = g["shot"] or level[i] > 0 or progress[i] > 0.0
 		if _pre_z[i] > -reach and g["range_step"] < 0:
@@ -89,6 +93,36 @@ func _new_gate(world: SimWorld, i: int, value: float) -> Dictionary:
 	}
 
 
+## A new growth gate's row as the player sees it when it appears: what stands beside it (plain
+## soldier gates, sealed gates, another growth gate, a unit gate, bonuses), the best plain soldier
+## gain there, its own top as soldiers, and the generator's own comparison (gate_compare_gain).
+func _note_row(world: SimWorld, i: int, g: Dictionary) -> void:
+	var values := world.gate_value
+	var effects := world.gate_effect
+	var levels := world.gate_levels
+	var seals := world.gate_seal_hp
+	var tags := PackedStringArray()
+	for j in _pre_row.size():
+		if _pre_row[j] == _pre_row[i] and j != i:
+			tags.append(_tag(effects[j], values[j], levels[j] > 1, seals[j] > 0.0))
+	tags.sort()
+	g["row"] = "+".join(tags)
+	g["safe"] = _best_safe(i, values, effects, levels)
+	g["top_gain"] = gain_of(effects[i], world.gate_top_value[i], _before)
+	g["cmp_sim"] = world.gate_compare_gain[i]
+	g["max_sim"] = world.gate_max_gain[i]
+
+
+static func _tag(effect: int, value: float, growth: bool, sealed: bool) -> String:
+	if growth:
+		return "growth"
+	if sealed:
+		return "sealed"
+	if effect == GateEffect.Kind.COUNT:
+		return "count" if value > 0.0 else "negative"
+	return TAGS.get(effect, "bonus")
+
+
 static func _note(g: Dictionary, name: String, reached: bool, world: SimWorld) -> void:
 	if reached and not g.has(name):
 		g[name] = world.step_index
@@ -112,6 +146,7 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 	var killed := 0
 	var crate := 0.0
 	var passed := -1
+	var sealed_passed := -1
 	for e in events.count:
 		match events.kind[e]:
 			K.SOLDIER_KILLED:
@@ -121,9 +156,14 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 					crate += events.value[e]
 			K.GATE_PASSED:
 				passed = e
+			K.GATE_SEALED_PASSED:
+				sealed_passed = e
 	var gain := world.soldier_total - _before + killed
 	if passed >= 0:
 		_on_passed(world, events, passed, gain - crate)
+	if sealed_passed >= 0:
+		_on_sealed_passed(world, events.x[sealed_passed])
+	_close_cleared_rows(world)
 	if crate > 0.0:
 		_add_source("crate", crate)
 	_add_source("lost", killed)
@@ -131,11 +171,7 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 
 
 func _on_passed(world: SimWorld, events: SimEventBuffer, e: int, gain: float) -> void:
-	var gi := -1
-	for j in _pre_row.size():
-		var centre := (_pre_x0[j] + _pre_x1[j]) * 0.5
-		if absf(centre - events.x[e]) <= 1e-3 and (gi < 0 or _pre_z[j] > _pre_z[gi]):
-			gi = j
+	var gi := _passed_gate(events.x[e])
 	var growth := false
 	if gi >= 0:
 		var g: Dictionary = _gates[_key(_pre_row[gi], _pre_x0[gi])]
@@ -147,6 +183,42 @@ func _on_passed(world: SimWorld, events: SimEventBuffer, e: int, gain: float) ->
 		_close_row(_pre_row[gi], world.step_index)
 	var name: String = GateEffect.Kind.keys()[events.ival[e]] + ("_growth" if growth else "")
 	_add_source("gate_" + name.to_lower(), gain)
+
+
+## The squad ran through a sealed gate it had not broken (PR #6 review): the row is done like any
+## passed row, the sealed gate counts as the choice, and nothing is paid.
+func _on_sealed_passed(world: SimWorld, centre: float) -> void:
+	var gi := _passed_gate(centre)
+	if gi < 0:
+		return
+	var g: Dictionary = _gates[_key(_pre_row[gi], _pre_x0[gi])]
+	g["chosen"] = true
+	g["sealed_unbroken"] = true
+	g["pass_step"] = world.step_index
+	_close_row(_pre_row[gi], world.step_index)
+
+
+## The boss clears the lane: rows still on their way are done, passed by nobody.
+func _close_cleared_rows(world: SimWorld) -> void:
+	if _boss_closed or not world.level.boss_started:
+		return
+	_boss_closed = true
+	for key: String in _gates:
+		var g: Dictionary = _gates[key]
+		if not g.has("end_step"):
+			g["end_step"] = world.step_index
+			g["cleared"] = true
+
+
+## The gate of the row being passed at `centre`: rows in flight reuse the same centres, so the
+## one nearest the squad (largest z).
+func _passed_gate(centre: float) -> int:
+	var gi := -1
+	for j in _pre_row.size():
+		var c := (_pre_x0[j] + _pre_x1[j]) * 0.5
+		if absf(c - centre) <= 1e-3 and (gi < 0 or _pre_z[j] > _pre_z[gi]):
+			gi = j
+	return gi
 
 
 ## Every gate of a passed row is done: its window ends now.
@@ -201,12 +273,16 @@ static func _gate_record(g: Dictionary) -> Dictionary:
 		"chosen": g["chosen"],
 		"safe": g.get("safe", NAN),
 		"top_gain": g.get("top_gain", NAN),
+		"row": g.get("row", ""),
+		"cmp_sim": g.get("cmp_sim", NAN),
+		"max_sim": g.get("max_sim", NAN),
+		"cleared": g.get("cleared", false),
 	}
 	if g["chosen"]:
 		r["value"] = g["pass_value"]
 		r["gain"] = g["pass_gain"]
 	var r0: int = g["range_step"]
-	if r0 < 0:
+	if r0 < 0 or g.get("cleared", false):
 		return r
 	var window := maxf((g["end_step"] - r0) * SimWorld.DT, SimWorld.DT)
 	r["window"] = snappedf(window, 0.01)
