@@ -43,6 +43,10 @@ const FIRE_COLOR := Color(1.0, 0.55, 0.15, 1.0)
 const BLAST_COLOR := Color(1.0, 0.85, 0.5, 0.9)
 const BLOOD_COLOR := Color(0.85, 0.05, 0.05, 1.0)
 const GOLD_COLOR := Color(1.0, 0.82, 0.25, 1.0)
+const SHOCK_COLOR := Color(1.0, 0.55, 0.3, 0.85)
+const DUST_COLOR := Color(0.6, 0.5, 0.42, 0.8)
+const SHOCKWAVE_LIFE := 0.45
+const SHOCK_DUST := 10
 
 var _muzzle: PopPool
 var _sparks: PopPool
@@ -144,6 +148,17 @@ func explosion(x: float, z: float, radius: float) -> void:
 	var ring := Vector2(r * 0.5, 2.0)
 	_rings.spawn(Vector3(x, 0.15, z), Vector3.ZERO, EXPLOSION_LIFE, ring, 4.0, BLAST_COLOR)
 	_radial(pos, EXPLOSION_SHARDS, r * 2.5, FIRE_COLOR, 0.28)
+
+
+## The boss landed a jump: a ground ring that spreads from the body to past the warned circle,
+## and a little dust; no flash (P4-A).
+func shockwave(x: float, z: float, radius: float) -> void:
+	var r := maxf(radius, 0.5)
+	var pos := Vector3(x, 0.12, z)
+	# The torus is 1 m across at scale 1: start at the radius, end at twice it.
+	_rings.spawn(pos, Vector3.ZERO, SHOCKWAVE_LIFE, Vector2(r * 2.0, 1.2), 2.0, SHOCK_COLOR)
+	_rings.spawn(pos, Vector3.ZERO, SHOCKWAVE_LIFE * 0.6, Vector2(r, 2.0), 2.4, BLAST_COLOR)
+	_radial(pos, SHOCK_DUST, r * 2.0, DUST_COLOR, 0.3)
 
 
 ## Spikes caught soldiers: a red spray and a quick red flash on the trap.
