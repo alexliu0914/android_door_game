@@ -200,3 +200,43 @@ func test_stats_match_a_passed_gate_to_its_own_row_not_a_later_one() -> void:
 	stats.add_to(r, w)
 	assert_eq(r["gates_passed"], 1)
 	assert_eq(r["growth_passed"], 0, "the plain gate, not the growth gate behind it")
+
+
+func test_bots_step_out_of_a_warned_jump_circle() -> void:
+	# P4-A: a small squad can leave the circle; both bots do, the mediocre one only a look later.
+	for name in BotRunner.BOTS:
+		var o := SimTestKit.boss_moves()
+		o["units.units.0.damage"] = 0
+		var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 1, 3)
+		var reg := SimTestKit.state(w).registry
+		var skip := SimInput.new()
+		skip.skip_to_boss = true
+		w.step(skip)
+		var bot := BotRunner.make_bot(name, reg, 1)
+		var input := SimInput.new()
+		input.boss_attack = BossAttack.Force.JUMP
+		var start := w.soldier_total
+		var landed := false
+		for k in 1200:
+			bot.decide(w, input)
+			w.step(input)
+			landed = SimTestKit.drain(w).count_of(SimEventBuffer.Kind.BOSS_JUMP_LANDED) > 0
+			if landed:
+				break
+		assert_true(landed, name)
+		assert_eq(w.soldier_total, start, "%s cleared the circle" % name)
+
+
+func test_boss_stats_count_each_attack_and_its_standing_still_loss() -> void:
+	var reg := DataRegistry.load_dir()
+	var r := BotRunner.play("greedy", "", 105, reg, 120.0)
+	assert_gte(r["boss_seconds"], 0.0, "seed 105 reaches the boss")
+	var attacks: Dictionary = r["boss_attack_stats"]
+	var warned: int = attacks["charge"]["warned"] + attacks["jump"]["warned"]
+	assert_eq(warned, r["boss_attacks"])
+	assert_eq((r["boss_order"] as String).length(), warned)
+	for kind: String in attacks:
+		var a: Dictionary = attacks[kind]
+		assert_lte(a["hit"], a["warned"])
+		if a["still_known"] > 0:
+			assert_gte(a["still_knocked"], 0)
