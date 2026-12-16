@@ -170,3 +170,15 @@ func test_a_gate_row_nearer_than_the_barrel_row_is_taken_first() -> void:
 	crates.add(3.0, 1.4, -12.0, 5.0, CrateReward.Kind.NONE, 0.0)
 	var bot := GreedyBot.new(SimTestKit.state(w).registry)
 	assert_almost_eq(bot.choose_x(w), 2.25, 1e-4, "the +3 gate, not the weapon barrel behind")
+
+
+func test_a_bot_run_reports_its_schedule_gates_and_boss_figures() -> void:
+	var reg := DataRegistry.load_dir()
+	var r := BotRunner.play("greedy", "", 3, reg, 20.0)
+	var rows: int = r["gate_rows"] + r["barrel_rows"] + r["spike_traps"]
+	assert_eq((r["event_gaps"] as Array).size(), rows - 1, "one gap between each two entries")
+	assert_eq((r["gate_gaps"] as Array).size(), r["gate_rows"] - 1)
+	assert_eq((r["layout"] as String).length(), BotStats.LAYOUT_ENTRIES)
+	assert_lte(r["negative_flipped"], r["negative_growth_passed"])
+	assert_lte(r["growth_passed"], r["gates_passed"])
+	assert_eq(r["boss_attacks"], -1, "no boss within 20 s")

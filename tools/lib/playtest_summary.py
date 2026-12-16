@@ -40,6 +40,64 @@ def summarise(bot, runs):
     lost_at_boss = [r["boss_hp_left"] for r in losses if r["boss_hp_left"] >= 0]
     if lost_at_boss:
         print("  boss hp left when lost " + quantiles(lost_at_boss))
+    if "gate_rows" in runs[0]:
+        details(runs, wins, reached)
+
+
+def pct(part, whole):
+    return f"{100.0 * part / whole:.0f}%" if whole else "-"
+
+
+def percentiles(values, ps=(50, 90, 95)):
+    if not values:
+        return "-"
+    values = sorted(values)
+    out = []
+    for p in ps:
+        k = min(len(values) - 1, max(0, round(p / 100.0 * (len(values) - 1))))
+        out.append(f"P{p} {values[k]:g}")
+    return " / ".join(out)
+
+
+def details(runs, wins, reached):
+    """D24 figures: schedule shape, gates, rewards and the boss fight."""
+    n = len(runs)
+    gate_gaps = [g for r in runs for g in r["gate_gaps"]]
+    event_gaps = [g for r in runs for g in r["event_gaps"][1:]]
+    longest = [max(r["event_gaps"][1:]) for r in runs if len(r["event_gaps"]) > 1]
+    print("  schedule rows     gates " + quantiles([r["gate_rows"] for r in runs])
+          + " | barrels " + quantiles([r["barrel_rows"] for r in runs])
+          + " | spikes " + quantiles([r["spike_traps"] for r in runs]))
+    print("  gate-gate gap (s) " + quantiles(gate_gaps)
+          + f"  (in 1.4-2.6 s: {pct(sum(1.4 <= g <= 2.6 for g in gate_gaps), len(gate_gaps))})")
+    if event_gaps:
+        print(f"  event gap (s)     mean {statistics.mean(event_gaps):.2f}; longest per run "
+              + quantiles(longest) + "  (after the opening barrel row)")
+    layouts = {r["layout"] for r in runs}
+    print(f"  layouts           {len(layouts)} different first-16 orders in {n} seeds")
+    print("  peak soldiers     " + percentiles([r["peak_soldiers"] for r in runs]))
+    print(f"  over 60 s / 90 s  {pct(sum(r['seconds'] > 60 for r in runs), n)}"
+          f" / {pct(sum(r['seconds'] > 90 for r in runs), n)}")
+    neg = sum(r["negative_growth_passed"] for r in runs)
+    grown = sum(r["growth_passed"] for r in runs)
+    passed = sum(r["gates_passed"] for r in runs)
+    print(f"  gates passed      {passed / n:.1f} a run; growth gates {pct(grown, passed)} of them,"
+          f" filled to the top {pct(sum(r['growth_filled'] for r in runs), grown)};"
+          f" negative growth gates turned positive {pct(sum(r['negative_flipped'] for r in runs), neg)}"
+          f" ({neg} passed)")
+    effects = {}
+    for r in runs:
+        for k, v in r["passed_by_effect"].items():
+            effects[k] = effects.get(k, 0) + v
+    print("  gates by effect   " + ", ".join(f"{k} {pct(v, passed)}" for k, v in sorted(effects.items(), key=lambda x: -x[1])))
+    print(f"  rewards           {statistics.mean([r['rewards'] for r in runs]):.1f} barrel rewards a run;"
+          f" sealed gates passed unbroken {sum(r['sealed_missed'] for r in runs)}")
+    if reached:
+        lives = [r["boss_seconds"] for r in reached]
+        before = [r for r in reached if r["won"] and r["boss_attacks"] == 0]
+        print("  boss fight (s)    " + quantiles(lives) + f"; won {pct(sum(r['won'] for r in reached), len(reached))} of those reaching it")
+        print(f"  boss attacks      mean {statistics.mean([r['boss_attacks'] for r in reached]):.1f};"
+              f" killed before its first warning {pct(len(before), len(reached))}")
 
 
 def main(path):

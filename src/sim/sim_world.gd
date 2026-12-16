@@ -197,6 +197,14 @@ var projectile_prev_z: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_z.slice(0, projectile_count)
 
+## The run's encounter schedule (D24): entry times and EncounterSchedule.Kind, in order. Copies.
+var schedule_times: PackedFloat32Array:
+	get:
+		return _state.schedule_time.duplicate()
+var schedule_kinds: PackedInt32Array:
+	get:
+		return _state.schedule_kind.duplicate()
+
 ## Gates in flight (ARCHITECTURE.md 4.9); the arrays below have one entry per gate.
 var gate_count: int:
 	get:
