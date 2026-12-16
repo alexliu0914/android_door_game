@@ -177,9 +177,22 @@ static func fire_power(s: SimState) -> float:
 	return maxf(ArmyOps.lasting_power(s), floor_power)
 
 
-## Damage per level of a growth gate of `levels` levels: the whole army fills it in about
-## growth.fill_seconds of fire, whatever its size (D23). Crate boosts do not count: they end long
-## before the gate arrives.
+## Damage per level of a growth gate of `levels` levels (P4-A1.5, ARCHITECTURE.md 4.14): the
+## level's expected fire power when the gate arrives, over the shooting window, times the expected
+## hit rate and fill share. The player's own fire does not enter, so growing it keeps its worth.
 static func level_hp(s: SimState, levels: int) -> float:
+	return full_durability(s) / float(maxi(levels - 1, 1))
+
+
+static func full_durability(s: SimState) -> float:
 	var g := s.registry.gates
-	return g.growth_fill_seconds * fire_power(s) / float(maxi(levels - 1, 1))
+	var b := s.battle
+	var travel := -b.spawn_z
+	var window := 1.0
+	var arrival := s.level_time
+	if b.scroll_speed > 0.0:
+		var basic_range: float = s.unit_range[b.squad_unit]
+		window = minf(basic_range, travel) / b.scroll_speed
+		arrival += travel / b.scroll_speed
+	var power := s.level.growth_power(arrival)
+	return power * window * g.growth_hit_rate * g.growth_fill_share * g.growth_durability_scale

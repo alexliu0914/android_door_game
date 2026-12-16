@@ -32,6 +32,10 @@ var spike_interval: float
 ## The seeded schedule's rules (D24), or null when the fixed gate_rows/barrel_rows/spikes apply.
 var encounters: EncounterDef = null
 var boss: int
+## Expected fire power of an army keeping up with the level, by level time (P4-A1.5): what growth
+## gates are priced against instead of the player's own fire. Points (seconds, power), sorted.
+var growth_power_at_seconds := PackedFloat32Array()
+var growth_power_value := PackedFloat32Array()
 ## Seconds of end_power the boss's hit points stand for, at the reference army (see boss_hp).
 var boss_ttk: float
 ## How boss hit points follow the army's power: 0 not at all (end_power x ttk), 1 in proportion.
@@ -74,6 +78,9 @@ static func from_dict(
 		def.spike_interval = spikes["interval"]
 	if d.has("encounters"):
 		def.encounters = EncounterDef.from_dict(d["encounters"])
+	for point: Dictionary in d["growth_power"]:
+		def.growth_power_at_seconds.append(point["at"])
+		def.growth_power_value.append(point["power"])
 	var boss_doc := d["boss"] as Dictionary
 	def.boss = boss_index
 	def.boss_ttk = boss_doc["ttk"]
@@ -81,6 +88,21 @@ static func from_dict(
 	def.boss_min_ttk = boss_doc.get("min_ttk", 0.0)
 	def.boss_max_ttk = boss_doc.get("max_ttk", 0.0)
 	return def
+
+
+## Expected fire power at `seconds` of the level: log-linear between the growth_power points (power
+## grows by a factor, not by a sum), the end points beyond them.
+func growth_power(seconds: float) -> float:
+	var at := growth_power_at_seconds
+	var power := growth_power_value
+	var last := at.size() - 1
+	if seconds <= at[0]:
+		return power[0]
+	if seconds >= at[last]:
+		return power[last]
+	var k := at.bsearch(seconds, true) - 1
+	var f := (seconds - at[k]) / (at[k + 1] - at[k])
+	return power[k] * pow(power[k + 1] / power[k], f)
 
 
 ## Progress 0..1 after `seconds` of the level.

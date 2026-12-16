@@ -8,8 +8,12 @@ var row_depth: float
 ## scale_cap, so gate numbers do not compound without end once the army is large.
 var scale_floor: int
 var scale_cap: int
-## Seconds of the whole army's fire that raise a growth gate from bottom to top.
-var growth_fill_seconds: float
+## A growth gate's full durability is the level's expected fire power x the shooting window x
+## hit_rate x fill_share x durability_scale (P4-A1.5, ARCHITECTURE.md 4.14): the share of the
+## expected army's fire that lands on the gate, and where in the window that army fills it.
+var growth_hit_rate: float
+var growth_fill_share: float
+var growth_durability_scale: float
 var growth_max_levels: int
 # effects, indexed by GateEffect.Kind
 var effect_round := PackedFloat32Array()
@@ -23,7 +27,9 @@ static func from_dict(d: Dictionary) -> GatesDef:
 	def.row_depth = d["rows"]["depth"]
 	def.scale_floor = int(d["scale"]["floor"])
 	def.scale_cap = int(d["scale"]["cap"])
-	def.growth_fill_seconds = d["growth"]["fill_seconds"]
+	def.growth_hit_rate = d["growth"]["hit_rate"]
+	def.growth_fill_share = d["growth"]["fill_share"]
+	def.growth_durability_scale = d["growth"]["durability_scale"]
 	def.growth_max_levels = int(d["growth"]["max_levels"])
 	var effects := d["effects"] as Dictionary
 	for key in GateEffect.KEYS:
