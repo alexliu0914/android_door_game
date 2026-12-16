@@ -36,6 +36,7 @@ func test_the_smallest_useful_multiplier_adds_a_soldier() -> void:
 	assert_almost_eq(m, 1.4, 1e-5)
 	assert_gte(floori(3 * m + 1e-6), 4)
 	assert_almost_eq(GateValues.min_multiply(_def, _army(100)), 1.1, 1e-5)
+	assert_almost_eq(GateValues.min_multiply(_def, _army(5000)), 1.1, 1e-5, "capped army")
 
 
 func test_room_under_a_cap() -> void:

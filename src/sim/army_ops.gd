@@ -81,21 +81,44 @@ static func divide(s: SimState, divisor: int) -> void:
 		remove_soldiers(s, total - keep)
 
 
-## Every type's total (field plus reserve) becomes floor(total x m); the extra soldiers join
-## through add_soldiers. A factor below 1 removes nobody.
+## The army gains multiply_gain soldiers (P4-A1.5: at most a full field's worth of growth, so the
+## reserve no longer compounds), shared between the unit types by their totals (field plus
+## reserve): whole shares first, the rest one each by the largest fraction, ties to the lower type.
+## They join through add_soldiers. A factor of 1 or below changes nothing.
 static func multiply(s: SimState, m: float) -> void:
 	var totals := reserve_by_type_totals(s)
+	var total := 0
+	for n in totals:
+		total += n
+	var gain := multiply_gain(total, m)
+	if gain <= 0:
+		return
+	var shares := PackedInt32Array()
+	var fractions := PackedFloat64Array()
+	var given := 0
 	for type in totals.size():
-		var extra := floori(totals[type] * m + MULTIPLY_EPSILON) - totals[type]
-		add_soldiers(s, type, extra)
+		var exact := float(gain) * totals[type] / total
+		shares.append(floori(exact + MULTIPLY_EPSILON))
+		fractions.append(exact - shares[type])
+		given += shares[type]
+	for k in gain - given:
+		var best := 0
+		for type in totals.size():
+			if fractions[type] > fractions[best] + MULTIPLY_EPSILON:
+				best = type
+		shares[best] += 1
+		fractions[best] = -1.0
+	for type in totals.size():
+		add_soldiers(s, type, shares[type])
 
 
-## Soldiers a multiplier m gives an army of `total` (field plus reserve), counted as one group;
-## the gate generator compares gates with it. Nothing below m = 1.
+## Soldiers a multiplier m gives an army of `total` (field plus reserve): (m - 1) times the head
+## count, but counting at most a full field (SoldierStore.CAPACITY), so a big reserve does not
+## multiply without end (P4-A1.5). Nothing for m <= 1; dividing is ArmyOps.divide's.
 static func multiply_gain(total: int, m: float) -> int:
 	if m <= 1.0:
 		return 0
-	return floori(total * m + MULTIPLY_EPSILON) - total
+	return floori(mini(total, SoldierStore.CAPACITY) * (m - 1.0) + MULTIPLY_EPSILON)
 
 
 ## Additive team bonus (ATK, SPD or RANGE), kept between 0 and the cap in gates.json.

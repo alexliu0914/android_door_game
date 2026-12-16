@@ -33,7 +33,7 @@ static func gain_of(effect: int, value: float, total: int) -> float:
 		GateEffect.Kind.COUNT, GateEffect.Kind.UNIT:
 			return value
 		GateEffect.Kind.MULTIPLY:
-			return floorf(total * value + 1e-6) - total
+			return ArmyOps.multiply_gain(total, value)
 		GateEffect.Kind.DIVIDE:
 			if value < 0.0:
 				return -(total - maxf(1.0, ceilf(total / (1.0 - roundf(value)))))
