@@ -25,7 +25,8 @@ def summarise(bot, runs):
     if unfinished:
         print(f"  unfinished        {len(unfinished)} (hit --max-seconds)")
     clear = [r["seconds"] for r in wins]
-    print(f"  clear time (s)    {statistics.mean(clear):.1f} mean" if clear else "  clear time (s)    -")
+    print(f"  clear time (s)    {statistics.mean(clear):.1f} mean, {statistics.median(clear):.1f} median"
+          if clear else "  clear time (s)    -")
     print(f"  reached the boss  {100.0 * len(reached) / len(runs):.0f}%")
     print("  at boss  power    " + quantiles([r["boss_power"] for r in reached]) + "  (min/q1/median/q3/max)")
     print("  at boss  soldiers " + quantiles([r["boss_soldiers"] for r in reached]))
@@ -98,6 +99,61 @@ def details(runs, wins, reached):
         print("  boss fight (s)    " + quantiles(lives) + f"; won {pct(sum(r['won'] for r in reached), len(reached))} of those reaching it")
         print(f"  boss attacks      mean {statistics.mean([r['boss_attacks'] for r in reached]):.1f};"
               f" killed before its first warning {pct(len(before), len(reached))}")
+        boss_details(reached)
+
+
+def boss_details(reached):
+    """P4-A figures: the boss fight attack by attack (TEST_PLAN.md section 4)."""
+    if not reached or "boss_attack_stats" not in reached[0]:
+        return
+    n = len(reached)
+    lives = sorted(r["boss_seconds"] for r in reached)
+    print(f"  boss fight (s)    mean {statistics.mean(lives):.1f}, median {statistics.median(lives):.1f},"
+          f" {percentiles(lives, (90,))}, longest {lives[-1]:g}")
+    total = {k: sum(r["boss_attack_stats"][k]["warned"] for r in reached) for k in ("charge", "jump")}
+    attacks = sum(total.values())
+    print(f"  boss attacks      {attacks / n:.2f} a fight; charge {pct(total['charge'], attacks)},"
+          f" jump {pct(total['jump'], attacks)}")
+    both = sum(1 for r in reached if all(r["boss_attack_stats"][k]["warned"] > 0 for k in ("charge", "jump")))
+    print(f"  saw both attacks  {pct(both, n)} of fights")
+    first = {}
+    for r in reached:
+        if r["boss_order"]:
+            first[r["boss_order"][0]] = first.get(r["boss_order"][0], 0) + 1
+    print("  first attack      " + ", ".join(f"{k} {pct(v, n)}" for k, v in sorted(first.items())))
+    lost = [r["boss_lost"] for r in reached]
+    print(f"  soldiers lost     mean {statistics.mean(lost):.1f}, median {statistics.median(lost):g}"
+          " (start of the fight to its end, all causes)")
+    for k in ("charge", "jump"):
+        a = [r["boss_attack_stats"][k] for r in reached]
+        warned = sum(x["warned"] for x in a)
+        if not warned:
+            print(f"  {k:<6} hit/dodged -")
+            continue
+        hit = sum(x["hit"] for x in a)
+        knocked = sum(x["knocked"] for x in a)
+        known = sum(x["still_known"] for x in a)
+        still = sum(x["still_knocked"] for x in a if x["still_known"] > 0)
+        line = (f"  {k:<6} hit/dodged {pct(hit, warned)} / {pct(warned - hit, warned)} of {warned};"
+                f" {knocked / warned:.2f} soldiers an attack")
+        if known:
+            line += f", {still / known:.2f} had the squad stood still"
+        print(line)
+    gaps = [r["boss_min_gap"] for r in reached if r["boss_min_gap"] >= 0]
+    print("  closest gap (m)   " + quantiles(gaps) + "  (army front to boss front, between attacks)")
+    strafed = sum(1 for r in reached if r["boss_strafe_m"] >= 1.0)
+    print(f"  strafed >= 1 m    {pct(strafed, n)} of fights; mean {statistics.mean([r['boss_strafe_m'] for r in reached]):.1f} m,"
+          f" {statistics.mean([r['boss_strafe_s'] for r in reached]):.1f} s a fight")
+    for p in range(max(len(r["boss_phase_s"]) for r in reached)):
+        t = [r["boss_phase_s"][p] for r in reached if len(r["boss_phase_s"]) > p]
+        print(f"  phase {p + 1} time (s)  mean {statistics.mean(t):.1f} over the {len(t)} fights reaching it")
+    calm = [min(t, 8.0) for t in lives]
+    ramp = [min(max(t - 8.0, 0.0), 6.0) for t in lives]
+    full = [max(t - 14.0, 0.0) for t in lives]
+    print(f"  time by enrage    0-8 s {statistics.mean(calm):.1f}, 8-14 s {statistics.mean(ramp):.1f},"
+          f" after 14 s {statistics.mean(full):.1f} (mean a fight)")
+    early = sum(1 for r in reached if r["won"] and r["boss_enrage_end"] < 1.0)
+    print(f"  won before full enrage {pct(early, n)}")
 
 
 def main(path):
