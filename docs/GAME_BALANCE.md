@@ -305,7 +305,7 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 | `gates.json` | `templates` | 7 種 | 主力是「`−1.5N → +1.5N` 成長門 vs `+0.3N`」與「`−3N → +2N` 成長門 vs `×1.2`」；另有 `×1 → ×1.3` 倍率成長門、封印 `+1.5N`、`÷2` 成長門、霰彈兵、攻擊與射速 |
 | `levels.json` | `duration`／`start_power`／`end_power` | 45 s／30／10000 | 跑道 45 秒，加上 Boss 戰一局約 55 秒 |
 | `levels.json` | `barrel_rows` | 11 排，`first_at` −4 s，每 4 秒 | 第一排約第 4 秒抵達，之後每 4 秒一排，與門排錯開 1 秒 |
-| `levels.json` | `gate_rows` | 10 排，`first_at` 1 s，每 4 秒 | 第一排約第 9 秒抵達，之後每 4 秒 |
+| `levels.json` | `gate_rows` | 10 排，`first_at` 0.5 s，每 4 秒 | 第一排約第 8.5 秒抵達，之後每 4 秒；最後一排 44.5 秒抵達，Boss 登場前已穿過（資料驗證會擋晚到的排） |
 | `levels.json` | `waves` | 10 波，`first_at` 4 s，`ttk` 6.3，`spread` 2.5 m | |
 | `levels.json` | `spikes` | 5 個，`first_at` 7.5 s，每 6 秒 | 約第 15.5 秒起出現；與門排、木桶排的進場時間至少差 0.5 秒 |
 | `levels.json` | `boss.ttk` | 5 | Boss 血量 10000 × 5 = 5 萬，Boss 戰約 5～10 秒 |

@@ -55,17 +55,20 @@ static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> 
 	# Rows and barrels must reach the squad before the boss stops the world and clears the lane:
 	# one still on its way would vanish unseen.
 	var travel: float = -b.spawn_z / b.scroll_speed
-	if level.row_count > 0:
-		_check_arrival(
-			level.row_time(level.row_count - 1) + travel, level, path + "gate_rows", errors
-		)
-	if level.barrel_count > 0:
-		var last := level.barrel_time(level.barrel_count - 1) + travel
-		_check_arrival(last, level, path + "barrel_rows", errors)
-	if level.spike_count > 0:
-		_check_arrival(
-			level.spike_time(level.spike_count - 1) + travel, level, path + "spikes", errors
-		)
+	# The boss clears the lane at `duration`: a row must have crossed the squad's front by then,
+	# its depth included, or one the player shot up vanishes without paying out.
+	var speed: float = b.scroll_speed
+	if level.row_count > 0 and r.gates != null:
+		var gate_last := level.row_time(level.row_count - 1) + travel
+		_check_arrival(gate_last + r.gates.row_depth / speed, level, path + "gate_rows", errors)
+	if r.obstacles != null:
+		if level.barrel_count > 0:
+			var last := level.barrel_time(level.barrel_count - 1) + travel
+			_check_arrival(last + r.obstacles.depth / speed, level, path + "barrel_rows", errors)
+		if level.spike_count > 0:
+			var spike_last := level.spike_time(level.spike_count - 1) + travel
+			var spike_cross := spike_last + r.obstacles.spike_depth / speed
+			_check_arrival(spike_cross, level, path + "spikes", errors)
 	_check_spacing(r, level, path, errors)
 
 
@@ -74,7 +77,7 @@ static func _check_arrival(
 ) -> void:
 	if arrival > level.duration:
 		errors.append(
-			field + ": the last row reaches the squad at %.1f s, after duration" % arrival
+			field + ": the last row has crossed the squad only at %.2f s, after duration" % arrival
 		)
 
 
