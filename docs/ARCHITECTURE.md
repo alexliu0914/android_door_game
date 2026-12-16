@@ -668,7 +668,7 @@ P3 的 Boss 只會站在 `home_z` 往前衝撞。P4-A 把 `BossSim` 拆成三個
 | --- | --- |
 | `REST` | 計時 `boss_timer`（第一次 `first_cooldown`，之後 `rest_seconds`）；移動層照常運作。計時到就選攻擊並進 `TELEGRAPH` |
 | `TELEGRAPH` | 預警開始時**一次鎖定**：種類 `boss_attack_kind`、階段 `boss_attack_phase`、目標 `boss_target_x`／`boss_target_z`、範圍 `boss_strip`（衝撞帶寬或跳躍半徑）、命中上限 `boss_hit_ratio`、預警長度 `boss_warn_total`。之後換階段、進狂暴都不改這些值。衝撞的預警期間 Boss 橫移到目標 x（P3 行為）；跳躍的預警期間 Boss 原地下蹲 |
-| `CHARGE` | P3 行為：往 +z 衝，前緣越過軍團前緣（z = 0）的那一步結算一次，衝到 `charge_end_z` 後進 `RECOVER` |
+| `CHARGE` | P3 行為：往 +z 衝，前緣越過軍團前緣（z = 0）的那一步結算一次，衝到 `charge_end_z` 後進 `RECOVER`。起跑線鎖在 `boss_target_z`（離軍團前緣至少 `near_gap`；沒有 `motion` 的 Boss 是 `home_z`），預警期間 Boss 一併退到起跑線：休息可能在 Boss 還沒從軍團退出時就結束（Debug 的「不移動」時一定如此），否則衝撞不會越過前緣 |
 | `JUMP` | 從起跳點沿直線（地面投影）在 `jump.airtime` 秒內移到 `(boss_target_x, boss_target_z)`；`boss_jump_t` 是已飛行秒數，高度只在畫面計算。到達的那一步結算一次並進 `RECOVER` |
 | `RECOVER` | 停 `recover` 秒（衝撞讀 `phases[k].recover`，跳躍讀 `jump.phases[k].recover`），之後回到 `REST`，移動層選中距離 |
 
@@ -687,7 +687,7 @@ P3 的 Boss 只會站在 `home_z` 往前衝撞。P4-A 把 `BossSim` 拆成三個
   `CleanupSim` 照舊判 `WON`。因為 Boss 在 `ProjectileSim` 之前執行，死亡那一步之後不會再結算任何攻擊。
 
 **新增狀態（`SimState`，全部納入 `state_hash()`）**：`boss_move`、`boss_move_timer`、`boss_goal_x`、`boss_goal_z`、`boss_gap`、`boss_vx`、
-`boss_attack_kind`、`boss_last_kind`、`boss_target_z`、`boss_hit_ratio`、`boss_warn_total`、`boss_from_x`、`boss_from_z`、`boss_jump_t`、
+`boss_attack_kind`（也是下一次選擇時的「上一次」）、`boss_target_z`、`boss_hit_ratio`、`boss_warn_total`、`boss_from_x`、`boss_from_z`、`boss_jump_t`、
 `boss_debug_attack`、`boss_debug_hold`。`SimRng.Stream.BOSS` 的狀態也納入。
 
 **新事件**：`BOSS_JUMP_TELEGRAPH`（x, z = 落點；value = 預警秒數；ival = 階段）、`BOSS_JUMP_LANDED`（x, z = 落點；value = 倒下人數；ival = 階段）、

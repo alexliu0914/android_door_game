@@ -195,3 +195,24 @@ func test_a_new_run_starts_the_boss_afresh() -> void:
 	var replay := _world(3)
 	SimTestKit.run(replay, SimTestKit.seconds(25.0), _guarded)
 	assert_eq(replay.state_hash(), first.state_hash(), "a replayed fight matches the first")
+
+
+func test_every_charge_lands_even_when_the_boss_never_backs_off() -> void:
+	# Review finding: under the debug hold the boss stayed where its last attack ended (inside the
+	# army), so later charges never crossed the front and hit nobody. Now it backs out to its start
+	# line while it warns.
+	for force in [BossAttack.Force.CHARGE, BossAttack.Force.AUTO]:
+		var w := _world()
+		_guarded.boss_attack = force
+		_guarded.boss_hold = true
+		var charges := 0
+		var hits := 0
+		for k in SimTestKit.seconds(30.0):
+			w.step(_guarded)
+			var ev := SimTestKit.drain(w)
+			charges += ev.count_of(SimEventBuffer.Kind.BOSS_TELEGRAPH)
+			hits += ev.count_of(SimEventBuffer.Kind.BOSS_CHARGE_HIT)
+		assert_gt(charges, 3)
+		assert_almost_eq(
+			hits, charges, 1, "force %d: every charge but one still running lands" % force
+		)

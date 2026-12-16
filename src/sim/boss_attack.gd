@@ -30,9 +30,11 @@ static func run(s: SimState, def: BossDef, front: float) -> void:
 				_warn(s, def, choose(s, def), front)
 		STATE.TELEGRAPH:
 			if s.boss_attack_kind == Kind.CHARGE:
-				# Slide onto the warned line so the charge runs exactly where the warning was shown.
+				# Slide onto the warned line so the charge runs exactly where the warning was shown,
+				# and back out to the start line, so the charge always crosses the army's front.
 				var share := minf(dt / maxf(s.boss_timer, dt), 1.0)
 				s.boss_x += (s.boss_target_x - s.boss_x) * share
+				s.boss_z += (s.boss_target_z - s.boss_z) * share
 			s.boss_timer -= dt
 			if s.boss_timer <= 0.0:
 				_strike(s)
@@ -89,7 +91,7 @@ static func _warn(s: SimState, def: BossDef, kind: Kind, front: float) -> void:
 		s.boss_strip = def.strip_width_at(phase, s.boss_time)
 		var limit := maxf(s.half_lane() - maxf(def.width, s.boss_strip) * 0.5, 0.0)
 		s.boss_target_x = clampf(s.squad_x, -limit, limit)
-		s.boss_target_z = 0.0
+		s.boss_target_z = minf(s.boss_z, _charge_start_z(def, front))
 		s.boss_hit_ratio = def.hit_ratio_at(phase, s.boss_time)
 		s.boss_timer = def.warning_seconds(phase, s.boss_time)
 	else:
@@ -106,9 +108,20 @@ static func _warn(s: SimState, def: BossDef, kind: Kind, front: float) -> void:
 	s.events.push(event, s.boss_target_x, s.boss_target_z, s.boss_timer, phase)
 
 
+## Where a charge starts from: no nearer than near_gap to the army (home for a boss that does not
+## move). The rest can end while the boss is still backing out of the army after the last attack,
+## or not backing out at all under the debug hold; a charge started there would never cross z = 0.
+static func _charge_start_z(def: BossDef, front: float) -> float:
+	var behind := -def.depth * 0.5 - 0.1
+	if def.has_motion:
+		return minf(front - def.near_gap - def.depth * 0.5, behind)
+	return minf(def.home_z, behind)
+
+
 static func _strike(s: SimState) -> void:
 	if s.boss_attack_kind == Kind.CHARGE:
 		s.boss_x = s.boss_target_x
+		s.boss_z = s.boss_target_z
 		s.boss_state = STATE.CHARGE
 		return
 	s.boss_state = STATE.JUMP

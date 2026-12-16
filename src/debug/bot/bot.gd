@@ -135,9 +135,9 @@ func _circle_dodge_x(world: SimWorld) -> float:
 	var xs := world.soldier_x
 	var zs := world.soldier_z
 	var speed := minf(MAX_SPEED, registry.battle.formation_move_speed)
-	var reach := speed * boss.telegraph_left
-	if boss.state == BossSim.State.JUMP:
-		reach = 0.0
+	# Only the landing counts, so the flight is time to move too.
+	var flight := boss.jump_airtime * (1.0 - boss.jump_progress)
+	var reach := speed * (boss.telegraph_left + flight)
 	var cap := maxi(1, floori(xs.size() * boss.attack_hit_ratio + 1e-6))
 	var limit := world.squad_reach
 	var best_x := world.squad_x

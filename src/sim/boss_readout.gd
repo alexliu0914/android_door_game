@@ -69,7 +69,7 @@ var attacking: bool:
 var move_state: int:
 	get:
 		return _state.boss_move
-## Where the warned jump lands (x is target_x).
+## Where the warned jump lands (x is target_x); for a charge, the z it starts its run from.
 var target_z: float:
 	get:
 		return _state.boss_target_z
@@ -94,6 +94,14 @@ var jump_progress: float:
 		if _state.boss_state != BossSim.State.JUMP:
 			return 0.0
 		return clampf(_state.boss_jump_t / _def().jump_airtime[_state.boss_attack_phase], 0.0, 1.0)
+## Seconds the jump under way (or the phase's next one) flies: a player learns how long it takes.
+var jump_airtime: float:
+	get:
+		var def := _def()
+		if not def.has_jump:
+			return 0.0
+		var attacking_jump := attacking and _state.boss_attack_kind == BossAttack.Kind.JUMP
+		return def.jump_airtime[_state.boss_attack_phase if attacking_jump else _state.boss_phase]
 ## Seconds left of the recovery while the state is RECOVER.
 var recover_left: float:
 	get:

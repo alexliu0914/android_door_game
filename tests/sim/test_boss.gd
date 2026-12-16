@@ -183,6 +183,8 @@ func test_an_attack_under_way_keeps_the_phase_it_was_warned_in() -> void:
 
 ## Seconds of the next rest and of the warning that follows it.
 func _next_rest_and_warning(w: SimWorld, input: SimInput) -> Vector2:
+	# A whole rest: from the end of an attack, not from wherever a rest already is.
+	_until_state(w, BOSS_STATE.RECOVER, input, 4000)
 	_until_state(w, BOSS_STATE.REST, input, 4000)
 	SimTestKit.drain(w)
 	var rest := _until_state(w, BOSS_STATE.TELEGRAPH, input) / 60.0
