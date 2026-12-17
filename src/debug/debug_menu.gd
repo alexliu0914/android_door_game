@@ -16,6 +16,8 @@ signal boss_hold_toggled(enabled: bool)
 ## (0) or the full enrage (1).
 signal boss_phase_requested(phase: int)
 signal boss_time_requested(full: bool)
+## P4-A3: the boss-fight aim limit in degrees, -1 for battle.json's.
+signal boss_aim_selected(deg: float)
 signal stress_toggled
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
@@ -26,11 +28,16 @@ const BOSS_ATTACKS: PackedStringArray = ["Boss：自動", "只衝撞", "只跳�
 ## Phase buttons (index + 1 is the phase) and time buttons.
 const BOSS_PHASES: PackedStringArray = ["→ 激怒", "→ 狂暴"]
 const BOSS_TIMES: PackedStringArray = ["→ 時間壓力", "→ 極限狂暴"]
+## Aim limit buttons (P4-A3): -1 is battle.json's value.
+const BOSS_AIMS: Array[float] = [-1.0, 0.0, 15.0, 20.0, 30.0]
 
 var _touches := {}
 var _panel: PanelContainer
 var _perf: PerfPanel
 var _speed_label: Label
+var _aim_label: Label
+var _aim_deg: float = -1.0
+var _world: SimWorld
 
 
 func _ready() -> void:
@@ -66,8 +73,10 @@ func is_open() -> bool:
 
 
 func bind(monitor: PerfMonitor, world: SimWorld) -> void:
+	_world = world
 	if _perf != null:
 		_perf.bind(monitor, world)
+		_show_aim()
 
 
 func refresh(speed: float) -> void:
@@ -112,6 +121,9 @@ func _build() -> void:
 	box.add_child(_row(range(BOSS_ATTACKS.size()).map(_boss_attack_button)))
 	box.add_child(_row(range(BOSS_PHASES.size()).map(_boss_phase_button)))
 	box.add_child(_row(range(BOSS_TIMES.size()).map(_boss_time_button)))
+	_aim_label = UiKit.label("", 28)
+	box.add_child(_aim_label)
+	box.add_child(_row(BOSS_AIMS.map(_boss_aim_button)))
 	var hold := CheckButton.new()
 	# Under the hold a forced smash waits for the boss to come close, which it never does.
 	hold.text = "Boss 攻擊之間不移動（只重拳時不出招）"
@@ -154,6 +166,25 @@ func _boss_phase_button(k: int) -> Button:
 	var b := UiKit.button(BOSS_PHASES[k], 28)
 	b.pressed.connect(func() -> void: boss_phase_requested.emit(k + 1))
 	return b
+
+
+func _boss_aim_button(deg: float) -> Button:
+	var b := UiKit.button("正式" if deg < 0.0 else ("關閉 0°" if deg == 0.0 else "%d°" % deg), 28)
+	b.pressed.connect(
+		func() -> void:
+			_aim_deg = deg
+			_show_aim()
+			boss_aim_selected.emit(deg)
+	)
+	return b
+
+
+func _show_aim() -> void:
+	if _aim_label == null:
+		return
+	var data := "?" if _world == null else "%d°" % _world.boss_aim_data_deg
+	var now := "正式設定 %s" % data if _aim_deg < 0.0 else "%d°" % _aim_deg
+	_aim_label.text = "Boss 瞄準角度：%s" % now
 
 
 func _boss_time_button(k: int) -> Button:

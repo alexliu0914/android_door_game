@@ -19,6 +19,8 @@ var invincible: bool = false
 ## Debug Menu (P4-A): forced BossAttack.Force and a boss that stays put between attacks.
 var boss_attack: int = BossAttack.Force.AUTO
 var boss_hold: bool = false
+## Debug Menu (P4-A3): the boss-fight aim limit in degrees, -1 for battle.json's.
+var boss_aim_deg: float = -1.0
 
 var _registry: DataRegistry
 var _world: SimWorld
@@ -62,6 +64,7 @@ func _ready() -> void:
 		_debug.boss_requested.connect(func() -> void: _queued_boss = true)
 		_debug.boss_attack_selected.connect(func(f: int) -> void: boss_attack = f)
 		_debug.boss_hold_toggled.connect(func(on: bool) -> void: boss_hold = on)
+		_debug.boss_aim_selected.connect(func(deg: float) -> void: boss_aim_deg = deg)
 		_debug.boss_phase_requested.connect(func(p: int) -> void: _queued_phase = p)
 		_debug.boss_time_requested.connect(_queue_boss_time)
 		_debug.stress_toggled.connect(_toggle_stress)
@@ -107,6 +110,7 @@ func _process(delta: float) -> void:
 		_sim_input.invincible = invincible
 		_sim_input.boss_attack = boss_attack
 		_sim_input.boss_hold = boss_hold
+		_sim_input.boss_aim_deg = boss_aim_deg
 		_sim_input.boss_phase_to = _queued_phase
 		_sim_input.boss_time_to = _queued_time
 		_queued_phase = -1

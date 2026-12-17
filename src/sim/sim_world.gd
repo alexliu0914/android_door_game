@@ -195,6 +195,19 @@ var projectile_visual_count: PackedInt32Array:
 var projectile_look: PackedInt32Array:
 	get:
 		return _state.projectiles.look.slice(0, projectile_count)
+## Sideways metres per metre along -z of each bullet (fan pellets, boss-fight aim; P4-A3).
+var projectile_drift: PackedFloat32Array:
+	get:
+		return _state.projectiles.drift.slice(0, projectile_count)
+## tan of the boss-fight aim limit this step (BossAim.limit): 0 while soldiers shoot straight.
+## The view turns the soldiers' bodies with it and BossAim.drift.
+var boss_aim_limit: float:
+	get:
+		return BossAim.limit(_state)
+## The aim limit battle.json sets, in degrees (the Debug Menu's "正式" choice).
+var boss_aim_data_deg: float:
+	get:
+		return _state.battle.boss_aim_max_deg
 var projectile_prev_x: PackedFloat32Array:
 	get:
 		return _state.projectiles.prev_x.slice(0, projectile_count)
