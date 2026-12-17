@@ -135,3 +135,23 @@ func test_notices_come_once_each_and_dodges_follow_the_event() -> void:
 	ev.push(SimEventBuffer.Kind.BOSS_PHASE_CHANGED, 0.0, 0.0, 0.0, 1)
 	notices.consume_events(ev)
 	assert_eq(notices.banner.text, "激怒！", "a new run shows them again")
+
+
+func test_steady_fire_does_not_wash_out_the_rage_colour() -> void:
+	var w := _world(BossAttack.Force.AUTO)
+	var view := BossView.new()
+	add_child_autofree(view)
+	SimTestKit.state(w).boss_time = 1000.0
+	view.render(w, 1.0)
+	for k in 30:
+		view.hit_at(w.boss.x, w.boss.z, w)
+		view.tick(1.0 / 60.0)
+		view.render(w, 1.0)
+	var body := view.body.material_override as StandardMaterial3D
+	var c := body.albedo_color
+	assert_lt(c.g, 0.4, "a hit every frame keeps the body dark red, not white")
+	view.flash()
+	view.tick(0.0)
+	assert_gt(
+		(view.body.material_override as StandardMaterial3D).albedo_color.g, 0.8, "a phase flash"
+	)

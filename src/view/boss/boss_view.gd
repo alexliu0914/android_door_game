@@ -32,6 +32,9 @@ const BODY_COLOR := Color(0.45, 0.2, 0.62)
 const FLASH_COLOR := Color(1.0, 1.0, 1.0)
 const HIT_FLASH_SECONDS := 0.05
 const BIG_FLASH_SECONDS := 0.18
+## How far a bullet hit whitens the body (P4-A2): a whole army hits it every frame, and a full
+## white flash per hit kept it white and hid its rage colours. Phase changes still flash fully.
+const HIT_FLASH_STRENGTH := 0.3
 ## Rage (P4-A2): how far each health phase darkens the body (normal, 激怒, 狂暴); the time pressure
 ## takes it the rest of the way.
 const PHASE_RAGE: Array[float] = [0.0, 0.45, 0.8]
@@ -55,6 +58,7 @@ var _body_material: StandardMaterial3D
 var _strip_material: StandardMaterial3D
 var _flash_left: float = 0.0
 var _flash_length: float = HIT_FLASH_SECONDS
+var _flash_strength: float = 1.0
 var _shown_flash: float = -1.0
 var _clock: float = 0.0
 var _shown_label: String = ""
@@ -212,14 +216,15 @@ func hit_at(x: float, z: float, w: SimWorld) -> void:
 	if not boss.active:
 		return
 	if absf(x - boss.x) <= boss.width * 0.5 + 0.3 and absf(z - boss.z) <= boss.depth * 0.5 + 0.6:
-		flash(HIT_FLASH_SECONDS)
+		flash(HIT_FLASH_SECONDS, HIT_FLASH_STRENGTH)
 		_punch_left = PUNCH_SECONDS
 
 
-func flash(seconds: float = BIG_FLASH_SECONDS) -> void:
+func flash(seconds: float = BIG_FLASH_SECONDS, strength: float = 1.0) -> void:
 	if seconds >= _flash_left:
 		_flash_left = seconds
 		_flash_length = seconds
+		_flash_strength = strength
 
 
 ## Advances the flash and the strip's pulse; call once per frame.
@@ -227,7 +232,7 @@ func tick(delta: float) -> void:
 	_clock += delta
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_punch_left = maxf(_punch_left - delta, 0.0)
-	var f := _flash_left / _flash_length if _flash_left > 0.0 else 0.0
+	var f := _flash_left / _flash_length * _flash_strength if _flash_left > 0.0 else 0.0
 	var shade := f + _warn_urgency * 2.0 + _rage * 4.0
 	if shade != _shown_flash:
 		_shown_flash = shade
