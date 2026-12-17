@@ -30,6 +30,8 @@ var _accumulator: float = 0.0
 var _queued_spawns: int = 0
 var _queued_gate_row: bool = false
 var _queued_boss: bool = false
+var _queued_phase: int = -1
+var _queued_time: float = -1.0
 
 @onready var _view: BattleView = $BattleView
 @onready var _input: InputAdapter = $InputAdapter
@@ -60,6 +62,8 @@ func _ready() -> void:
 		_debug.boss_requested.connect(func() -> void: _queued_boss = true)
 		_debug.boss_attack_selected.connect(func(f: int) -> void: boss_attack = f)
 		_debug.boss_hold_toggled.connect(func(on: bool) -> void: boss_hold = on)
+		_debug.boss_phase_requested.connect(func(p: int) -> void: _queued_phase = p)
+		_debug.boss_time_requested.connect(_queue_boss_time)
 		_debug.stress_toggled.connect(_toggle_stress)
 	get_viewport().size_changed.connect(_update_drag_scale)
 	settings.changed.connect(_apply_settings)
@@ -80,6 +84,8 @@ func start_run(mode: RunConfig.Mode) -> void:
 	_queued_spawns = 0
 	_queued_gate_row = false
 	_queued_boss = false
+	_queued_phase = -1
+	_queued_time = -1.0
 	_events.clear()
 	_perf.reset()
 
@@ -101,6 +107,10 @@ func _process(delta: float) -> void:
 		_sim_input.invincible = invincible
 		_sim_input.boss_attack = boss_attack
 		_sim_input.boss_hold = boss_hold
+		_sim_input.boss_phase_to = _queued_phase
+		_sim_input.boss_time_to = _queued_time
+		_queued_phase = -1
+		_queued_time = -1.0
 		_queued_spawns = 0
 		_queued_gate_row = false
 		_queued_boss = false
@@ -118,6 +128,7 @@ func _process(delta: float) -> void:
 	_view.render(_accumulator / SimWorld.DT if running else 1.0)
 	_events = _world.drain_events(_events)
 	_view.consume_events(_events, delta)
+	_hud.consume_events(_events)
 	# The camera eases back as the army grows, which changes how far a finger drag reaches.
 	_update_drag_scale()
 	_perf.end_frame(delta, Time.get_ticks_usec() - t1)
@@ -127,6 +138,12 @@ func _process(delta: float) -> void:
 	var over := _world.phase == SimWorld.Phase.LOST or _world.phase == SimWorld.Phase.WON
 	if over and not _result.visible:
 		_result.show_result(_world, menu_requested.get_connections().size() > 0)
+
+
+## Debug (P4-A2): the boss's clock to the start of the time pressure, or of the full enrage.
+func _queue_boss_time(full: bool) -> void:
+	var boss := _world.boss
+	_queued_time = boss.enrage_full_at if full else boss.enrage_after
 
 
 func _toggle_stress() -> void:

@@ -9,6 +9,8 @@ extends Node3D
 ## each hit squashes it a little. P4-A: the body is posed by BossPose (stomping, leaning into a
 ## strafe, pressing down before a charge, crouching and arcing through a jump) on a rig node,
 ## and BossMarks draws its shadow and a jump's landing circle. Warnings draw over the bullets.
+## P4-A2: SmashMark draws the smash's rectangle; the body darkens to a deep red as the boss rages
+## (its health phases, then the time pressure) and a core on its chest glows and pulses.
 
 const HEIGHT := 3.4
 ## How much wider the body is drawn than the hit box the sim uses.
@@ -30,11 +32,20 @@ const BODY_COLOR := Color(0.45, 0.2, 0.62)
 const FLASH_COLOR := Color(1.0, 1.0, 1.0)
 const HIT_FLASH_SECONDS := 0.05
 const BIG_FLASH_SECONDS := 0.18
+## Rage (P4-A2): how far each health phase darkens the body (normal, 激怒, 狂暴); the time pressure
+## takes it the rest of the way.
+const PHASE_RAGE: Array[float] = [0.0, 0.45, 0.8]
+const RAGE_BODY := Color(0.42, 0.04, 0.06)
+const EYE_RAGE_COLOR := Color(1.0, 0.3, 0.05)
+const CORE_COLOR := Color(1.0, 0.35, 0.1)
+const CORE_SIZE := Vector3(0.22, 0.16, 0.05)
 
 var rig: Node3D
 var body: MeshInstance3D
 var strip: MeshInstance3D
 var marks: BossMarks
+var smash_mark: SmashMark
+var core: MeshInstance3D
 var name_label: Label3D
 var head: MeshInstance3D
 var eyes: Array[MeshInstance3D] = []
@@ -51,6 +62,9 @@ var _eye_material: StandardMaterial3D
 var _punch_left: float = 0.0
 var _warn_urgency: float = 0.0
 var _pulse: float = 0.0
+## 0 calm .. 1 fully enraged, from the last render.
+var _rage: float = 0.0
+var _core_material: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -65,6 +79,8 @@ func _ready() -> void:
 	rig.add_child(body)
 	marks = BossMarks.new()
 	add_child(marks)
+	smash_mark = SmashMark.new()
+	add_child(smash_mark)
 	_strip_material = StandardMaterial3D.new()
 	_strip_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_strip_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -108,6 +124,14 @@ func _make_head() -> void:
 		eye.visible = false
 		rig.add_child(eye)
 		eyes.append(eye)
+	_core_material = StandardMaterial3D.new()
+	_core_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_core_material.albedo_color = CORE_COLOR
+	core = MeshInstance3D.new()
+	core.mesh = BoxMesh.new()
+	core.material_override = _core_material
+	core.visible = false
+	rig.add_child(core)
 	var edge_material := StandardMaterial3D.new()
 	edge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	edge_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -130,11 +154,14 @@ func render(w: SimWorld, alpha: float) -> void:
 	head.visible = boss.active
 	for eye in eyes:
 		eye.visible = boss.active
+	_rage = rage_of(boss)
+	core.visible = boss.active and _rage > 0.0
 	if not boss.active:
 		strip.visible = false
 		for edge in edges:
 			edge.visible = false
 		marks.render(boss, 0.0, 0.0, 0.0, 0.0, 0.0)
+		smash_mark.render(boss, 0.0, 0.0)
 		return
 	var x := lerpf(boss.prev_x, boss.x, alpha)
 	var z := lerpf(boss.prev_z, boss.z, alpha)
@@ -156,6 +183,15 @@ func render(w: SimWorld, alpha: float) -> void:
 	name_label.position = Vector3(x, pose.lift + top + 0.6, z)
 	_render_strip(boss, z)
 	marks.render(boss, x, z, pose.lift, pose.urgency, _pulse)
+	smash_mark.render(boss, pose.urgency, _pulse)
+
+
+## 0..1: how enraged the boss looks, from its health phase and the time pressure.
+static func rage_of(boss: BossReadout) -> float:
+	if not boss.active:
+		return 0.0
+	var by_phase := PHASE_RAGE[clampi(boss.phase, 0, PHASE_RAGE.size() - 1)]
+	return maxf(by_phase, boss.enrage_level)
 
 
 func _place_head(width: float, height: float, depth: float) -> void:
@@ -166,6 +202,8 @@ func _place_head(width: float, height: float, depth: float) -> void:
 	for k in 2:
 		eyes[k].scale = Vector3(width * 0.12, height * 0.06, 0.05)
 		eyes[k].position = Vector3(width * (0.18 if k == 0 else -0.18), height * 0.82, front)
+	core.scale = Vector3(width, height, 1.0) * CORE_SIZE * (1.0 + 0.25 * _pulse * _rage)
+	core.position = Vector3(0.0, height * 0.55, front + 0.01)
 
 
 ## A bullet hit at (x, z): flash the body if it hit the boss rather than something else.
@@ -190,12 +228,15 @@ func tick(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_punch_left = maxf(_punch_left - delta, 0.0)
 	var f := _flash_left / _flash_length if _flash_left > 0.0 else 0.0
-	var shade := f + _warn_urgency * 2.0
+	var shade := f + _warn_urgency * 2.0 + _rage * 4.0
 	if shade != _shown_flash:
 		_shown_flash = shade
-		var winding := BODY_COLOR.lerp(WARN_BODY, _warn_urgency)
+		var base := BODY_COLOR.lerp(RAGE_BODY, _rage)
+		var winding := base.lerp(WARN_BODY, _warn_urgency)
 		_body_material.albedo_color = winding.lerp(FLASH_COLOR, f)
-		_eye_material.albedo_color = EYE_COLOR.lerp(EYE_WARN_COLOR, minf(_warn_urgency * 2.0, 1.0))
+		var eye := EYE_COLOR.lerp(EYE_RAGE_COLOR, _rage)
+		_eye_material.albedo_color = eye.lerp(EYE_WARN_COLOR, minf(_warn_urgency * 2.0, 1.0))
+	_core_material.albedo_color = CORE_COLOR * (0.6 + 0.6 * _pulse * _rage)
 
 
 func _render_strip(boss: BossReadout, boss_z: float) -> void:

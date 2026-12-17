@@ -181,6 +181,31 @@ static func spike() -> AudioStreamWAV:
 	return _to_wav(samples)
 
 
+## Low growl rising in pitch: the boss rages (a health phase, the time pressure; P4-A2).
+static func rage() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 53
+	var samples := _blank(0.45)
+	var phase := 0.0
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		phase += TAU * lerpf(70.0, 140.0, t / 0.45) / MIX_RATE
+		var growl := signf(sin(phase)) * 0.35 + sin(phase * 2.0) * 0.3
+		var grit := rng.randf_range(-1.0, 1.0) * 0.2
+		samples[i] = (growl + grit) * minf(1.0, t * 30.0) * minf(1.0, (0.45 - t) * 8.0)
+	return _to_wav(samples)
+
+
+## Two quick bright notes: a dodge (P4-A2).
+static func dodge() -> AudioStreamWAV:
+	var samples := _blank(0.16)
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var freq := 1318.5 if t < 0.07 else 1760.0
+		samples[i] = sin(TAU * freq * t) * 0.5 * exp(-fmod(t, 0.07) * 25.0)
+	return _to_wav(samples)
+
+
 ## Rising four-note fanfare: the boss is down.
 static func victory() -> AudioStreamWAV:
 	var samples := _blank(0.3)

@@ -38,20 +38,20 @@ var _overlay_rim_material: StandardMaterial3D
 
 
 func _ready() -> void:
-	_circle_material = _flat(CIRCLE_COLOR)
+	_circle_material = flat(CIRCLE_COLOR)
 	circle = _disc(_circle_material, 0.035)
-	_fill_material = _flat(FILL_COLOR)
+	_fill_material = flat(FILL_COLOR)
 	fill = _disc(_fill_material, 0.045)
 	var torus := TorusMesh.new()
 	torus.inner_radius = 1.0 - RIM_WIDTH
 	torus.outer_radius = 1.0
 	torus.rings = 48
 	torus.ring_segments = 4
-	rim = _mesh(torus, _flat(RIM_COLOR), 0.06)
-	_overlay_rim_material = _overlay(RIM_COLOR)
+	rim = _mesh(torus, flat(RIM_COLOR), 0.06)
+	_overlay_rim_material = overlay(RIM_COLOR)
 	overlay_rim = _mesh(torus, _overlay_rim_material, 0.06)
-	overlay_tint = _disc(_overlay(Color(CIRCLE_COLOR, OVERLAY_TINT_ALPHA)), 0.05)
-	_shadow_material = _flat(SHADOW_COLOR)
+	overlay_tint = _disc(overlay(Color(CIRCLE_COLOR, OVERLAY_TINT_ALPHA)), 0.05)
+	_shadow_material = flat(SHADOW_COLOR)
 	_shadow_material.render_priority = 0
 	shadow = _disc(_shadow_material, 0.02)
 
@@ -122,7 +122,7 @@ func _mesh(shape: Mesh, material: StandardMaterial3D, y: float) -> MeshInstance3
 	return m
 
 
-static func _flat(color: Color) -> StandardMaterial3D:
+static func flat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -132,8 +132,8 @@ static func _flat(color: Color) -> StandardMaterial3D:
 	return m
 
 
-static func _overlay(color: Color) -> StandardMaterial3D:
-	var m := _flat(color)
+static func overlay(color: Color) -> StandardMaterial3D:
+	var m := flat(color)
 	m.no_depth_test = true
 	m.render_priority = OVERLAY_PRIORITY
 	return m

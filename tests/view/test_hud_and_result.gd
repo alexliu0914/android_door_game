@@ -71,15 +71,34 @@ func test_boss_bar_empties_with_the_boss() -> void:
 	assert_almost_eq(bar.fill, 0.25, 1e-6)
 
 
-func test_boss_bar_says_when_the_boss_enrages() -> void:
+## P4-A2: the time pressure only pulses the bar (no words); the full enrage says 極限狂暴. The test
+## boss's enrage starts at 10 s and is full at 20 s.
+func test_boss_bar_warns_of_the_time_pressure_without_words() -> void:
 	var w := _boss_world()
 	var hud := _hud(w)
 	hud.refresh()
 	var bar := hud.find_children("*", "BossBar", true, false)[0] as BossBar
 	assert_eq(bar.boss_name(), w.boss.display_name)
+	assert_eq(bar.pressure, 0.0)
 	SimTestKit.state(w).boss_time = 15.0
 	hud.refresh()
-	assert_eq(bar.boss_name(), w.boss.display_name + "  狂暴")
+	assert_eq(bar.boss_name(), w.boss.display_name, "no text for the time pressure")
+	assert_gt(bar.pressure, 0.0, "but the bar warns")
+	SimTestKit.state(w).boss_time = 25.0
+	hud.refresh()
+	assert_eq(bar.boss_name(), w.boss.display_name + "  極限狂暴")
+
+
+func test_boss_bar_names_and_colours_the_health_phase() -> void:
+	var w := _boss_world()
+	var hud := _hud(w)
+	hud.refresh()
+	var bar := hud.find_children("*", "BossBar", true, false)[0] as BossBar
+	var calm := bar.fill_color()
+	BossSim.damage(SimTestKit.state(w), w.boss.hp * 0.6, 0.0, 0.0)
+	hud.refresh()
+	assert_eq(bar.boss_name(), w.boss.display_name + "  激怒")
+	assert_ne(bar.fill_color(), calm)
 
 
 func test_hud_shows_combo_and_boosts_from_the_world() -> void:

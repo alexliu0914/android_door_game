@@ -79,7 +79,8 @@ func set_translucent(opacity: float) -> void:
 ## flash, counts and looks may be empty, meaning no instance flashes, none is heavy and all keep
 ## the base look. counts is how many shots an instance stands for: a merged bullet is drawn
 ## thicker and longer by sqrt(count). looks is each bullet's look (LOOK_*). Past max_visible only
-## every k-th entity is drawn (instance j is entity j x k).
+## every k-th entity is drawn (instance j is entity j x k). scales (P4-A2) shrinks each instance
+## about the ground (a refilled soldier growing back); empty keeps them all at 1.
 func draw(
 	n: int,
 	x: PackedFloat32Array,
@@ -89,7 +90,8 @@ func draw(
 	alpha: float,
 	flash: PackedFloat32Array,
 	counts: PackedInt32Array = PackedInt32Array(),
-	looks: PackedInt32Array = PackedInt32Array()
+	looks: PackedInt32Array = PackedInt32Array(),
+	scales: PackedFloat32Array = PackedFloat32Array()
 ) -> void:
 	var step := 1
 	if max_visible > 0 and n > max_visible:
@@ -99,6 +101,7 @@ func draw(
 	var has_flash := not flash.is_empty()
 	var has_counts := not counts.is_empty()
 	var has_looks := not looks.is_empty()
+	var has_scales := not scales.is_empty()
 	var last_look := LOOK_WIDTH.size() - 1
 	var y := _height
 	for slot in count:
@@ -108,6 +111,8 @@ func draw(
 		buf[o + 7] = y
 		buf[o + 11] = lerpf(pz[i], z[i], alpha)
 		buf[o + 12] = flash[i] if has_flash else 0.0
+		if has_scales:
+			_scale(buf, o, scales[i], y)
 		if not (has_counts or has_looks):
 			continue
 		var heavy := clampf(sqrt(float(counts[i])), 1.0, MAX_HEAVY) if has_counts else 1.0
@@ -123,3 +128,11 @@ func draw(
 			buf[o + 15] = c.b
 	multimesh.buffer = buf
 	multimesh.visible_instance_count = count
+
+
+## Scales instance o's basis evenly, its feet staying on the ground.
+static func _scale(buf: PackedFloat32Array, o: int, sc: float, height: float) -> void:
+	buf[o] = sc
+	buf[o + 5] = sc
+	buf[o + 10] = sc
+	buf[o + 7] = height * sc

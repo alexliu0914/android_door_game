@@ -1,0 +1,137 @@
+extends GutTest
+## The P4-A2 boss fight on screen: the smash's rectangle is drawn exactly where the sim locked it
+## and only while it warns; the boss darkens as it rages; a soldier the reserve put back grows back
+## at its real place (only it, never the whole army); notices come once each and the dodge words
+## follow BOSS_DODGED. Looks and feel are for the phone list (docs/acceptance/P4A2.md).
+
+
+func _world(force: int, extra: int = 30) -> SimWorld:
+	var o := load("res://tests/sim/test_boss_smash.gd").overrides() as Dictionary
+	var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 1, extra)
+	var input := _forced(force)
+	input.skip_to_boss = true
+	w.step(input)
+	return w
+
+
+func _forced(force: int, invincible: bool = true) -> SimInput:
+	var input := SimTestKit.input(0.0, 0, invincible)
+	input.boss_attack = force
+	return input
+
+
+func test_the_rectangle_marks_the_smash_where_the_sim_locked_it() -> void:
+	var w := _world(BossAttack.Force.SMASH)
+	var view := BossView.new()
+	add_child_autofree(view)
+	var input := _forced(BossAttack.Force.SMASH)
+	var shown := 0
+	for k in 1800:
+		w.step(input)
+		view.render(w, 1.0)
+		var warning := (
+			w.boss.state == BossSim.State.TELEGRAPH and w.boss.attack_kind == BossAttack.Kind.SMASH
+		)
+		assert_eq(view.smash_mark.visible, warning)
+		assert_false(view.marks.circle.visible, "no circle for a smash")
+		assert_false(view.strip.visible, "no strip for a smash")
+		if warning:
+			shown += 1
+			var area := view.smash_mark.area
+			assert_almost_eq(area.position.x, w.boss.target_x, 1e-5)
+			assert_almost_eq(area.position.z, w.boss.target_z + w.boss.smash_depth * 0.5, 1e-5)
+			assert_almost_eq(area.scale.x, w.boss.smash_width, 1e-5)
+			assert_almost_eq(area.scale.z, w.boss.smash_depth, 1e-5)
+	assert_gt(shown, 30)
+
+
+func test_the_boss_darkens_as_it_rages() -> void:
+	var w := _world(BossAttack.Force.AUTO)
+	var calm := BossView.rage_of(w.boss)
+	BossSim.damage(SimTestKit.state(w), w.boss.hp * 0.6, 0.0, 0.0)
+	var angry := BossView.rage_of(w.boss)
+	SimTestKit.state(w).boss_time = 1000.0
+	var full := BossView.rage_of(w.boss)
+	assert_eq(calm, 0.0)
+	assert_gt(angry, calm)
+	assert_eq(full, 1.0)
+
+
+func test_a_refilled_soldier_grows_back_in_place_and_only_it() -> void:
+	var w := _world(BossAttack.Force.SMASH, 99)
+	SimTestKit.state(w).reserve_by_type[0] += 50
+	var fx := BossFeedback.new()
+	add_child_autofree(fx)
+	var vfx := BattleVfx.new()
+	add_child_autofree(vfx)
+	var sfx := SfxPlayer.new()
+	add_child_autofree(sfx)
+	var cam := BattleCamera.new()
+	add_child_autofree(cam)
+	var boss := BossView.new()
+	add_child_autofree(boss)
+	var soldiers := EntityRenderer.new()
+	add_child_autofree(soldiers)
+	soldiers.setup(BoxMesh.new(), Color.BLUE, SoldierStore.CAPACITY, 0.45, false)
+	fx.setup(vfx, sfx, cam, boss, soldiers)
+	fx.bind(w)
+	var input := _forced(BossAttack.Force.SMASH, false)
+	var knocked := 0
+	for k in 1800:
+		w.step(input)
+		var ev := SimTestKit.drain(w)
+		for i in ev.count:
+			fx.on_event(ev.kind[i], ev.x[i], ev.z[i], ev.value[i], ev.ival[i])
+			if ev.kind[i] == SimEventBuffer.Kind.BOSS_SMASH_LANDED:
+				knocked = int(ev.value[i])
+		fx.tick(1.0 / 60.0)
+		if knocked > 0:
+			break
+	assert_gt(knocked, 0)
+	assert_eq(w.soldier_count, 100, "the reserve refilled the field")
+	assert_eq(fx.refilling_count(), knocked, "only the refilled soldiers")
+	var flash := PackedFloat32Array()
+	flash.resize(SoldierStore.CAPACITY)
+	var scales := PackedFloat32Array()
+	scales.resize(SoldierStore.CAPACITY)
+	fx.apply(flash, scales, w.soldier_count)
+	var small := 0
+	for i in w.soldier_count:
+		if scales[i] < 1.0:
+			small += 1
+	assert_eq(small, knocked)
+	for k in 40:
+		fx.tick(1.0 / 60.0)
+	assert_eq(fx.refilling_count(), 0, "whole again within 0.65 s")
+
+
+func test_notices_come_once_each_and_dodges_follow_the_event() -> void:
+	var notices := BossNotices.new()
+	add_child_autofree(notices)
+	var ev := SimEventBuffer.new()
+	ev.push(SimEventBuffer.Kind.BOSS_PHASE_CHANGED, 0.0, 0.0, 0.0, 1)
+	notices.consume_events(ev)
+	assert_eq(notices.banner.text, "激怒！")
+	notices.banner.text = ""
+	notices.consume_events(ev)
+	assert_eq(notices.banner.text, "", "once a run")
+	ev.clear()
+	ev.push(SimEventBuffer.Kind.BOSS_PHASE_CHANGED, 0.0, 0.0, 0.0, 2)
+	ev.push(SimEventBuffer.Kind.BOSS_ENRAGED, 0.0, 0.0, 0.0, BossSim.Alert.PRESSURE)
+	notices.consume_events(ev)
+	assert_eq(notices.banner.text, "狂暴！", "no words for the time pressure")
+	ev.clear()
+	ev.push(SimEventBuffer.Kind.BOSS_ENRAGED, 0.0, 0.0, 0.0, BossSim.Alert.FULL)
+	ev.push(SimEventBuffer.Kind.BOSS_DODGED, 0.0, 0.0, 10.0, BossDodge.Result.PERFECT)
+	notices.consume_events(ev)
+	assert_eq(notices.banner.text, "極限狂暴！")
+	assert_eq(notices.dodge.text, "完美閃避！")
+	ev.clear()
+	ev.push(SimEventBuffer.Kind.BOSS_DODGED, 0.0, 0.0, 10.0, BossDodge.Result.PARTIAL)
+	notices.consume_events(ev)
+	assert_eq(notices.dodge.text, "成功迴避！")
+	notices.reset()
+	ev.clear()
+	ev.push(SimEventBuffer.Kind.BOSS_PHASE_CHANGED, 0.0, 0.0, 0.0, 1)
+	notices.consume_events(ev)
+	assert_eq(notices.banner.text, "激怒！", "a new run shows them again")

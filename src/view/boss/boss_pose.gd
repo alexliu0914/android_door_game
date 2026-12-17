@@ -23,6 +23,12 @@ const WALK_PACE := 1.5
 const JUMP_STRETCH := 0.12
 const RECOVER_SAG := 0.14
 const RECOVER_SECONDS := 0.5
+## The smash (P4-A2): rearing up and back while it warns, then slammed forward and down.
+const SMASH_REAR_LIFT := 0.8
+const SMASH_REAR_LEAN := -0.4
+const SMASH_STRETCH := 0.14
+const SMASH_SLAM_LEAN := 0.45
+const SMASH_SLAM_SAG := 0.25
 
 ## Metres above the ground.
 var lift: float = 0.0
@@ -46,6 +52,10 @@ static func of(boss: BossReadout, speed: float, clock: float) -> BossPose:
 			pose.urgency = 1.0 - clampf(boss.telegraph_left / total, 0.0, 1.0)
 			if boss.attack_kind == BossAttack.Kind.JUMP:
 				pose.squash = JUMP_CROUCH * pose.urgency
+			elif boss.attack_kind == BossAttack.Kind.SMASH:
+				pose.lift = SMASH_REAR_LIFT * pose.urgency
+				pose.pitch = SMASH_REAR_LEAN * pose.urgency
+				pose.squash = -SMASH_STRETCH * pose.urgency
 			else:
 				pose.squash = CHARGE_CROUCH * pose.urgency
 				pose.pitch = CHARGE_LEAN * pose.urgency
@@ -56,7 +66,11 @@ static func of(boss: BossReadout, speed: float, clock: float) -> BossPose:
 			pose.lift = JUMP_HEIGHT * arc
 			pose.squash = -JUMP_STRETCH * arc
 		BossSim.State.RECOVER:
-			pose.squash = RECOVER_SAG * clampf(boss.recover_left / RECOVER_SECONDS, 0.0, 1.0)
+			var left := clampf(boss.recover_left / RECOVER_SECONDS, 0.0, 1.0)
+			pose.squash = RECOVER_SAG * left
+			if boss.attack_kind == BossAttack.Kind.SMASH:
+				pose.pitch = SMASH_SLAM_LEAN * left
+				pose.squash = SMASH_SLAM_SAG * left
 		_:
 			_walk(pose, boss, speed, clock)
 	return pose
