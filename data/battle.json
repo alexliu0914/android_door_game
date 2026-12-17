@@ -29,7 +29,7 @@
 	},
 	"boss_aim": {
 		"max_deg": 20,
-		"boss_hp_mult": 1.6
+		"boss_hp_mult": 1.8
 	},
 	"combo": {
 		"window": 2.0
