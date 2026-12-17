@@ -11,9 +11,10 @@
 			"first_cooldown": 0.6,
 			"return_speed": 8.0,
 			"charge_end_z": 1.0,
-			"phase_thresholds": [0.5],
+			"phase_thresholds": [0.5, 0.25],
 			"phases": [
 				{ "telegraph": 1.2, "cooldown": 2.0, "charge_speed": 24.0, "strip_width": 3.0, "hit_ratio": 0.25, "recover": 0.5 },
+				{ "telegraph": 0.9, "cooldown": 1.5, "charge_speed": 30.0, "strip_width": 3.0, "hit_ratio": 0.25, "recover": 0.4 },
 				{ "telegraph": 0.9, "cooldown": 1.5, "charge_speed": 30.0, "strip_width": 3.0, "hit_ratio": 0.25, "recover": 0.4 }
 			],
 			"motion": {
@@ -29,13 +30,15 @@
 				"track": { "offset": 1.0, "deadband": 0.6, "retarget_min": 0.25 },
 				"phases": [
 					{ "approach_speed": 2.5, "strafe_speed": 2.4 },
-					{ "approach_speed": 3.2, "strafe_speed": 3.2 }
+					{ "approach_speed": 3.2, "strafe_speed": 3.2 },
+					{ "approach_speed": 3.6, "strafe_speed": 3.4 }
 				]
 			},
 			"jump": {
 				"reach": 0.5,
 				"phases": [
 					{ "telegraph": 1.3, "radius": 1.8, "hit_ratio": 0.2, "airtime": 0.6, "recover": 0.6 },
+					{ "telegraph": 1.0, "radius": 2.0, "hit_ratio": 0.25, "airtime": 0.5, "recover": 0.45 },
 					{ "telegraph": 1.0, "radius": 2.0, "hit_ratio": 0.25, "airtime": 0.5, "recover": 0.45 }
 				]
 			},
@@ -43,15 +46,17 @@
 				"max_gap": 2.0,
 				"phases": [
 					{ "telegraph": 1.1, "width": 3.2, "depth": 3.0, "hit_ratio": 0.12, "recover": 0.5 },
+					{ "telegraph": 0.9, "width": 3.6, "depth": 3.0, "hit_ratio": 0.15, "recover": 0.4 },
 					{ "telegraph": 0.9, "width": 3.6, "depth": 3.0, "hit_ratio": 0.15, "recover": 0.4 }
 				]
 			},
 			"choice": [
 				{ "charge": 1.2, "jump": 1.0, "smash": 1.0 },
-				{ "charge": 1.0, "jump": 1.0, "smash": 1.5 }
+				{ "charge": 1.0, "jump": 1.0, "smash": 1.5 },
+				{ "charge": 1.0, "jump": 1.2, "smash": 1.8 }
 			],
 			"dodge": { "min_move": 0.5, "partial_share": 0.5 },
-			"enrage": { "after": 8.0, "ramp": 6.0, "cooldown": 0.6, "telegraph": 0.8, "strip_width": 9.0, "hit_ratio": 0.6 }
+			"enrage": { "after": 20.0, "ramp": 6.0, "cooldown": 0.6, "telegraph": 0.8, "strip_width": 9.0, "hit_ratio": 0.6 }
 		}
 	]
 }
