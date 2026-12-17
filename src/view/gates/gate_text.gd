@@ -31,9 +31,16 @@ static func value_text(kind: int, value: float) -> String:
 	return "+" + TextFormat.percent(value)
 
 
-## unit_label names the unit a UNIT gate adds ("SHOTGUN"); other gates ignore it.
+## unit_label names the unit a UNIT gate adds ("SHOTGUN"); other gates ignore it. max_gain, the
+## soldiers a growth gate gives once full, replaces "SHOOT UP" with "MAX +80" (P4-A1.5); `extra` is
+## appended as it is (a multiplier's "+12" or "×1.2").
 static func caption_text(
-	kind: int, growth: bool, unit_label: String = "", sealed: bool = false
+	kind: int,
+	growth: bool,
+	unit_label: String = "",
+	sealed: bool = false,
+	max_gain: float = NAN,
+	extra: String = ""
 ) -> String:
 	var parts: PackedStringArray = []
 	if sealed:
@@ -43,8 +50,28 @@ static func caption_text(
 	if kind == GateEffect.Kind.UNIT:
 		parts.append(unit_label)
 	if growth:
-		parts.append(GROWTH_CAPTION)
+		parts.append(GROWTH_CAPTION if is_nan(max_gain) else max_text(max_gain))
+	if not extra.is_empty():
+		parts.append(extra)
 	return " ".join(parts)
+
+
+## "MAX +80": what a growth gate gives once full.
+static func max_text(max_gain: float) -> String:
+	return "MAX " + TextFormat.signed_count(max_gain)
+
+
+## A multiplier's two numbers (P4-A1.5): the factor while it multiplies the whole army, and the
+## soldiers it actually adds once the army is past the field it counts; the other goes in the
+## caption. Returns [value text, caption extra].
+static func multiply_texts(value: float, gain: float, capped: bool) -> PackedStringArray:
+	var factor := value_text(GateEffect.Kind.MULTIPLY, value)
+	if is_nan(gain):
+		return PackedStringArray([factor, ""])
+	var soldiers := TextFormat.signed_count(gain)
+	if capped:
+		return PackedStringArray([soldiers, factor])
+	return PackedStringArray([factor, soldiers])
 
 
 ## Blue gates help, red ones cost soldiers. A growth gate turns blue once its ladder crosses zero.

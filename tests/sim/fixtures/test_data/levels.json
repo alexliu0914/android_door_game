@@ -11,6 +11,7 @@
 			"gate_rows": { "count": 0, "first_at": 0.0, "interval": 10.0 },
 			"barrel_rows": { "count": 0, "first_at": 0.0, "interval": 10.0 },
 			"spikes": { "count": 0, "first_at": 0.0, "interval": 10.0 },
+			"growth_power": [{ "at": 0, "power": 100 }],
 			"boss": { "id": "test_boss", "ttk": 10 }
 		}
 	]

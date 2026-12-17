@@ -25,6 +25,7 @@
 				"max_run": 3,
 				"opening_barrels": 3
 			},
+			"growth_power": [{ "at": 0, "power": 100 }],
 			"boss": { "id": "brute", "ttk": 7, "power_exponent": 0.6, "min_ttk": 2, "max_ttk": 80 }
 		}
 	]

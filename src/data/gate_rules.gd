@@ -47,12 +47,30 @@ static func _check_spec(
 			errors.append(path + "unit: no such id in units.json")
 	elif not spec.unit_id.is_empty():
 		errors.append(path + "unit: only a unit gate names a unit")
-	if spec.is_growth():
+	if not spec.risk_name.is_empty():
+		_check_risk(spec, path, errors)
+	elif spec.is_growth():
 		if spec.top <= spec.start:
 			errors.append(path + "top: a growth gate must rise, top above start")
 		if spec.seal_seconds > 0.0:
 			errors.append(path + "seal_seconds: a sealed gate does not grow")
 	_check_values(r.gates, spec, path, errors)
+
+
+## A risk gate is a soldier or divide growth gate whose top (and, for soldiers, start) come from
+## its row; it names no top of its own.
+static func _check_risk(spec: GateTemplate.Spec, path: String, errors: PackedStringArray) -> void:
+	spec.risk = GatesDef.RISKS.find(spec.risk_name)
+	if spec.risk < 0:
+		errors.append(path + "risk: one of low, normal, high")
+	if spec.kind != GateEffect.Kind.COUNT and spec.kind != GateEffect.Kind.DIVIDE:
+		errors.append(path + "risk: only soldier and divide gates take a risk")
+	if not is_nan(spec.top):
+		errors.append(path + "top: a risk gate takes its top from its row")
+	if spec.kind == GateEffect.Kind.COUNT and spec.start != 0.0:
+		errors.append(path + "start: a soldier risk gate takes its start from its row")
+	if spec.seal_seconds > 0.0:
+		errors.append(path + "seal_seconds: a sealed gate does not grow")
 
 
 static func _check_values(
@@ -83,7 +101,7 @@ static func _check_values(
 
 static func _values(spec: GateTemplate.Spec) -> PackedFloat32Array:
 	var out := PackedFloat32Array([spec.start])
-	if spec.is_growth():
+	if not is_nan(spec.top):
 		out.append(spec.top)
 	return out
 

@@ -5,8 +5,10 @@ extends GutTest
 
 func test_real_gates_match_game_balance() -> void:
 	var g := DataRegistry.load_dir().gates
-	assert_eq([g.scale_floor, g.scale_cap], [10, 300])
-	assert_eq([g.growth_fill_seconds, g.growth_max_levels], [4.0, 100])
+	assert_eq([g.scale_floor, g.scale_cap], [16, 100])
+	assert_eq(g.growth_max_levels, 100)
+	assert_almost_eq(g.growth_hit_rate, 0.65, 1e-6)
+	assert_almost_eq(g.growth_fill_share, 0.9, 1e-6)
 	assert_eq(g.bonus_cap(GateEffect.Kind.ATK), 4.0, "ATK +400%")
 	assert_eq(g.bonus_cap(GateEffect.Kind.SPD), 2.0, "SPD +200%")
 	assert_eq(g.bonus_cap(GateEffect.Kind.RANGE), 0.5, "RANGE +50%")
@@ -15,13 +17,19 @@ func test_real_gates_match_game_balance() -> void:
 
 
 func test_most_real_templates_hold_a_growth_gate_from_a_negative_start() -> void:
-	# D23: gates mostly start red and are shot blue.
+	# D23: gates mostly start red and are shot blue. A soldier risk gate (P4-A1.5) starts below zero
+	# whenever its risk turns positive part-way up.
 	var weight := 0.0
 	var negative_growth := 0.0
-	for t in DataRegistry.load_dir().gates.templates:
+	var g := DataRegistry.load_dir().gates
+	for t in g.templates:
 		weight += t.weight
 		for spec in t.gates:
-			if spec.is_growth() and spec.start < 0.0:
+			var risky := spec.risk >= 0 and spec.kind == GateEffect.Kind.COUNT
+			if (
+				spec.is_growth()
+				and (spec.start < 0.0 or risky and g.risk_positive_at[spec.risk] > 0)
+			):
 				negative_growth += t.weight
 				break
 	assert_gt(negative_growth / weight, 0.5)
@@ -59,6 +67,7 @@ func test_an_unknown_effect_is_rejected() -> void:
 
 func test_a_growth_gate_that_does_not_rise_is_rejected() -> void:
 	var docs := _real_docs()
+	_first_gate(docs).erase("risk")
 	_first_gate(docs)["start"] = 3.0
 	_first_gate(docs)["top"] = 2.0
 	_assert_rejected(docs, "gates.json: templates[0].gates[0].top: a growth gate must rise")
@@ -134,3 +143,19 @@ func _assert_rejected(docs: Dictionary, expected: String) -> void:
 	for error in registry.errors:
 		found = found or error.begins_with(expected)
 	assert_true(found, "expected an error starting with '%s', got %s" % [expected, registry.errors])
+
+
+func test_risk_gates_name_a_known_risk_and_no_top_of_their_own() -> void:
+	# P4-A1.5: a risk gate's top (and a soldier gate's start) come from its row.
+	var docs := _real_docs()
+	_first_gate(docs)["risk"] = "extreme"
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].risk: one of low, normal, high")
+	docs = _real_docs()
+	_first_gate(docs)["top"] = 2.0
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].top: a risk gate takes its top")
+	docs = _real_docs()
+	_first_gate(docs)["start"] = -1.0
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].start: a soldier risk gate")
+	docs = _real_docs()
+	_first_gate(docs)["effect"] = "multiply"
+	_assert_rejected(docs, "gates.json: templates[0].gates[0].risk: only soldier and divide")

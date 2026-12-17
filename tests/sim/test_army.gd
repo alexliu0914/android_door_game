@@ -109,23 +109,6 @@ func test_removing_more_than_everyone_empties_the_army() -> void:
 	assert_eq(w.phase, SimWorld.Phase.LOST)
 
 
-func test_multiply_floors_each_type_separately() -> void:
-	var s := SimState.new(RunConfig.new(1), SimTestKit.registry())
-	ArmyOps.add_soldiers(s, RIFLE, 3)
-	ArmyOps.add_soldiers(s, GUARD, 5)
-	ArmyOps.multiply(s, 1.5)
-	var totals := ArmyOps.reserve_by_type_totals(s)
-	assert_eq(totals, PackedInt32Array([4, 7, 0, 0]), "floor(4.5), floor(7.5)")
-
-
-func test_multiply_counts_the_reserve_and_puts_the_extra_there_when_the_field_is_full() -> void:
-	var w := SimTestKit.world({}, RunConfig.Mode.BATTLE, 1, 302)
-	assert_eq(w.soldier_total, 303)
-	ArmyOps.multiply(SimTestKit.state(w), 1.1)
-	assert_eq(w.soldier_total, 333, "floor(303 x 1.1)")
-	assert_eq([w.soldier_count, w.reserve_count], [300, 33])
-
-
 func test_multiply_is_not_fooled_by_float_error() -> void:
 	var s := SimState.new(RunConfig.new(1), SimTestKit.registry())
 	ArmyOps.add_soldiers(s, RIFLE, 45)
@@ -214,4 +197,5 @@ func test_a_mixed_army_gets_a_multiplier_that_adds_a_soldier() -> void:
 	var before := ArmyOps.total_soldiers(st)
 	ArmyOps.multiply(st, m)
 	assert_gt(ArmyOps.total_soldiers(st), before, "x%s must add someone" % m)
-	assert_almost_eq(m, 1.4, 1e-5, "the smallest step that does: 3 x 1.4 = 4.2")
+	# P4-A1.5: the gain is counted on the whole army (6 x 0.2 = 1.2), no longer per type.
+	assert_almost_eq(m, 1.2, 1e-5)

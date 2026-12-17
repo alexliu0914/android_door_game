@@ -117,10 +117,10 @@ static func clear_of_spikes(world: SimWorld, x: float) -> float:
 	return out
 
 
-## A growth gate's value once shot up as far as the army can before it arrives: about
-## growth.fill_seconds of full fire fill it (longer for an army below scale.floor), and the gate is
+## A growth gate's value once shot up as far as the army can before it arrives: the bar fills at
+## `rate` progress a second (FillWatch: seen on this gate, or the bot's experience), and the gate is
 ## in range for its last metres.
-static func reachable_value(world: SimWorld, registry: DataRegistry, i: int) -> float:
+static func reachable_value(world: SimWorld, registry: DataRegistry, i: int, rate: float) -> float:
 	var now := world.gate_value[i]
 	if world.gate_levels[i] <= 1:
 		return now
@@ -128,10 +128,7 @@ static func reachable_value(world: SimWorld, registry: DataRegistry, i: int) -> 
 	var unit := registry.units[registry.battle.squad_unit]
 	var reach := unit.attack_range * (1.0 + world.range_bonus)
 	var seconds := minf(-world.gate_z[i], reach) / maxf(world.scroll_speed, 0.1)
-	# The gate was priced for at least scale.floor soldiers' fire; a smaller army takes longer.
-	var floor_power := registry.gates.scale_floor * unit.damage * unit.shots * unit.fire_rate
-	var slower := maxf(floor_power, world.power) / maxf(world.power, 1.0)
-	var needed := (1.0 - world.gate_progress[i]) * registry.gates.growth_fill_seconds * slower * 1.5
-	if needed <= 0.0:
+	var left := 1.0 - world.gate_progress[i]
+	if left <= 0.0:
 		return top
-	return now + (top - now) * clampf(seconds / needed, 0.0, 1.0)
+	return now + (top - now) * clampf(seconds * rate / left, 0.0, 1.0)

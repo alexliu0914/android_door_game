@@ -255,6 +255,33 @@ var gate_top_value: PackedFloat32Array:
 		for i in gate_count:
 			out.append(g.base[i] + (g.levels[i] - 1) * g.step[i])
 		return out
+## Soldiers each gate gives if passed now, as its label shows it (ArmyOps.soldier_gain); NAN for
+## bonuses. A multiplier's counts at most a full field (P4-A1.5).
+var gate_gain: PackedFloat32Array:
+	get:
+		var out := PackedFloat32Array()
+		var g := _state.gates
+		var total := ArmyOps.total_soldiers(_state)
+		for i in gate_count:
+			var value := GateSim.applied_value(_state, g.effect[i], g.value(i))
+			out.append(ArmyOps.soldier_gain(total, g.effect[i], value))
+		return out
+## The same at the top of each gate's ladder: what a growth gate offers when filled.
+var gate_max_gain: PackedFloat32Array:
+	get:
+		var out := PackedFloat32Array()
+		var g := _state.gates
+		var total := ArmyOps.total_soldiers(_state)
+		for i in gate_count:
+			var top := g.base[i] + (g.levels[i] - 1) * g.step[i]
+			top = GateSim.applied_value(_state, g.effect[i], top)
+			out.append(ArmyOps.soldier_gain(total, g.effect[i], top))
+		return out
+## A risk gate's comparable safe gain (soldiers the row's best plain gate gave when the row was
+## made, P4-A1.5); NAN when nothing compares and for other gates.
+var gate_compare_gain: PackedFloat32Array:
+	get:
+		return _state.gates.compare_gain.slice(0, gate_count)
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []

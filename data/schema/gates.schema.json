@@ -17,7 +17,19 @@
 		"growth": {
 			"type": "object",
 			"fields": {
-				"fill_seconds": { "type": "number", "min": 0.1, "max": 60 },
+				"hit_rate": { "type": "number", "min": 0.05, "max": 1 },
+				"fill_share": { "type": "number", "min": 0.1, "max": 2 },
+				"durability_scale": { "type": "number", "min": 0.05, "max": 20 },
+				"reference_safe": { "type": "number", "min": 0.01, "max": 10 },
+				"max_loss": { "type": "number", "min": 0.01, "max": 1 },
+				"risks": {
+					"type": "object",
+					"fields": {
+						"low": { "type": "object", "fields": { "top": { "type": "number", "min": 1, "max": 10 }, "positive_at": { "type": "number", "min": 0, "max": 0.9 } } },
+						"normal": { "type": "object", "fields": { "top": { "type": "number", "min": 1, "max": 10 }, "positive_at": { "type": "number", "min": 0, "max": 0.9 } } },
+						"high": { "type": "object", "fields": { "top": { "type": "number", "min": 1, "max": 10 }, "positive_at": { "type": "number", "min": 0, "max": 0.9 } } }
+					}
+				},
 				"max_levels": { "type": "int", "min": 2, "max": 1000 }
 			}
 		},
@@ -87,7 +99,8 @@
 							"type": "object",
 							"fields": {
 								"effect": { "type": "id" },
-								"start": { "type": "number", "min": -1000, "max": 1000 },
+								"start": { "type": "number", "min": -1000, "max": 1000, "optional": true },
+								"risk": { "type": "id", "optional": true },
 								"top": { "type": "number", "min": -1000, "max": 1000, "optional": true },
 								"seal_seconds": { "type": "number", "min": 0.1, "max": 60, "optional": true },
 								"unit": { "type": "id", "optional": true }

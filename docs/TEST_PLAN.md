@@ -90,6 +90,13 @@ P4-A 的 Boss 行為測試：`tests/sim/test_boss_motion.gd`（逼近、near_gap
 同 seed 相同、不同 seed 不同、Boss 登場前不抽 `BOSS` 串流、重開後重置）、`tests/debug/test_boss_jump_fairness.gd`（實際資料的貼牆、中央、最大軍團）、
 `tests/view/test_boss_view.gd`（長條與圓形預警只在各自的攻擊顯示、下蹲與拋物線、陰影、橫移傾斜）。
 
+P4-A1.5 的成長統計：`GrowthStats`（`src/debug/bot/growth_stats.gd`）記錄 5～40 秒與 Boss 登場的場上與預備隊、首次達到 100～1000 人的時間、
+增員來源，以及每扇成長門的漏斗（出現、被射擊、被選、轉正、填滿）與轉正／超過安全門／填滿在射擊窗口中的位置（成功與失敗一起計算）。
+比較多個版本：`tools/playtest.sh ... --raw > a.txt` 後執行 `python3 tools/lib/growth_report.py 前=a.txt 後=b.txt --bot greedy`。
+試數值時用 `--data <data/ 的副本>`，不改 repo 的資料。
+相關測試：`tests/sim/test_gate_level_hp.gd`（耐久公式）、`test_gate_risk.gd`（風險門的收益、負數上限、fallback）、
+`test_multiply_cap.gd`（倍率門上限、多兵種取整、標示與實際收益一致）、`tests/view/test_gate_view.gd`（MAX、金色條件、填滿閃動、倍率門文字）。
+
 ## 5. 效能基準（L4）
 
 ### 5.1 目標裝置

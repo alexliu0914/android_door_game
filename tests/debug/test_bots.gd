@@ -88,7 +88,8 @@ func test_a_bot_run_is_reproducible_from_its_seed() -> void:
 	# Cut short well before the 45 s level's boss and before most early deaths.
 	var a := BotRunner.play("mediocre", "", 7, reg, 8.0)
 	var b := BotRunner.play("mediocre", "", 7, reg, 8.0)
-	assert_eq(a, b)
+	# Compared as text: growth gates with no comparable safe gain carry NAN, and NAN != NAN.
+	assert_eq(var_to_str(a), var_to_str(b))
 	assert_eq(a["seconds"], 8.0)
 	assert_false(a["ended"], "8 s is before the boss")
 
@@ -270,3 +271,40 @@ func test_boss_stats_keep_a_cancelled_attack_out_of_the_dodges() -> void:
 	assert_eq(jump["cancelled"], 1)
 	assert_eq(jump["resolved"], 0)
 	assert_eq(jump["hit"], 0)
+
+
+func test_growth_stats_follow_the_army_and_each_growth_gate() -> void:
+	# P4-A1.5: army samples, milestones, sources and each growth gate's fate, for balance work.
+	var reg := DataRegistry.load_dir()
+	var r := BotRunner.play("greedy", "", 105, reg, 31.0)
+	var army: Dictionary = r["army_at"]
+	for t in ["5", "10", "15", "20", "25", "30"]:
+		assert_true(army.has(t), "sampled at %s s" % t)
+		assert_eq((army[t] as Array).size(), 2, "field and reserve")
+	assert_false(army.has("35"), "not past the run's end")
+	assert_gt(float(r["sources"].get("crate", 0.0)), 0.0, "barrels gave soldiers")
+	var gates: Array = r["growth_gates"]
+	assert_gt(gates.size(), 0)
+	for g: Dictionary in gates:
+		if g["chosen"]:
+			assert_true(g.has("gain"))
+		for name in ["pos_share", "beat_share", "top_share"]:
+			if g.has(name):
+				assert_between(float(g[name]), 0.0, 1.0, name)
+
+
+func test_fill_watch_reads_the_rate_of_a_bar_being_shot() -> void:
+	# P4-A1.5: the bot judges growth gates by how fast their bars fill, not by their durability.
+	var w := _world()
+	var gi := SimTestKit.put_growth_gate(w, COUNT, -10.0, 1.0, 21, 1e9, -6.0)
+	var st := SimTestKit.state(w)
+	var watch := FillWatch.new()
+	assert_almost_eq(watch.rate_of(w, gi), FillWatch.PRIOR, 1e-6, "no gate watched yet")
+	watch.observe(w)
+	# Raise the bar by 5 of its 20 steps over one second: 0.25 progress a second.
+	SimTestKit.run(w, 60)
+	st.gates.level[gi] = 5
+	watch.observe(w)
+	assert_almost_eq(watch.rate_of(w, gi), 0.25, 1e-3)
+	assert_gt(watch.average, FillWatch.PRIOR - 0.06, "experience moves towards what it saw")
+	assert_lt(watch.average, FillWatch.PRIOR)

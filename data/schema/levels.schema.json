@@ -51,6 +51,18 @@
 						},
 						"optional": true
 					},
+					"growth_power": {
+						"type": "array",
+						"min_items": 1,
+						"max_items": 64,
+						"items": {
+							"type": "object",
+							"fields": {
+								"at": { "type": "number", "min": 0, "max": 3600 },
+								"power": { "type": "number", "min": 1, "max": 100000000 }
+							}
+						}
+					},
 					"boss": {
 						"type": "object",
 						"fields": {

@@ -6,8 +6,11 @@ extends Bot
 ## the boss as it strafes, and otherwise aims at the densest enemies. Keeps clear of spike traps
 ## (Bot.decide).
 
+var _fill := FillWatch.new()
+
 
 func choose_x(world: SimWorld) -> float:
+	_fill.observe(world)
 	var dodge := dodge_x(world)
 	if not is_nan(dodge):
 		return dodge
@@ -20,7 +23,8 @@ func choose_x(world: SimWorld) -> float:
 		var best := row[0]
 		var best_value := -INF
 		for i in row:
-			var v := gate_value(world, i, BotLane.reachable_value(world, registry, i))
+			var reach := BotLane.reachable_value(world, registry, i, _fill.rate_of(world, i))
+			var v := gate_value(world, i, reach)
 			if v > best_value:
 				best_value = v
 				best = i

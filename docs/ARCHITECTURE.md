@@ -701,6 +701,49 @@ P3 的 Boss 只會站在 `home_z` 往前衝撞。P4-A 把 `BossSim` 拆成三個
 `jump`（`reach`、`phases[k]` 的 `telegraph`、`radius`、`hit_ratio`、`airtime`、`recover`）。`motion`、`jump` 可省略；
 `LevelRules` 檢查兩者的 `phases` 數量等於 Boss 的階段數、各範圍的最小值不大於最大值、`near_gap ≤ retreat_min`。
 
+### 4.14 P4-A1.5：成長門的耐久、收益與倍率門上限（D26）
+
+P3 的成長門有三個問題（`GAME_BALANCE.md` 14）：耐久鎖在「生成那一刻的玩家火力 × 4 秒」，門抵達前火力已翻 2～5 倍，所以太容易填滿；
+最高值是 `n_eff` 的 1.2～2.4 倍，與同排的安全門無關（實測中位 4.8 倍）；倍率門乘上沒有上限的預備隊，後期不斷複利。
+
+**耐久（B1）**：`GateRowSim.level_hp` 不再讀玩家火力。
+
+- 完整耐久 = `預期火力(抵達時間) × 射擊窗口 × growth.hit_rate × growth.fill_share × growth.durability_scale`，每級 = 完整耐久 ÷ (級數 − 1)。
+- 預期火力：`levels.json` 每關的 `growth_power`，`[秒, 火力]` 的點，點之間以對數線性內插，超出兩端取端點。推導見 `GAME_BALANCE.md` 14。
+  不用 `LevelDef.expected_power`：那條曲線是敵人血量用的，後期比實際火力低一個數量級。
+- 抵達時間 = 生成時的 `level_time` + 從生成線走到軍團前緣的時間（`−spawn_z ÷ scroll_speed`）。
+- 射擊窗口 = `min(基本兵射程, −spawn_z) ÷ scroll_speed`；不含玩家的射程加成。
+- 玩家火力高於曲線就填得較快，火力成長仍有價值；低於曲線的軍團靠 B2 的負數上限仍有機會轉正。
+
+**起始值與最高收益（B2）**：成長人數門（`COUNT`）與成長除法門（`DIVIDE`）改用風險模板。
+
+- 模板的成長門寫 `risk`（`low`、`normal`、`high`）而不是 `top`；`growth.risks` 給每種風險的最高倍率 `top`（1.8／2.0／2.5）與轉正點 `positive_at`。
+- 可比較的安全收益 B（生成時計算並存進 `GateStore.compare_gain`，之後不變）：
+  | 同排的安全門 | B |
+  | --- | --- |
+  | 人數門（未封印） | 它的人數 |
+  | 倍率門 | `ArmyOps.multiply_gain(生成時總兵力, 倍率)` |
+  | 兵種門 | 人數 × 該兵種的 `power_cost`（基本兵等值） |
+  | 有多扇時 | 取最大的一扇 |
+  | 封印人數門 | 計入 B（成長門必須能超過同排拿得到的獎勵），但不計入 `compare_gain`：封印打破前它不給任何東西，所以不顯示金色比較 |
+  | 加成門、沒有安全門（單門、雙成長門、負數門） | 無法比較：`compare_gain` 記為 NAN，B 改用 `round(growth.reference_safe × n_eff)` |
+- 最高值 = `round(risk.top × B)`；起始值 = `−round(最高值 × p ÷ (1 − p))`，p 是 `positive_at`；
+  負數不超過 `max(1, floor(growth.max_loss × 生成時的實際總兵力))`（不用 `n_eff` 的下限）；單門的起始值不低於 0。
+- 除法門的起始仍是 ÷2（它的損失本來就隨兵力縮放），只有最高值改依 B。
+- 成長倍率門（×1.0 → 頂端）沒有負值，保留模板的 `top`；它的人數收益受 B3 上限。
+- 加成門與兵種門不是成長門，不受影響。
+
+**倍率門上限（B3）**：`ArmyOps.multiply_gain(total, m) = floor(min(total, SoldierStore.CAPACITY) × (m − 1))`（m ≤ 1 時為 0）。
+`ArmyOps.multiply` 把這個人數依各兵種（場上加預備隊）的比例分配：先取整數部分，剩下的依小數部分由大到小補，同分依兵種編號，
+總數剛好等於 `multiply_gain`。場上上限只讀 `SoldierStore.CAPACITY`。除法門與負向效果不變。`GateValues.min_multiply` 改成「`multiply_gain` 至少 1」。
+
+**介面（B4）**：`SimWorld` 新增唯讀陣列 `gate_gain`（現在通過會得到的人數，加成門為 NAN）、`gate_max_gain`（頂端的人數收益）、
+`gate_compare_gain`（同排可比較的安全收益，NAN 表示不可比較）。`GateSlot` 只讀這些值：主數字、`MAX +N`、進度條、
+「目前人數收益 > 可比較的安全收益」時的金色外框；成長門原本的金色外框改成中性色。
+
+**Bot**：`BotLane.reachable_value` 不再用公式反推耐久，改用看得到的東西：這扇門的進度條在最近 0.5 秒的填充速度；還沒被射擊時，
+用 bot 自己在先前的門上觀察到的平均填充速度（初始 0.3／秒）。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件

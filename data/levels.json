@@ -25,6 +25,17 @@
 				"max_run": 3,
 				"opening_barrels": 3
 			},
+			"growth_power": [
+				{ "at": 0, "power": 30 },
+				{ "at": 5, "power": 384 },
+				{ "at": 10, "power": 1056 },
+				{ "at": 15, "power": 2160 },
+				{ "at": 20, "power": 7200 },
+				{ "at": 25, "power": 10800 },
+				{ "at": 30, "power": 28416 },
+				{ "at": 35, "power": 41472 },
+				{ "at": 40, "power": 46080 }
+			],
 			"boss": { "id": "brute", "ttk": 7, "power_exponent": 0.6, "min_ttk": 2, "max_ttk": 80 }
 		}
 	]

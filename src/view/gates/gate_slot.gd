@@ -13,6 +13,9 @@ const FONT_SIZE := 128
 const GLYPH_ASPECT := 0.62
 ## Largest letter height in metres, whatever the gate width.
 const MAX_EM := 1.25
+## Caption letters at most this share of MAX_EM: big enough for "MAX +80" on a third of the lane
+## (P4-A1.5), small enough to stay below the value.
+const CAPTION_EM := 0.75
 const POSITIVE := Color(0.15, 0.45, 1.0, 0.42)
 const POSITIVE_EDGE := Color(0.65, 0.88, 1.0)
 const NEGATIVE := Color(1.0, 0.2, 0.2, 0.42)
@@ -31,7 +34,19 @@ var value_label: Label3D
 var caption_label: Label3D
 ## Name of the unit a UNIT gate adds, set before show_gate.
 var unit_label: String = ""
+## Set before show_gate (P4-A1.5): soldiers the gate gives now and when full (NAN for bonuses),
+## whether a multiplier is past the field it counts, and whether a growth gate already beats the
+## row's comparable safe gate (its gold frame).
+var gain: float = NAN
+var max_gain: float = NAN
+var capped: bool = false
+var beats_safe: bool = false
+
 var _shown_unit_label: String = ""
+var _shown_gain: float = NAN
+var _shown_max: float = NAN
+var _shown_capped: bool = false
+var _shown_beats: bool = false
 
 var _panel: MeshInstance3D
 var _material: ShaderMaterial
@@ -75,10 +90,7 @@ func show_gate(
 	progress: float,
 	seal: float = -1.0
 ) -> void:
-	if row != _row or span.x != _x_min:
-		_row = row
-		_x_min = span.x
-		_pop = 0.0
+	_follow(row, span.x, growth and progress >= 1.0 and _progress < 1.0)
 	var width := maxf(span.y - span.x - 0.12, 0.5)
 	var look_changed := (
 		width != _width
@@ -86,6 +98,7 @@ func show_gate(
 		or GateText.is_positive(kind, value) != GateText.is_positive(_kind, _value)
 		or (growth and progress != _progress)
 		or seal != _seal
+		or beats_safe != _shown_beats
 	)
 	var text_changed := (
 		kind != _kind
@@ -94,6 +107,9 @@ func show_gate(
 		or width != _width
 		or unit_label != _shown_unit_label
 		or (seal >= 0.0) != (_seal >= 0.0)
+		or not _same(gain, _shown_gain)
+		or not _same(max_gain, _shown_max)
+		or capped != _shown_capped
 	)
 	_kind = kind
 	_value = value
@@ -101,12 +117,24 @@ func show_gate(
 	_width = width
 	_progress = progress
 	_seal = seal
+	_shown_beats = beats_safe
 	if look_changed:
 		_apply_look()
 	if text_changed:
 		_apply_text()
 	position = Vector3((span.x + span.y) * 0.5, 0.0, z)
 	visible = true
+
+
+## A new gate in this slot starts without a running pop; the same gate filling up just now gets
+## a short flash and bump (P4-A1.5).
+func _follow(row: int, x_min: float, filled_now: bool) -> void:
+	if row != _row or x_min != _x_min:
+		_row = row
+		_x_min = x_min
+		_pop = 0.0
+	elif filled_now:
+		pop()
 
 
 func pop() -> void:
@@ -133,7 +161,8 @@ func _apply_look() -> void:
 	var tint := POSITIVE if positive else NEGATIVE
 	var edge := POSITIVE_EDGE if positive else NEGATIVE_EDGE
 	var bar := _progress if _growth else -1.0
-	if _growth:
+	# Gold only while the gate beats what the row's safe gate gives (P4-A1.5).
+	if _growth and beats_safe:
 		edge = GROWTH_EDGE
 	if sealed:
 		tint = SEALED
@@ -147,16 +176,29 @@ func _apply_look() -> void:
 
 
 func _apply_text() -> void:
+	_shown_gain = gain
+	_shown_max = max_gain
+	_shown_capped = capped
 	var value := GateText.value_text(_kind, _value)
+	var extra := ""
+	if _kind == GateEffect.Kind.MULTIPLY and not _growth:
+		var texts := GateText.multiply_texts(_value, gain, capped)
+		value = texts[0]
+		extra = texts[1]
 	value_label.text = value
 	value_label.pixel_size = _pixel_size(value.length(), MAX_EM)
 	_shown_unit_label = unit_label
 	var sealed := _seal >= 0.0
 	value_label.modulate = SEALED_TEXT if sealed else Color.WHITE
-	var caption := GateText.caption_text(_kind, _growth, unit_label, sealed)
+	var top := max_gain if _growth else NAN
+	var caption := GateText.caption_text(_kind, _growth, unit_label, sealed, top, extra)
 	caption_label.text = caption
 	caption_label.visible = not caption.is_empty()
-	caption_label.pixel_size = _pixel_size(caption.length(), MAX_EM * 0.6)
+	caption_label.pixel_size = _pixel_size(caption.length(), MAX_EM * CAPTION_EM)
+
+
+static func _same(a: float, b: float) -> bool:
+	return a == b or (is_nan(a) and is_nan(b))
 
 
 func _pixel_size(chars: int, max_em: float) -> float:

@@ -13,9 +13,6 @@ class Army:
 	extends RefCounted
 	## Field plus reserve.
 	var total_soldiers: int
-	## Field plus reserve per unit type. ArmyOps.multiply floors each type on its own, so the
-	## smallest useful multiplier depends on them; empty means one type of total_soldiers.
-	var type_totals := PackedInt32Array()
 	var atk_bonus: float
 	var spd_bonus: float
 	var range_bonus: float
@@ -41,33 +38,16 @@ static func has_room(def: GatesDef, kind: GateEffect.Kind, army: Army) -> bool:
 	return remaining_cap(def, kind, army) + EPSILON >= def.effect_round[kind]
 
 
-## Smallest factor, in rounding steps, that adds at least one soldier once each unit type's
-## total is floored, as ArmyOps.multiply does. Without it a x1.2 gate on 3 soldiers does nothing,
-## and neither does x1.2 on 3 riflemen and 3 shotgunners (3.6 floors to 3 for both).
+## Smallest factor, in rounding steps, that adds at least one soldier (ArmyOps.multiply_gain).
+## Without it a x1.2 gate on 3 soldiers would do nothing.
 static func min_multiply(def: GatesDef, army: Army) -> float:
 	var step := def.effect_round[GateEffect.Kind.MULTIPLY]
-	var totals := army.type_totals
-	if totals.is_empty():
-		totals = PackedInt32Array([army.total_soldiers])
-	var largest := 0
-	for n in totals:
-		largest = maxi(largest, n)
-	if largest <= 0:
+	if army.total_soldiers <= 0:
 		return INF
-	# The largest group alone gains a soldier at (largest + 1) / largest, so the search ends there.
-	var limit := ceilf(float(largest + 1) / float(largest) / step - EPSILON) * step
 	var m := 1.0 + step
-	while m < limit - EPSILON and _multiply_gain(totals, m) < 1:
+	while ArmyOps.multiply_gain(army.total_soldiers, m) < 1:
 		m += step
 	return snappedf(m, step)
-
-
-## Soldiers ArmyOps.multiply would add with factor m.
-static func _multiply_gain(totals: PackedInt32Array, m: float) -> int:
-	var gain := 0
-	for n in totals:
-		gain += floori(n * m + ArmyOps.MULTIPLY_EPSILON) - n
-	return gain
 
 
 ## A growth gate's value ladder: level k applies base + k x step, k = 0 .. levels - 1.
