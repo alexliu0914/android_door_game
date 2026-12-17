@@ -158,3 +158,19 @@ func test_the_boss_hit_points_follow_the_multiplier() -> void:
 	more.step(go)
 	assert_almost_eq(more.boss.max_hp, plain.boss.max_hp * 1.3, 1e-3)
 	assert_almost_eq(more.boss.hp, more.boss.max_hp, 1e-3)
+
+
+## Codex's review of PR #8: two shotguns whose fan centres reach the boss's line at the same place,
+## one 6 m and one 2 m from it. Their middle pellets meet there and merge; their outer pellets land
+## in different columns, so each keeps its own bullet instead of riding along another's path.
+func test_fan_pellets_merge_only_where_each_pellet_lands() -> void:
+	var s := _state(30.0, 1)
+	s.soldiers.add(SCATTER, 0.0, 0.0, 0.0, 0.0, 150.0)
+	s.soldiers.add(SCATTER, 1.0, -4.0, 1.0, -4.0, 150.0)
+	_put_boss(s, 1.5, -6.0)
+	WeaponSim.run(s)
+	assert_eq(s.projectiles.count, 9, "5 + 4: only the middle pellets merge")
+	var total := 0.0
+	for i in s.projectiles.count:
+		total += s.projectiles.damage[i]
+	assert_almost_eq(total, 40.0, 1e-4, "damage kept")
