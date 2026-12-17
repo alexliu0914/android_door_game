@@ -343,6 +343,7 @@ func step(input: SimInput) -> void:
 	s.invincible = input.invincible or s.config.mode == RunConfig.Mode.STRESS
 	s.boss_debug_attack = input.boss_attack
 	s.boss_debug_hold = input.boss_hold
+	s.boss_debug_aim = input.boss_aim_deg
 	LevelDirector.run(s, input)
 	SquadSim.run(s, input)
 	EnemySim.run(s)

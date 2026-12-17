@@ -17,6 +17,10 @@ extends RefCounted
 ## exist, so the check is an inlined loop over a short list that is often empty). _resolve
 ## decides whether the eater or the enemy is met first, after any re-lookup, so an enemy killed
 ## earlier in the step cannot shield the eater.
+##
+## Fan pellets and aimed shots drift sideways. Gates, crates and enemies are tested at the step's
+## starting x, as before P4-A3; the boss is tested against the whole slanted step
+## (ARCHITECTURE.md 4.16), since aimed shots meet it at an angle and often near its edges.
 
 enum Eater { GROWTH, SEAL, CRATE, BOSS }
 
@@ -157,10 +161,11 @@ static func _find_targets(s: SimState) -> void:
 
 
 ## Pass 3: the eater whose range each projectile's path crosses and that is met first (largest
-## z). Only a handful exist and the list is often empty.
+## z), and the z where it is met. Only a handful exist and the list is often empty.
 static func _find_eaters(s: SimState) -> void:
 	var p := s.projectiles
 	var out := s.projectile_gate
+	var out_entry := s.projectile_eater_entry
 	var n := s.eater_count
 	if n == 0:
 		for i in p.count:
@@ -168,7 +173,9 @@ static func _find_eaters(s: SimState) -> void:
 		return
 	var px := p.pos_x
 	var pz := p.pos_z
+	var drift := p.drift
 	var to_z := s.projectile_to_z
+	var kind := s.eater_kind
 	var x0 := s.eater_x0
 	var x1 := s.eater_x1
 	var front := s.eater_front
@@ -177,15 +184,37 @@ static func _find_eaters(s: SimState) -> void:
 		var x := px[i]
 		var z := pz[i]
 		var new_z := to_z[i]
+		var d := drift[i]
 		var found := -1
 		var found_entry := -INF
 		for k in n:
-			if x >= x0[k] and x <= x1[k] and z >= back[k] and new_z <= front[k]:
+			if d != 0.0 and kind[k] == Eater.BOSS:
+				var slanted := _slanted_entry(
+					x, z, new_z, d, Vector4(x0[k], x1[k], back[k], front[k])
+				)
+				if slanted > found_entry:
+					found_entry = slanted
+					found = k
+			elif x >= x0[k] and x <= x1[k] and z >= back[k] and new_z <= front[k]:
 				var entry := minf(z, front[k])
 				if entry > found_entry:
 					found_entry = entry
 					found = k
 		out[i] = found
+		out_entry[i] = found_entry
+
+
+## Where a path from (x, z) to z_to, drifting d sideways per metre, first enters the rectangle
+## box (x from .x to .y, z from .z to .w): the largest z of the path inside it, or -INF.
+static func _slanted_entry(x: float, z: float, z_to: float, d: float, box: Vector4) -> float:
+	var lo := maxf(z_to, box.z)
+	var hi := minf(z, box.w)
+	# x at z' is x + d * (z - z'); solve box.x <= it <= box.y for z'.
+	var a := z - (box.x - x) / d
+	var b := z - (box.y - x) / d
+	lo = maxf(lo, minf(a, b))
+	hi = minf(hi, maxf(a, b))
+	return hi if lo <= hi else -INF
 
 
 static func _resolve(s: SimState) -> void:
@@ -211,8 +240,10 @@ static func _resolve(s: SimState) -> void:
 		if target >= 0 and ehp[target] <= 0.0:
 			target = _first_hit(s, i, x, z, z - minf(step, travel[i]), p.radius[i])
 		var eater := s.projectile_gate[i]
-		if eater >= 0 and _eater_alive(s, eater) and _eater_first(s, eater, target, i, z):
-			_feed(s, eater, p.damage[i], x, minf(z, s.eater_front[eater]))
+		if eater >= 0 and _eater_alive(s, eater) and _eater_first(target, i, s):
+			var at := s.projectile_eater_entry[i]
+			var hit_x := x if s.eater_kind[eater] != Eater.BOSS else x + drift[i] * (z - at)
+			_feed(s, eater, p.damage[i], hit_x, at)
 			p.remove(i)
 		elif target >= 0:
 			_hit(s, target, p.damage[i])
@@ -227,12 +258,12 @@ static func _resolve(s: SimState) -> void:
 		i -= 1
 
 
-## Whether projectile i, at z, meets eater k before the enemy `target` (-1 for none). The larger
-## z is met first; a tie goes to the eater.
-static func _eater_first(s: SimState, k: int, target: int, i: int, z: float) -> bool:
+## Whether projectile i meets its eater before the enemy `target` (-1 for none). The larger z is
+## met first; a tie goes to the eater.
+static func _eater_first(target: int, i: int, s: SimState) -> bool:
 	if target < 0:
 		return true
-	return minf(z, s.eater_front[k]) >= s.projectile_entry[i]
+	return s.projectile_eater_entry[i] >= s.projectile_entry[i]
 
 
 ## An eater fed earlier this step may be full (growth gate at its top) or broken by now.

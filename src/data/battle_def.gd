@@ -1,7 +1,7 @@
 class_name BattleDef
 extends RefCounted
-## data/battle.json: the lane, the starting squad, volley merging, the stress scenario and the
-## combo window. Waves come from levels.json (LevelDef). Ids are already indices.
+## data/battle.json: the lane, the starting squad, volley merging, the stress scenario, the boss
+## aim and the combo window. Waves come from levels.json (LevelDef). Ids are already indices.
 
 const SHAPE_ROWS := 0
 const SHAPE_CIRCLE := 1
@@ -39,6 +39,11 @@ var stress_soldiers: int
 var stress_enemies: int
 var stress_projectiles: int
 var stress_enemy_hp_scale: float
+## P4-A3 (D28, ARCHITECTURE.md 4.16): the widest angle, in degrees, a soldier turns its shot
+## towards the boss (0 keeps every shot straight), and the factor on the boss's hit points that
+## makes up for the extra hits.
+var boss_aim_max_deg: float
+var boss_hp_mult: float
 ## Seconds a combo survives without a kill (P3-6).
 var combo_window: float
 ## Weapon tiers (P3-14): per tier the damage and fire-rate multipliers and the bullets' look.
@@ -76,6 +81,9 @@ static func from_dict(d: Dictionary, unit_index: int, stress_enemy_index: int) -
 	def.stress_enemies = int(stress["enemies"])
 	def.stress_projectiles = int(stress["projectiles"])
 	def.stress_enemy_hp_scale = stress["enemy_hp_scale"]
+	var aim := d["boss_aim"] as Dictionary
+	def.boss_aim_max_deg = aim["max_deg"]
+	def.boss_hp_mult = aim["boss_hp_mult"]
 	def.combo_window = (d["combo"] as Dictionary)["window"]
 	for tier: Dictionary in d["weapon_tiers"]:
 		def.weapon_damage.append(tier["damage"])

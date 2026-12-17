@@ -1,7 +1,8 @@
 class_name WeaponSim
 extends RefCounted
 ## Step 5: soldiers fire straight ahead (-z) whenever their cooldown is up, enemy or not
-## (DECISIONS.md D19: growth gates need the bullets too). Volleys merge (ARCHITECTURE.md 4.9):
+## (DECISIONS.md D19: growth gates need the bullets too); in the boss fight each volley is turned
+## towards the boss, within a limit (BossAim, P4-A3). Volleys merge (ARCHITECTURE.md 4.9):
 ## a full ProjectileStore merges into this step's bullet of the same cell, and holds fire
 ## (counting the overflow) only when there is none.
 
@@ -13,6 +14,7 @@ static func run(s: SimState) -> void:
 	var stype := so.type_id
 	var dt := SimState.DT
 	var rate := ArmyOps.spd_factor(s)
+	var aim_limit := BossAim.limit(s)
 	for i in so.count:
 		var t := timer[i] - dt
 		if t > 0.0:
@@ -21,21 +23,26 @@ static func run(s: SimState) -> void:
 		var type := stype[i]
 		var x := so.pos_x[i]
 		var z := so.pos_z[i]
-		if _fire(s, type, x, z):
+		var aim := 0.0
+		if aim_limit > 0.0:
+			aim = BossAim.drift(x, z, s.boss_x, s.boss_z, aim_limit)
+		if _fire(s, type, x, z, aim):
 			timer[i] = maxf(t + s.unit_cooldown[type] / rate, 0.0)
 		else:
 			s.projectile_overflow += 1
 			timer[i] = 0.0
 
 
-## Fires one volley (every shot of the unit), or nothing if the store cannot take it. Merging
-## (ARCHITECTURE.md 4.9, 4.10): the first merge_threshold shots into one (unit type, pellet, enemy
-## column) cell each spawn a bullet, later ones add their damage to the cell's last bullet; a
-## fan's pellets have a cell each, so merged pellets keep their direction. Nothing is removed
-## during WeaponSim, so a cell's last index stays valid.
-static func _fire(s: SimState, type: int, x: float, z: float) -> bool:
+## Fires one volley (every shot of the unit), turned by `aim` (a drift, 0 straight), or nothing
+## if the store cannot take it. Merging (ARCHITECTURE.md 4.9, 4.10): the first merge_threshold
+## shots into one (unit type, pellet, enemy column) cell each spawn a bullet, later ones add their
+## damage to the cell's last bullet; a fan's pellets have a cell each, so merged pellets keep their
+## direction. An aimed volley's column is where it crosses the boss's line (4.16), so only shots
+## that reach the boss at the same place merge. Nothing is removed during WeaponSim, so a cell's
+## last index stays valid.
+static func _fire(s: SimState, type: int, x: float, z: float, aim: float) -> bool:
 	var columns := s.enemy_grid.columns
-	var col := s.enemy_grid.column_of(x)
+	var col := s.enemy_grid.column_of(x if aim == 0.0 else x + aim * (z - s.boss_z))
 	var shots := s.unit_shots[type]
 	var fans := s.unit_fans[type]
 	var first := type * SimState.MAX_SHOTS
@@ -53,13 +60,14 @@ static func _fire(s: SimState, type: int, x: float, z: float) -> bool:
 		var fired := s.volley_shots[cell]
 		s.volley_shots[cell] = fired + 1
 		if fired < threshold and p.count < ProjectileStore.CAPACITY:
-			s.volley_last[cell] = emit_projectile(s, type, x, z, s.unit_drift[first + pellet])
+			var drift := BossAim.turn(aim, s.unit_drift[first + pellet])
+			s.volley_last[cell] = emit_projectile(s, type, x, z, drift)
 		else:
 			var j := s.volley_last[cell]
 			p.damage[j] += damage
 			p.visual_count[j] += 1
 	s.shots_fired += shots
-	s.events.push(SimEventBuffer.Kind.SHOT_FIRED, x, z, 1.0, type)
+	s.events.push(SimEventBuffer.Kind.SHOT_FIRED, x, z, aim, type)
 	return true
 
 
