@@ -34,15 +34,15 @@ static func play(
 	var stats := BotStats.new()
 	var boss_stats := BossStats.new(registry)
 	var growth := GrowthStats.new(registry)
+	var aim := AimStats.new(registry)
 	while world.step_index < limit and _running(world):
 		bot.decide(world, input)
 		stats.before_step(world)
 		growth.before_step(world)
 		world.step(input)
 		events = world.drain_events(events)
-		stats.after_step(world, events)
-		boss_stats.after_step(world, events)
-		growth.after_step(world, events)
+		for tracker: Variant in [stats, boss_stats, growth, aim]:
+			tracker.after_step(world, events)
 		for t in SNAPSHOTS:
 			if world.step_index == roundi(t / SimWorld.DT):
 				army["soldiers_%d" % t] = world.soldier_total
@@ -69,6 +69,7 @@ static func play(
 	stats.add_to(result, world)
 	boss_stats.add_to(result, world)
 	growth.add_to(result)
+	aim.add_to(result)
 	return result
 
 
