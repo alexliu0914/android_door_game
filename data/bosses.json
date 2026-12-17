@@ -43,7 +43,7 @@
 				]
 			},
 			"smash": {
-				"max_gap": 2.0,
+				"max_gap": 2.3,
 				"phases": [
 					{ "telegraph": 1.1, "width": 3.2, "depth": 3.0, "hit_ratio": 0.12, "recover": 0.5 },
 					{ "telegraph": 0.9, "width": 3.6, "depth": 3.0, "hit_ratio": 0.15, "recover": 0.4 },
