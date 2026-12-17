@@ -16,6 +16,9 @@ var _weapon_damage := PackedFloat32Array()
 ## Per pellet of each unit type: its drift in the fan.
 var _pellets: Array[PackedFloat32Array] = []
 var _last_hp: float = -1.0
+## The boss's state and side in the last step it was on the field.
+var _last_state: int = 0
+var _last_side: int = 0
 ## [state] and [0 centred, 1 off to the side]: damage launched and damage landed.
 var _launched := PackedFloat64Array()
 var _landed := PackedFloat64Array()
@@ -46,15 +49,19 @@ func _init(registry: DataRegistry) -> void:
 func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 	var boss := world.boss
 	if not boss.active:
+		# The boss leaves the field in the very step it dies: that step's hits are the killing
+		# blow, counted against what it was doing the step before.
+		if _last_hp > 0.0:
+			_add_landed(_last_hp, _last_state, _last_side)
 		_last_hp = -1.0
 		return
 	var side := 0 if absf(boss.x - world.squad_x) <= boss.width * 0.5 else 1
 	var state := clampi(boss.state, 0, STATES - 1)
 	if _last_hp >= 0.0:
-		var lost := maxf(_last_hp - boss.hp, 0.0)
-		_landed[state] += lost
-		_side_landed[side] += lost
+		_add_landed(maxf(_last_hp - boss.hp, 0.0), state, side)
 	_last_hp = boss.hp
+	_last_state = state
+	_last_side = side
 	if boss.hp <= 0.0:
 		return
 	_side_steps[side] += 1
@@ -76,6 +83,11 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 			if _crosses(events.x[e], events.z[e], d, boss, reach):
 				share += 1.0
 		_on_target += damage * share / float(def.shots)
+
+
+func _add_landed(lost: float, state: int, side: int) -> void:
+	_landed[state] += lost
+	_side_landed[side] += lost
 
 
 ## Whether a line from (x, z) drifting d meets the boss's width at its front within reach.
