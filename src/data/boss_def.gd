@@ -54,6 +54,14 @@ var hold_min: float = 0.0
 var hold_max: float = 0.0
 var approach_speed := PackedFloat32Array()
 var strafe_speed := PackedFloat32Array()
+## Tracking (P4-A2): each leg heads for the squad's x plus an offset in [-track_offset,
+## track_offset] drawn per leg, and while walking re-aims at the squad once it has drifted more than
+## track_deadband from the goal, at most every retarget_min seconds, so it neither jitters nor
+## locks on exactly. Without it the boss picks random places across the lane (P4-A).
+var has_track: bool = false
+var track_offset: float = 0.0
+var track_deadband: float = 0.0
+var retarget_min: float = 0.0
 
 ## The leap onto a warned circle (P4-A). Without it the boss only charges.
 var has_jump: bool = false
@@ -64,6 +72,25 @@ var jump_radius := PackedFloat32Array()
 var jump_hit_ratio := PackedFloat32Array()
 var jump_airtime := PackedFloat32Array()
 var jump_recover := PackedFloat32Array()
+
+## The ground smash (P4-A2): only when the boss's front is within smash_max_gap of the army's
+## front. A rectangle smash_width wide reaching smash_depth from the boss's front towards the army.
+var has_smash: bool = false
+var smash_max_gap: float = 0.0
+var smash_telegraph := PackedFloat32Array()
+var smash_width := PackedFloat32Array()
+var smash_depth := PackedFloat32Array()
+var smash_hit_ratio := PackedFloat32Array()
+var smash_recover := PackedFloat32Array()
+
+## Per-phase weights of the attack draw (P4-A2), indexed by BossAttack.Kind; 1 each when absent.
+var choice_weights: Array[PackedFloat32Array] = []
+
+## Dodge feedback (P4-A2, BossDodge): the squad must have moved at least dodge_min_move between
+## the warning and the landing, and a partial dodge keeps at most dodge_partial_share of the
+## losses standing still would have cost.
+var dodge_min_move: float = 0.5
+var dodge_partial_share: float = 0.5
 
 
 static func from_dict(d: Dictionary) -> BossDef:
@@ -98,6 +125,15 @@ static func from_dict(d: Dictionary) -> BossDef:
 		_read_motion(def, d["motion"])
 	if d.has("jump"):
 		_read_jump(def, d["jump"])
+	if d.has("smash"):
+		_read_smash(def, d["smash"])
+	for weights: Dictionary in d.get("choice", []):
+		def.choice_weights.append(
+			PackedFloat32Array([weights["charge"], weights["jump"], weights["smash"]])
+		)
+	var dodge := d.get("dodge", {}) as Dictionary
+	def.dodge_min_move = dodge.get("min_move", def.dodge_min_move)
+	def.dodge_partial_share = dodge.get("partial_share", def.dodge_partial_share)
 	return def
 
 
@@ -115,6 +151,12 @@ static func _read_motion(def: BossDef, m: Dictionary) -> void:
 	for phase: Dictionary in m["phases"]:
 		def.approach_speed.append(phase["approach_speed"])
 		def.strafe_speed.append(phase["strafe_speed"])
+	if m.has("track"):
+		var t := m["track"] as Dictionary
+		def.has_track = true
+		def.track_offset = t["offset"]
+		def.track_deadband = t["deadband"]
+		def.retarget_min = t["retarget_min"]
 
 
 static func _read_jump(def: BossDef, j: Dictionary) -> void:
@@ -126,6 +168,17 @@ static func _read_jump(def: BossDef, j: Dictionary) -> void:
 		def.jump_hit_ratio.append(phase["hit_ratio"])
 		def.jump_airtime.append(phase["airtime"])
 		def.jump_recover.append(phase["recover"])
+
+
+static func _read_smash(def: BossDef, j: Dictionary) -> void:
+	def.has_smash = true
+	def.smash_max_gap = j["max_gap"]
+	for phase: Dictionary in j["phases"]:
+		def.smash_telegraph.append(phase["telegraph"])
+		def.smash_width.append(phase["width"])
+		def.smash_depth.append(phase["depth"])
+		def.smash_hit_ratio.append(phase["hit_ratio"])
+		def.smash_recover.append(phase["recover"])
 
 
 func phase_count() -> int:
@@ -170,6 +223,19 @@ func warning_seconds(phase: int, fight_seconds: float) -> float:
 func jump_warning_seconds(phase: int, fight_seconds: float) -> float:
 	var enraged := minf(enrage_telegraph, jump_telegraph[phase])
 	return lerpf(jump_telegraph[phase], enraged, enrage_level(fight_seconds))
+
+
+## Warning of a smash: shrinks with the enrage like a jump's, never below enrage_telegraph.
+func smash_warning_seconds(phase: int, fight_seconds: float) -> float:
+	var enraged := minf(enrage_telegraph, smash_telegraph[phase])
+	return lerpf(smash_telegraph[phase], enraged, enrage_level(fight_seconds))
+
+
+## Weight of an attack kind (BossAttack.Kind) in a phase's draw.
+func choice_weight(phase: int, kind: int) -> float:
+	if choice_weights.is_empty():
+		return 1.0
+	return choice_weights[mini(phase, choice_weights.size() - 1)][kind]
 
 
 ## Past the enrage ramp: from here on only the lane-wide charge (D25).

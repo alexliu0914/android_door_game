@@ -341,6 +341,7 @@ func step(input: SimInput) -> void:
 	LevelDirector.run(s, input)
 	SquadSim.run(s, input)
 	EnemySim.run(s)
+	BossSim.debug(s, input.boss_phase_to, input.boss_time_to)
 	BossSim.run(s)
 	WeaponSim.run(s)
 	ProjectileSim.run(s)

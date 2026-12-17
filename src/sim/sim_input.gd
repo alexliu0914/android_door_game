@@ -16,6 +16,10 @@ var invincible: bool = false
 ## approaching or strafing between attacks.
 var boss_attack: int = 0
 var boss_hold: bool = false
+## Debug commands (P4-A2), for one step: drop the boss to the start of this phase (-1: no), and
+## move the fight's clock on to these seconds (-1: no).
+var boss_phase_to: int = -1
+var boss_time_to: float = -1.0
 
 
 func clear_commands() -> void:
@@ -23,3 +27,5 @@ func clear_commands() -> void:
 	spawn_enemies = 0
 	spawn_gate_row = false
 	skip_to_boss = false
+	boss_phase_to = -1
+	boss_time_to = -1.0

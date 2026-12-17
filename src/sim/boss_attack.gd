@@ -1,13 +1,14 @@
 class_name BossAttack
 extends RefCounted
-## The boss's attacks (P4-A, ARCHITECTURE.md 4.13): rest, pick an attack, warn, charge down a
-## strip or leap onto a circle, recover. Everything the warning shows (kind, place, size, share of
-## the field, length) is locked when it starts, so a phase change or the enrage never alters a
-## warning already on screen. One attack at a time, so warnings never overlap.
+## The boss's attacks (P4-A, P4-A2, ARCHITECTURE.md 4.13, 4.15): rest, pick an attack (BossChoice),
+## warn, then charge down a strip, leap onto a circle or smash a rectangle in front of it, and
+## recover. Everything the warning shows (kind, place, size, share of the field, length) is locked
+## when it starts, so a phase change or the enrage never alters a warning already on screen. One
+## attack at a time, so warnings never overlap.
 
-enum Kind { CHARGE, JUMP }
-## SimInput.boss_attack: AUTO follows the rules below; the others force one kind (debug).
-enum Force { AUTO, CHARGE, JUMP }
+enum Kind { CHARGE, JUMP, SMASH }
+## SimInput.boss_attack: AUTO follows BossChoice; the others force one kind (debug).
+enum Force { AUTO, CHARGE, JUMP, SMASH }
 
 const STATE := BossSim.State
 
@@ -27,7 +28,9 @@ static func run(s: SimState, def: BossDef, front: float) -> void:
 		STATE.REST:
 			s.boss_timer -= dt
 			if s.boss_timer <= 0.0:
-				_warn(s, def, choose(s, def), front)
+				var kind := BossChoice.choose(s, def, front)
+				if kind != BossChoice.WAIT:
+					_warn(s, def, kind, front)
 		STATE.TELEGRAPH:
 			if s.boss_attack_kind == Kind.CHARGE:
 				# Slide onto the warned line so the charge runs exactly where the warning was shown,
@@ -37,7 +40,7 @@ static func run(s: SimState, def: BossDef, front: float) -> void:
 				s.boss_z += (s.boss_target_z - s.boss_z) * share
 			s.boss_timer -= dt
 			if s.boss_timer <= 0.0:
-				_strike(s)
+				_strike(s, def)
 		STATE.CHARGE:
 			_charge(s, def)
 		STATE.JUMP:
@@ -49,20 +52,6 @@ static func run(s: SimState, def: BossDef, front: float) -> void:
 				BossMotion.after_attack(s, def)
 
 
-## Never the same attack twice in a row (with two kinds the first two attacks are one of each, the
-## first drawn from the boss's stream); only the lane-wide charge once fully enraged (D25).
-static func choose(s: SimState, def: BossDef) -> Kind:
-	if s.boss_debug_attack == Force.CHARGE or not def.has_jump:
-		return Kind.CHARGE
-	if s.boss_debug_attack == Force.JUMP:
-		return Kind.JUMP
-	if def.fully_enraged(s.boss_time):
-		return Kind.CHARGE
-	if s.boss_attack_kind < 0:
-		return Kind.JUMP if s.rng.range_int(SimRng.Stream.BOSS, 0, 1) == 1 else Kind.CHARGE
-	return Kind.CHARGE if s.boss_attack_kind == Kind.JUMP else Kind.JUMP
-
-
 ## The boss died: drop any warning or attack still to land.
 static func cancel(s: SimState) -> void:
 	var pending := (
@@ -70,6 +59,7 @@ static func cancel(s: SimState) -> void:
 		or s.boss_state == STATE.CHARGE
 		or s.boss_state == STATE.JUMP
 	)
+	# A cancelled attack never lands, so it is never judged a dodge either.
 	if not pending:
 		return
 	s.boss_state = STATE.REST
@@ -79,32 +69,37 @@ static func cancel(s: SimState) -> void:
 
 ## Locks everything the warning shows. A charge is aimed so both the body and the strip stay on
 ## the lane (an enraged lane-wide strip aimed at a squad hugging a wall still covers the far side);
-## a jump lands where the squad stands, its body kept on the lane.
-static func _warn(s: SimState, def: BossDef, kind: Kind, front: float) -> void:
+## a jump lands where the squad stands, its body kept on the lane; a smash covers the rectangle in
+## front of the boss (BossSmash). The dodge estimate is locked with it (BossDodge).
+static func _warn(s: SimState, def: BossDef, kind: int, front: float) -> void:
 	var phase := s.boss_phase
 	s.boss_attack_kind = kind
 	s.boss_attack_phase = phase
 	s.boss_attacks += 1
 	s.boss_vx = 0.0
 	s.boss_state = STATE.TELEGRAPH
-	if kind == Kind.CHARGE:
-		s.boss_strip = def.strip_width_at(phase, s.boss_time)
-		var limit := maxf(s.half_lane() - maxf(def.width, s.boss_strip) * 0.5, 0.0)
-		s.boss_target_x = clampf(s.squad_x, -limit, limit)
-		s.boss_target_z = minf(s.boss_z, _charge_start_z(def, front))
-		s.boss_hit_ratio = def.hit_ratio_at(phase, s.boss_time)
-		s.boss_timer = def.warning_seconds(phase, s.boss_time)
-	else:
-		s.boss_strip = def.jump_radius[phase]
-		var limit := BossMotion.x_limit(s, def)
-		s.boss_target_x = clampf(s.squad_x, -limit, limit)
-		s.boss_target_z = front + def.jump_reach
-		s.boss_hit_ratio = def.jump_hit_ratio[phase]
-		s.boss_timer = def.jump_warning_seconds(phase, s.boss_time)
-	s.boss_warn_total = s.boss_timer
 	var event := SimEventBuffer.Kind.BOSS_TELEGRAPH
-	if kind == Kind.JUMP:
-		event = SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH
+	match kind:
+		Kind.CHARGE:
+			s.boss_strip = def.strip_width_at(phase, s.boss_time)
+			var limit := maxf(s.half_lane() - maxf(def.width, s.boss_strip) * 0.5, 0.0)
+			s.boss_target_x = clampf(s.squad_x, -limit, limit)
+			s.boss_target_z = minf(s.boss_z, _charge_start_z(def, front))
+			s.boss_hit_ratio = def.hit_ratio_at(phase, s.boss_time)
+			s.boss_timer = def.warning_seconds(phase, s.boss_time)
+		Kind.JUMP:
+			s.boss_strip = def.jump_radius[phase]
+			var limit := BossMotion.x_limit(s, def)
+			s.boss_target_x = clampf(s.squad_x, -limit, limit)
+			s.boss_target_z = front + def.jump_reach
+			s.boss_hit_ratio = def.jump_hit_ratio[phase]
+			s.boss_timer = def.jump_warning_seconds(phase, s.boss_time)
+			event = SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH
+		Kind.SMASH:
+			BossSmash.warn(s, def)
+			event = SimEventBuffer.Kind.BOSS_SMASH_TELEGRAPH
+	s.boss_warn_total = s.boss_timer
+	BossDodge.on_warn(s)
 	s.events.push(event, s.boss_target_x, s.boss_target_z, s.boss_timer, phase)
 
 
@@ -118,16 +113,35 @@ static func _charge_start_z(def: BossDef, front: float) -> float:
 	return minf(def.home_z, behind)
 
 
-static func _strike(s: SimState) -> void:
-	if s.boss_attack_kind == Kind.CHARGE:
-		s.boss_x = s.boss_target_x
-		s.boss_z = s.boss_target_z
-		s.boss_state = STATE.CHARGE
-		return
-	s.boss_state = STATE.JUMP
-	s.boss_from_x = s.boss_x
-	s.boss_from_z = s.boss_z
-	s.boss_jump_t = 0.0
+static func _strike(s: SimState, def: BossDef) -> void:
+	match s.boss_attack_kind:
+		Kind.CHARGE:
+			s.boss_x = s.boss_target_x
+			s.boss_z = s.boss_target_z
+			s.boss_state = STATE.CHARGE
+		Kind.JUMP:
+			s.boss_state = STATE.JUMP
+			s.boss_from_x = s.boss_x
+			s.boss_from_z = s.boss_z
+			s.boss_jump_t = 0.0
+		Kind.SMASH:
+			# The slam lands the moment the warning runs out, once.
+			var knocked := _land(s)
+			s.events.push(
+				SimEventBuffer.Kind.BOSS_SMASH_LANDED,
+				s.boss_target_x,
+				s.boss_target_z,
+				knocked,
+				s.boss_attack_phase
+			)
+			_recover(s, def.smash_recover[s.boss_attack_phase])
+
+
+## The attack's one resolution, and its dodge feedback.
+static func _land(s: SimState) -> int:
+	var knocked := BossStrike.land(s)
+	BossDodge.on_land(s, knocked)
+	return knocked
 
 
 ## Runs towards the squad; the step its front crosses the squad's front line (z = 0) the charge
@@ -136,7 +150,7 @@ static func _charge(s: SimState, def: BossDef) -> void:
 	var front_before := s.boss_z + def.depth * 0.5
 	s.boss_z += def.charge_speed[s.boss_attack_phase] * SimState.DT
 	if front_before < 0.0 and s.boss_z + def.depth * 0.5 >= 0.0:
-		var knocked := BossStrike.charge(s)
+		var knocked := _land(s)
 		s.events.push(
 			SimEventBuffer.Kind.BOSS_CHARGE_HIT, s.boss_target_x, 0.0, knocked, s.boss_attack_phase
 		)
@@ -154,7 +168,7 @@ static func _jump(s: SimState, def: BossDef) -> void:
 	s.boss_z = lerpf(s.boss_from_z, s.boss_target_z, f)
 	if f < 1.0:
 		return
-	var knocked := BossStrike.jump(s)
+	var knocked := _land(s)
 	s.events.push(
 		SimEventBuffer.Kind.BOSS_JUMP_LANDED, s.boss_target_x, s.boss_target_z, knocked, phase
 	)

@@ -115,6 +115,19 @@ var boss_warn_total: float = 0.0
 var boss_from_x: float = 0.0
 var boss_from_z: float = 0.0
 var boss_jump_t: float = 0.0
+## P4-A2 (ARCHITECTURE.md 4.15). The tracking offset of the current leg and seconds until the boss
+## may re-aim at the squad.
+var boss_track_off: float = 0.0
+var boss_retarget: float = 0.0
+## Locked with the warning (BossDodge): soldiers the attack would take were the army to stay as it
+## stood, whether it can be dodged at all, and where the squad stood.
+var boss_expected_loss: int = 0
+var boss_dodgeable: bool = false
+var boss_warn_squad_x: float = 0.0
+## Whether the smash could be chosen when the last attack was chosen (for the bot statistics).
+var boss_smash_ready: bool = false
+## BossSim.Alert bits already announced this fight (time pressure, full enrage).
+var boss_alerts: int = 0
 ## Debug commands copied from SimInput every step: a forced BossAttack.Force and a boss that
 ## stays where it is between attacks.
 var boss_debug_attack: int = 0

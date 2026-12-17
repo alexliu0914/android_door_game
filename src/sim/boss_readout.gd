@@ -133,6 +133,44 @@ var enraged: bool:
 var enrage_level: float:
 	get:
 		return _def().enrage_level(_state.boss_time)
+## P4-A2 (ARCHITECTURE.md 4.15). Width and depth of the smash under way (or of the phase's next
+## one); 0 for a boss without a smash. Its rectangle reaches from target_z to target_z + depth.
+var smash_width: float:
+	get:
+		if attacking and _state.boss_attack_kind == BossAttack.Kind.SMASH:
+			return _state.boss_strip
+		var def := _def()
+		return def.smash_width[_state.boss_phase] if def.has_smash else 0.0
+var smash_depth: float:
+	get:
+		var def := _def()
+		if not def.has_smash:
+			return 0.0
+		var smashing: bool = attacking and _state.boss_attack_kind == BossAttack.Kind.SMASH
+		return def.smash_depth[_state.boss_attack_phase if smashing else _state.boss_phase]
+## Soldiers the attack under way would take had the army stayed as it stood when warned.
+var expected_loss: int:
+	get:
+		return _state.boss_expected_loss
+## Whether the attack under way can be dodged at all (a lane-wide strip cannot).
+var dodgeable: bool:
+	get:
+		return _state.boss_dodgeable
+## Whether the smash could have come when the last attack was chosen.
+var smash_ready: bool:
+	get:
+		return _state.boss_smash_ready
+## Past the enrage ramp: only lane-wide charges from here on.
+var fully_enraged: bool:
+	get:
+		return _state.boss_active and _def().fully_enraged(_state.boss_time)
+## Fight seconds at which the time pressure starts, and at which the enrage is full.
+var enrage_after: float:
+	get:
+		return _def().enrage_after
+var enrage_full_at: float:
+	get:
+		return _def().enrage_after + _def().enrage_ramp
 var display_name: String:
 	get:
 		return _def().display_name

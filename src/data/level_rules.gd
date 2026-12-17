@@ -58,6 +58,14 @@ static func _check_boss_moves(boss: BossDef, path: String, errors: PackedStringA
 			errors.append(path + "motion.retreat_min: must not be closer than near_gap")
 	if boss.has_jump and boss.jump_radius.size() != boss.phase_count():
 		errors.append(path + "jump.phases: need one entry per phase")
+	if boss.has_smash and boss.smash_width.size() != boss.phase_count():
+		errors.append(path + "smash.phases: need one entry per phase")
+	if not boss.choice_weights.is_empty() and boss.choice_weights.size() != boss.phase_count():
+		errors.append(path + "choice: need one entry per phase")
+	for weights: PackedFloat32Array in boss.choice_weights:
+		if weights[0] <= 0.0:
+			# The charge is the fallback when nothing else may come, so it must be drawable.
+			errors.append(path + "choice.charge: must be above 0")
 
 
 static func _check_level(r: DataRegistry, i: int, errors: PackedStringArray) -> void:
