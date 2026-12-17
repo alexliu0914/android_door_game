@@ -109,6 +109,16 @@ bot 也閃重拳的矩形：與跳躍相同，在剩下的預警時間內走得�
 P4-A2 的量測：`tools/playtest.sh ... --raw > runs.txt` 後執行 `python3 tools/lib/boss_report.py runs.txt`（13 項 Boss 戰指標），
 `python3 tools/lib/boss_report.py --diff 基準.txt 新.txt` 逐 seed 比對 Boss 登場前是否完全相同。
 
+P4-A3 的瞄準測試：`tests/sim/test_boss_aim.gd`（限制角度內朝 Boss、上限、Boss 在正側方／後方／重疊時直射、接近零距離不爆、
+只在 Boss 可被命中時瞄準、0° 等於原本的直射、`SHOT_FIRED` 帶瞄準、霰彈扇形以瞄準方向為中心、不向後射、
+到達不同欄的子彈不合併且傷害守恆、Debug 角度覆寫並納入雜湊、血量倍率）、`test_boss_aim_hits.gd`（斜射離開 Boss 不誤中、
+從側面進入在穿過前緣的那一步命中、一步內斜穿角落也命中、直射判定不變、從側面瞄準的子彈命中而直射打空）、
+`tests/debug/test_boss_aim_value.gd`（實際資料、相同兵力與 Boss，正對、偏離 3 m、持續閃避的每秒傷害；每個候選角度正對都要高 10% 以上）、
+`tests/view/test_boss_aim_view.gd`（子彈依飛行方向旋轉且寬長不變、士兵漸變轉向並收斂到模擬的方向、Boss 跳躍時不急轉、
+Boss 死亡後漸回直射、重開立即歸零、槍口火光方向、失效火光歸零、士兵有前方的槍管）。
+`AimStats`（`src/debug/bot/aim_stats.gd`）記錄 Boss 可被命中期間的發射傷害與 Boss 扣血，依 Boss 狀態與「正對／偏離軍團中心」分開，
+另記幾何可命中（只看開火瞬間的彈道線，與實際命中分開）。比較多組設定：`python3 tools/lib/aim_report.py 名稱=runs.txt …`。
+
 ## 5. 效能基準（L4）
 
 ### 5.1 目標裝置

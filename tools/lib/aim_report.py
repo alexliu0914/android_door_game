@@ -70,7 +70,7 @@ def figures(rows):
     out["偏離 命中率 %"] = pct(side_landed[1], side_launched[1])
     out["偏離 傷害占比 %"] = pct(side_landed[1], landed)
     wins = [r for r in reached if r["won"]]
-    out["結算剩餘兵力 中位（勝）"] = q([r["end_soldiers"] for r in wins], .5) if wins else float("nan")
+    out["結算剩餘兵力 中位（勝）"] = q([r["end_soldiers"] for r in wins if "end_soldiers" in r], .5)
     out["Boss 戰損失 中位"] = q([r["boss_lost"] for r in reached], .5)
     for p in (1, 2):
         out[f"進入第 {p + 1} 階段 %"] = pct(sum(len(r["boss_phase_s"]) > p for r in reached), len(reached))

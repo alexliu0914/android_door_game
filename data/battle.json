@@ -28,8 +28,8 @@
 		"enemy_hp_scale": 10.0
 	},
 	"boss_aim": {
-		"max_deg": 0,
-		"boss_hp_mult": 1.0
+		"max_deg": 20,
+		"boss_hp_mult": 1.6
 	},
 	"combo": {
 		"window": 2.0
