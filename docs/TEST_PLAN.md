@@ -102,7 +102,8 @@ P4-A2 的 Boss 測試：`tests/sim/test_boss_track.gd`（追擊、deadband 不�
 重拳後停在近距離、三種攻擊不連續重複、完全狂暴只衝撞、fallback）、`test_boss_dodge.gd`（完美閃避、站著不動不提示且預估等於實際、
 小幅晃動不算、無敵、取消、全跑道衝撞、判定規則、每次攻擊最多一次且沒有獎勵）、`test_boss_rage.gd`（三段階段、一次跨兩個門檻只報一次、
 時間壓力與完全狂暴各提示一次、24 秒前沒有全跑道帶、Debug 指令、重開後重置）、`tests/debug/test_boss_smash_fairness.gd`
-（30／100／200／300 人 × 中央／左牆／右牆 × 不動／正確／錯誤方向）、`tests/view/test_boss_feedback.gd`（矩形與模擬一致、暗紅、
+（30／100／200／300 人 × 中央／左牆／右牆 × 不動／正確／錯誤方向，三個生命值階段）、`tests/view/test_refill_tracking.gd`
+（補兵動畫在 swap-remove、預備不足或剛好耗盡、混合兵種、動畫中再次死亡時仍對應正確的士兵）、`tests/view/test_boss_feedback.gd`（矩形與模擬一致、暗紅、
 只有補上的士兵縮小並在 0.65 秒內恢復、提示每局一次與閃避文字）。
 bot 也閃重拳的矩形：與跳躍相同，在剩下的預警時間內走得到的位置中，依每名士兵的位置選損失最少的。
 P4-A2 的量測：`tools/playtest.sh ... --raw > runs.txt` 後執行 `python3 tools/lib/boss_report.py runs.txt`（13 項 Boss 戰指標），
