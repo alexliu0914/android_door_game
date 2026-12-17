@@ -28,8 +28,7 @@ static func play(
 	var bot := make_bot(bot_name, registry, run_seed)
 	var input := SimInput.new()
 	var events := SimEventBuffer.new()
-	var boss_power := -1.0
-	var boss_soldiers := -1
+	var arrival := {}
 	var limit := roundi(max_seconds / SimWorld.DT)
 	var army := {}
 	var stats := BotStats.new()
@@ -48,9 +47,8 @@ static func play(
 			if world.step_index == roundi(t / SimWorld.DT):
 				army["soldiers_%d" % t] = world.soldier_total
 				army["tier_%d" % t] = world.weapon_tier
-		if boss_power < 0.0 and world.level.boss_started:
-			boss_power = world.power
-			boss_soldiers = world.soldier_total
+		if arrival.is_empty() and world.level.boss_started:
+			arrival = _arrival(world)
 	var result := {
 		"bot": bot_name,
 		"seed": run_seed,
@@ -59,8 +57,10 @@ static func play(
 		"seconds": snappedf(world.step_index * SimWorld.DT, 0.01),
 		"kills": world.kills,
 		"peak_soldiers": world.peak_soldiers,
-		"boss_power": roundi(boss_power),
-		"boss_soldiers": boss_soldiers,
+		"boss_power": arrival.get("boss_power", -1),
+		"boss_soldiers": arrival.get("boss_soldiers", -1),
+		"boss_tier": arrival.get("boss_tier", -1),
+		"boss_at": arrival.get("boss_at", -1.0),
 		"boss_hp_left": roundf(world.boss.hp) if world.level.boss_started else -1.0,
 	}
 	for t in SNAPSHOTS:
@@ -70,6 +70,16 @@ static func play(
 	boss_stats.add_to(result, world)
 	growth.add_to(result)
 	return result
+
+
+## The army and the clock when the boss arrived.
+static func _arrival(world: SimWorld) -> Dictionary:
+	return {
+		"boss_power": roundi(world.power),
+		"boss_soldiers": world.soldier_total,
+		"boss_tier": world.weapon_tier,
+		"boss_at": snappedf(world.step_index * SimWorld.DT, 0.01),
+	}
 
 
 static func _running(world: SimWorld) -> bool:

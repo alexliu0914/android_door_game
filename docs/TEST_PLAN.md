@@ -97,6 +97,18 @@ P4-A1.5 的成長統計：`GrowthStats`（`src/debug/bot/growth_stats.gd`）記�
 相關測試：`tests/sim/test_gate_level_hp.gd`（耐久公式）、`test_gate_risk.gd`（風險門的收益、負數上限、fallback）、
 `test_multiply_cap.gd`（倍率門上限、多兵種取整、標示與實際收益一致）、`tests/view/test_gate_view.gd`（MAX、金色條件、填滿閃動、倍率門文字）。
 
+P4-A2 的 Boss 測試：`tests/sim/test_boss_track.gd`（追擊、deadband 不抖動、真的移開才換目標、甩得掉、貼牆、不進入 near_gap）、
+`test_boss_smash.gd`（只在近距離出招、矩形鎖定與位置、貼牆時在跑道內、只結算一次、只傷矩形內、上限、跨階段不變、死亡取消、
+重拳後停在近距離、三種攻擊不連續重複、完全狂暴只衝撞、fallback）、`test_boss_dodge.gd`（完美閃避、站著不動不提示且預估等於實際、
+小幅晃動不算、無敵、取消、全跑道衝撞、判定規則、每次攻擊最多一次且沒有獎勵）、`test_boss_rage.gd`（三段階段、一次跨兩個門檻只報一次、
+時間壓力與完全狂暴各提示一次、24 秒前沒有全跑道帶、Debug 指令、重開後重置）、`tests/debug/test_boss_smash_fairness.gd`
+（30／100／200／300 人 × 中央／左牆／右牆 × 不動／正確／錯誤方向，三個生命值階段）、`tests/view/test_refill_tracking.gd`
+（補兵動畫在 swap-remove、預備不足或剛好耗盡、混合兵種、動畫中再次死亡時仍對應正確的士兵）、`tests/view/test_boss_feedback.gd`（矩形與模擬一致、暗紅、
+只有補上的士兵縮小並在 0.65 秒內恢復、提示每局一次與閃避文字）。
+bot 也閃重拳的矩形：與跳躍相同，在剩下的預警時間內走得到的位置中，依每名士兵的位置選損失最少的。
+P4-A2 的量測：`tools/playtest.sh ... --raw > runs.txt` 後執行 `python3 tools/lib/boss_report.py runs.txt`（13 項 Boss 戰指標），
+`python3 tools/lib/boss_report.py --diff 基準.txt 新.txt` 逐 seed 比對 Boss 登場前是否完全相同。
+
 ## 5. 效能基準（L4）
 
 ### 5.1 目標裝置

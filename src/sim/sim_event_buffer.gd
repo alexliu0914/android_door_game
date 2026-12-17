@@ -26,6 +26,10 @@ enum Kind {
 	BOSS_JUMP_TELEGRAPH,
 	BOSS_JUMP_LANDED,
 	BOSS_ATTACK_CANCELLED,
+	BOSS_SMASH_TELEGRAPH,
+	BOSS_SMASH_LANDED,
+	BOSS_DODGED,
+	BOSS_ENRAGED,
 }
 
 const CAPACITY := 4096
@@ -45,13 +49,19 @@ var z := PackedFloat32Array()
 ## radius. SPIKE_HIT (x, z = the trap's centre): soldiers it felled this step.
 ## BOSS_JUMP_TELEGRAPH (x, z = where it will land): warning seconds. BOSS_JUMP_LANDED (x, z = where
 ## it landed): soldiers knocked out. BOSS_ATTACK_CANCELLED (x, z = the boss): 0.
+## P4-A2: BOSS_SMASH_TELEGRAPH (x = the rectangle's centre, z = its near edge): warning seconds.
+## BOSS_SMASH_LANDED (same place): soldiers knocked out. BOSS_DODGED (x = squad_x): the soldiers
+## standing still would have cost. SOLDIER_KILLED: when the reserve refilled the place at once (the
+## soldier is replaced where it stood), the newcomer's SoldierStore.ident (>= 1), else 0.
+## BOSS_ENRAGED (x, z = the boss): 0.
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED, SOLDIER_LANDED: type_id.
 ## RUN_ENDED: final SimWorld.Phase.
 ## GATE_PASSED, GATE_GREW, SEAL_BROKEN, GATE_SEALED_PASSED: GateEffect.Kind. SHOT_FIRED: the
 ## firing unit's type_id. CRATE_BROKEN: CrateReward.Kind. BOSS_TELEGRAPH, BOSS_PHASE_CHANGED,
 ## BOSS_CHARGE_HIT, BOSS_JUMP_TELEGRAPH, BOSS_JUMP_LANDED: the boss phase (0-based). OBJECT_HIT,
-## BOSS_ATTACK_CANCELLED: -1.
+## BOSS_ATTACK_CANCELLED: -1. BOSS_SMASH_TELEGRAPH, BOSS_SMASH_LANDED: the boss phase.
+## BOSS_DODGED: BossDodge.Result. BOSS_ENRAGED: BossSim.Alert (time pressure, then full enrage).
 var ival := PackedInt32Array()
 
 

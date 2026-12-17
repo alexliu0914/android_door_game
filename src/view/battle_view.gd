@@ -23,8 +23,6 @@ const BULLETS_SHOWN := 220
 const BULLET_OPACITY := 0.55
 ## A barrel blast jolts the camera lightly; the boss's charge is the heavy one.
 const EXPLOSION_SHAKE := 0.4
-## A jump's landing: a light jolt, lighter than a charge that hits (P4-A).
-const LANDING_SHAKE := 0.55
 ## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
 ## the army.
 const BIG_GAIN_SOLDIERS := 20.0
@@ -38,6 +36,7 @@ var _gates: GateView
 var _crates: CrateView
 var _hazards: HazardView
 var _boss: BossView
+var _boss_fx: BossFeedback
 var _numbers: DamageNumbers
 var _hitstop_left: float = 0.0
 var _vfx: BattleVfx
@@ -45,6 +44,7 @@ var _particles: KillParticles
 var _sfx: SfxPlayer
 var _flash := PackedFloat32Array()
 var _squad_flash := PackedFloat32Array()
+var _squad_scale := PackedFloat32Array()
 var _squad_flash_left: float = 0.0
 var _last_shots: int = 0
 ## Depth of the formation behind its front row, kept from the last frame for the gate ring.
@@ -92,8 +92,14 @@ func _ready() -> void:
 	add_child(_particles)
 	_sfx = SfxPlayer.new()
 	add_child(_sfx)
+	_boss_fx = BossFeedback.new()
+	_boss_fx.name = "BossFeedback"
+	add_child(_boss_fx)
+	_boss_fx.setup(_vfx, _sfx, _camera, _boss, _soldiers)
 	_flash.resize(EnemyStore.CAPACITY)
 	_squad_flash.resize(SoldierStore.CAPACITY)
+	_squad_scale.resize(SoldierStore.CAPACITY)
+	_squad_scale.fill(1.0)
 
 
 func bind(world: SimWorld) -> void:
@@ -102,6 +108,7 @@ func bind(world: SimWorld) -> void:
 	_squad_flash_left = 0.0
 	_hitstop_left = 0.0
 	_numbers.clear()
+	_boss_fx.bind(world)
 	_camera.reset()
 	_gates.remember(world)
 	(_lane.mesh as PlaneMesh).size.x = world.lane_width
@@ -114,8 +121,18 @@ func render(alpha: float) -> void:
 		return
 	var w := _world
 	var n := w.soldier_count
+	_boss_fx.apply(_squad_flash, _squad_scale, w.soldier_ident)
 	_soldiers.draw(
-		n, w.soldier_x, w.soldier_z, w.soldier_prev_x, w.soldier_prev_z, alpha, _squad_flash
+		n,
+		w.soldier_x,
+		w.soldier_z,
+		w.soldier_prev_x,
+		w.soldier_prev_z,
+		alpha,
+		_squad_flash,
+		PackedInt32Array(),
+		PackedInt32Array(),
+		_squad_scale
 	)
 	n = w.enemy_count
 	_update_flash(w, n)
@@ -152,8 +169,9 @@ func consume_events(events: SimEventBuffer, delta: float) -> void:
 	_squad_flash.fill(_squad_flash_left / SQUAD_FLASH_SECONDS if _squad_flash_left > 0.0 else 0.0)
 	_gates.tick(delta)
 	_boss.tick(delta)
+	_boss_fx.tick(delta)
 	_numbers.flush(delta)
-	_hitstop_left = maxf(_hitstop_left - delta, 0.0)
+	_hitstop_left = maxf(_hitstop_left - delta, 0.0) + _boss_fx.take_hitstop()
 	_vfx.update(delta)
 	if _world != null:
 		_gates.remember(_world)
@@ -234,24 +252,6 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 			_vfx.crate_burst(x, z, CrateSlot.COLORS.get(ival, Color.WHITE))
 			_sfx.play(SfxPlayer.OneShot.CRATE)
 			Haptics.vibrate(Haptics.BREAK)
-		SimEventBuffer.Kind.BOSS_TELEGRAPH, SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH:
-			_sfx.play(SfxPlayer.OneShot.WARNING)
-		SimEventBuffer.Kind.BOSS_JUMP_LANDED:
-			_vfx.shockwave(x, z, _world.boss.jump_radius if _world != null else 2.0)
-			_sfx.play(SfxPlayer.OneShot.BOOM)
-			_camera.shake(LANDING_SHAKE)
-			Haptics.vibrate(Haptics.CHARGE_HIT if value > 0.0 else Haptics.BREAK)
-		SimEventBuffer.Kind.BOSS_CHARGE_HIT:
-			_sfx.play(SfxPlayer.OneShot.BOOM)
-			_camera.shake(0.8 if value > 0.0 else 0.3)
-			if value > 0.0:
-				Haptics.vibrate(Haptics.CHARGE_HIT)
-		SimEventBuffer.Kind.BOSS_PHASE_CHANGED:
-			_hitstop_left = HITSTOP_SECONDS
-			_boss.flash()
-			_camera.shake(1.0)
-			_sfx.play(SfxPlayer.OneShot.BOOM)
-			Haptics.vibrate(Haptics.BOSS_PHASE)
 		SimEventBuffer.Kind.RUN_ENDED:
 			if ival == SimWorld.Phase.WON:
 				_vfx.boss_burst(x, z, _world.boss.width if _world != null else 2.0)
@@ -260,7 +260,8 @@ func _on_object_event(kind: int, x: float, z: float, value: float, ival: int) ->
 				_sfx.play(SfxPlayer.OneShot.VICTORY)
 				Haptics.vibrate(Haptics.BOSS_DEFEATED)
 		_:
-			_on_hazard_event(kind, x, z, value)
+			if not _boss_fx.on_event(kind, x, z, value, ival):
+				_on_hazard_event(kind, x, z, value)
 
 
 ## Events of the D23 lane hazards: explosive barrels and spike traps.

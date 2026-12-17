@@ -23,10 +23,13 @@ static func run(s: SimState) -> void:
 	i = so.count - 1
 	while i >= 0:
 		if so.hp[i] <= 0.0:
-			s.events.push(
-				SimEventBuffer.Kind.SOLDIER_KILLED, so.pos_x[i], so.pos_z[i], 0.0, so.type_id[i]
-			)
-			_replace_or_remove(s, i)
+			var x := so.pos_x[i]
+			var z := so.pos_z[i]
+			var type := so.type_id[i]
+			# The view follows a refill growing back by its ident (BossFeedback): later removals in
+			# this loop may swap it to another index.
+			var refill := _replace_or_remove(s, i)
+			s.events.push(SimEventBuffer.Kind.SOLDIER_KILLED, x, z, float(refill), type)
 		i -= 1
 	s.peak_soldiers = maxi(s.peak_soldiers, ArmyOps.total_soldiers(s))
 	# A boss that died this step wins the run even if the army fell in the same step.
@@ -48,16 +51,18 @@ static func _count_combo(s: SimState) -> void:
 
 
 ## A fallen soldier is replaced where it stood by one from the reserve, so a same-type refill
-## moves nobody; a different type has to find its row, so the formation is re-laid out.
-static func _replace_or_remove(s: SimState, i: int) -> void:
+## moves nobody; a different type has to find its row, so the formation is re-laid out. Returns
+## the newcomer's ident (SoldierStore.ident), or 0 when no reserve filled the place.
+static func _replace_or_remove(s: SimState, i: int) -> int:
 	var so := s.soldiers
 	var type := ArmyOps.take_refill(s, so.type_id[i])
 	if type < 0:
 		so.remove(i)
 		s.formation_dirty = true
-		return
+		return 0
 	if type != so.type_id[i]:
 		so.type_id[i] = type
 		s.formation_dirty = true
 	so.hp[i] = s.registry.units[type].hp
 	so.fire_timer[i] = 0.0
+	return so.renew(i)

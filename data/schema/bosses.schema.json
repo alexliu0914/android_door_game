@@ -64,6 +64,15 @@
 							"strafe_accel": { "type": "number", "min": 0.5, "max": 100 },
 							"hold_min": { "type": "number", "min": 0, "max": 10 },
 							"hold_max": { "type": "number", "min": 0, "max": 10 },
+							"track": {
+								"type": "object",
+								"optional": true,
+								"fields": {
+									"offset": { "type": "number", "min": 0, "max": 5 },
+									"deadband": { "type": "number", "min": 0, "max": 5 },
+									"retarget_min": { "type": "number", "min": 0, "max": 5 }
+								}
+							},
 							"phases": {
 								"type": "array",
 								"min_items": 1,
@@ -98,6 +107,50 @@
 									}
 								}
 							}
+						}
+					},
+					"smash": {
+						"type": "object",
+						"optional": true,
+						"fields": {
+							"max_gap": { "type": "number", "min": 0, "max": 10 },
+							"phases": {
+								"type": "array",
+								"min_items": 1,
+								"max_items": 5,
+								"items": {
+									"type": "object",
+									"fields": {
+										"telegraph": { "type": "number", "min": 0.8, "max": 10 },
+										"width": { "type": "number", "min": 0.5, "max": 9 },
+										"depth": { "type": "number", "min": 0.5, "max": 10 },
+										"hit_ratio": { "type": "number", "min": 0, "max": 0.25 },
+										"recover": { "type": "number", "min": 0, "max": 5 }
+									}
+								}
+							}
+						}
+					},
+					"choice": {
+						"type": "array",
+						"optional": true,
+						"min_items": 1,
+						"max_items": 5,
+						"items": {
+							"type": "object",
+							"fields": {
+								"charge": { "type": "number", "min": 0, "max": 100 },
+								"jump": { "type": "number", "min": 0, "max": 100 },
+								"smash": { "type": "number", "min": 0, "max": 100 }
+							}
+						}
+					},
+					"dodge": {
+						"type": "object",
+						"optional": true,
+						"fields": {
+							"min_move": { "type": "number", "min": 0, "max": 5 },
+							"partial_share": { "type": "number", "min": 0, "max": 1 }
 						}
 					}
 				}

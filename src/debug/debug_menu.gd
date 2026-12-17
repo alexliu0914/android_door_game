@@ -12,13 +12,20 @@ signal boss_requested
 ## P4-A: a BossAttack.Force for the boss's attacks, and whether it stays put between attacks.
 signal boss_attack_selected(force: int)
 signal boss_hold_toggled(enabled: bool)
+## P4-A2: drop the boss to a health phase (1 激怒, 2 狂暴), or move its clock to the time pressure
+## (0) or the full enrage (1).
+signal boss_phase_requested(phase: int)
+signal boss_time_requested(full: bool)
 signal stress_toggled
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
 const SPAWN_AMOUNTS: Array[int] = [10, 50, 200]
 const OPEN_FINGERS := 3
 ## Button text per BossAttack.Force.
-const BOSS_ATTACKS: PackedStringArray = ["Boss：自動", "只衝撞", "只跳躍"]
+const BOSS_ATTACKS: PackedStringArray = ["Boss：自動", "只衝撞", "只跳躍", "只重拳"]
+## Phase buttons (index + 1 is the phase) and time buttons.
+const BOSS_PHASES: PackedStringArray = ["→ 激怒", "→ 狂暴"]
+const BOSS_TIMES: PackedStringArray = ["→ 時間壓力", "→ 極限狂暴"]
 
 var _touches := {}
 var _panel: PanelContainer
@@ -103,8 +110,11 @@ func _build() -> void:
 	boss.pressed.connect(func() -> void: boss_requested.emit())
 	box.add_child(boss)
 	box.add_child(_row(range(BOSS_ATTACKS.size()).map(_boss_attack_button)))
+	box.add_child(_row(range(BOSS_PHASES.size()).map(_boss_phase_button)))
+	box.add_child(_row(range(BOSS_TIMES.size()).map(_boss_time_button)))
 	var hold := CheckButton.new()
-	hold.text = "Boss 攻擊之間不移動"
+	# Under the hold a forced smash waits for the boss to come close, which it never does.
+	hold.text = "Boss 攻擊之間不移動（只重拳時不出招）"
 	hold.add_theme_font_size_override("font_size", 32)
 	hold.focus_mode = Control.FOCUS_NONE
 	hold.toggled.connect(func(on: bool) -> void: boss_hold_toggled.emit(on))
@@ -137,4 +147,16 @@ func _spawn_button(count: int) -> Button:
 func _boss_attack_button(force: int) -> Button:
 	var b := UiKit.button(BOSS_ATTACKS[force], 28)
 	b.pressed.connect(func() -> void: boss_attack_selected.emit(force))
+	return b
+
+
+func _boss_phase_button(k: int) -> Button:
+	var b := UiKit.button(BOSS_PHASES[k], 28)
+	b.pressed.connect(func() -> void: boss_phase_requested.emit(k + 1))
+	return b
+
+
+func _boss_time_button(k: int) -> Button:
+	var b := UiKit.button(BOSS_TIMES[k], 28)
+	b.pressed.connect(func() -> void: boss_time_requested.emit(k == 1))
 	return b

@@ -47,6 +47,12 @@ const SHOCK_COLOR := Color(1.0, 0.55, 0.3, 0.85)
 const DUST_COLOR := Color(0.6, 0.5, 0.42, 0.8)
 const SHOCKWAVE_LIFE := 0.45
 const SHOCK_DUST := 10
+## P4-A2: a knocked-out soldier's shards, a refill's streak, the smash's slam.
+const KNOCK_COLOR := Color(0.25, 0.5, 0.95, 0.9)
+const KNOCK_SHARDS := 2
+const STREAK_COLOR := Color(0.55, 0.85, 1.0, 0.8)
+const STREAK_LIFE := 0.3
+const SLAM_DUST := 14
 
 var _muzzle: PopPool
 var _sparks: PopPool
@@ -159,6 +165,37 @@ func shockwave(x: float, z: float, radius: float) -> void:
 	_rings.spawn(pos, Vector3.ZERO, SHOCKWAVE_LIFE, Vector2(r * 2.0, 1.2), 2.0, SHOCK_COLOR)
 	_rings.spawn(pos, Vector3.ZERO, SHOCKWAVE_LIFE * 0.6, Vector2(r, 2.0), 2.4, BLAST_COLOR)
 	_radial(pos, SHOCK_DUST, r * 2.0, DUST_COLOR, 0.3)
+
+
+## The boss smashed the warned rectangle: a ring at its near edge and dust and a band of light
+## along its length, so the slam reads as short and local (P4-A2).
+func slam(cx: float, near_z: float, width: float, depth: float) -> void:
+	var pos := Vector3(cx, 0.12, near_z)
+	_rings.spawn(pos, Vector3.ZERO, SHOCKWAVE_LIFE, Vector2(width, 1.2), 2.0, SHOCK_COLOR)
+	var band := Vector3(cx, 0.3, near_z + depth * 0.5)
+	_pillars.spawn(band, Vector3.ZERO, 0.25, Vector2(width, 0.6), 1.3, BLAST_COLOR)
+	for k in SLAM_DUST:
+		var p := Vector3(
+			cx + _rng.randf_range(-0.5, 0.5) * width,
+			0.2,
+			near_z + _rng.randf_range(0.0, 1.0) * depth
+		)
+		var v := Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(2.0, 5.0), 2.0)
+		_shards.spawn(p, v, SHARD_LIFE, Vector2(0.3, 0.3), 0.3, DUST_COLOR)
+
+
+## A soldier knocked out by the boss: two blue shards thrown back (+z) and up, fading.
+func knocked(x: float, z: float) -> void:
+	var pos := Vector3(x, 0.5, z)
+	for k in KNOCK_SHARDS:
+		var v := Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(2.0, 4.0), 4.0)
+		_shards.spawn(pos, v, 0.45, Vector2(0.18, 0.18), 0.2, KNOCK_COLOR)
+
+
+## A refill moving up from the back of the army to its place: a short streak.
+func refill_streak(from: Vector3, to: Vector3) -> void:
+	var v := (to - from) / STREAK_LIFE
+	_sparks.spawn(from, v, STREAK_LIFE, Vector2(0.12, 0.12), 0.6, STREAK_COLOR)
 
 
 ## Spikes caught soldiers: a red spray and a quick red flash on the trap.

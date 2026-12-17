@@ -2,7 +2,9 @@ extends GutTest
 ## Boss fights on the real data stay short whoever reaches them (D24, second phone round): a weak
 ## army that cannot kill the boss falls to the enraged charges within seconds instead of dodging
 ## for minutes (seed 124 once took 202 s), and a strong army still kills it quickly. The greedy bot
-## dodges every warned charge it can.
+## dodges every warned charge it can. P4-A2 (D27) moved the time pressure from 8 s to 20 s and the
+## full enrage from 14 s to 26 s, so the weak army's limit is 40 s: a guard against the extreme
+## case, not the goal (the normal boss fight aims at a median of 15-18 s).
 
 const LIMIT_STEPS := 7200
 
@@ -24,10 +26,10 @@ func _fight(soldiers: int, tier: int) -> Array:
 	return [w.phase, (w.step_index - start) * SimWorld.DT]
 
 
-func test_a_weak_army_is_beaten_within_half_a_minute() -> void:
+func test_a_weak_army_is_beaten_within_forty_seconds() -> void:
 	var result := _fight(30, 0)
 	assert_eq(result[0], SimWorld.Phase.LOST)
-	assert_lt(result[1], 30.0, "not minutes of dodging")
+	assert_lt(result[1], 40.0, "not minutes of dodging")
 
 
 func test_a_strong_army_kills_the_boss_quickly() -> void:

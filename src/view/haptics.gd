@@ -12,6 +12,8 @@ const GATE_MULTIPLY := Vector2(90.0, 1.0)
 const BREAK := Vector2(22.0, 0.45)
 ## The boss's charge knocked soldiers out: heavier than any gate.
 const CHARGE_HIT := Vector2(140.0, 1.0)
+## The boss's smash knocked soldiers out: a short, heavy thump (P4-A2).
+const SMASH_HIT := Vector2(110.0, 1.0)
 ## The boss changed phase (GAME_DESIGN.md 10: a big buzz) or died.
 const BOSS_PHASE := Vector2(220.0, 1.0)
 const BOSS_DEFEATED := Vector2(320.0, 1.0)

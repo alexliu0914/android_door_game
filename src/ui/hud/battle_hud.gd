@@ -1,8 +1,8 @@
 class_name BattleHud
 extends CanvasLayer
 ## In-battle HUD (GAME_DESIGN.md 11): the level's progress bar, or the boss's health bar during
-## the boss fight, soldier count with reserve, power, bonuses, crate boosts, combo, kills, and the
-## stress switch.
+## the boss fight, soldier count with reserve, power, bonuses, crate boosts, combo, kills, the
+## boss fight's notices (BossNotices, P4-A2), and the stress switch.
 ## The switch exists in release builds too, because performance is measured on release builds
 ## (DECISIONS.md D16, D17) where the debug menu is absent.
 
@@ -20,6 +20,7 @@ var _buffs: Label
 var _combo: Label
 var _perf: PerfPanel
 var _margin: MarginContainer
+var _notices: BossNotices
 
 
 func _ready() -> void:
@@ -60,6 +61,8 @@ func _ready() -> void:
 	_perf = PerfPanel.new()
 	_perf.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_perf)
+	_notices = BossNotices.new()
+	add_child(_notices)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
 
@@ -71,6 +74,7 @@ func bind(world: SimWorld, monitor: PerfMonitor) -> void:
 	_stress_button.text = "結束壓測" if stress else "壓力測試"
 	_perf.visible = stress
 	_perf.bind(monitor, world)
+	_notices.reset()
 	refresh()
 
 
@@ -87,8 +91,18 @@ func refresh() -> void:
 	_combo.text = combo_text(w.combo)
 	_combo.visible = not _combo.text.is_empty()
 	_refresh_bars()
+	_notices.track_reserve(_world)
 	if _perf.visible:
 		_perf.refresh()
+
+
+## The frame's sim events, for the boss fight's notices.
+func consume_events(events: SimEventBuffer) -> void:
+	_notices.consume_events(events)
+
+
+func notices() -> BossNotices:
+	return _notices
 
 
 ## Soldiers on the field, with the reserve waiting off the field in brackets: "300 (+120)".
@@ -140,7 +154,12 @@ func _refresh_bars() -> void:
 	_progress.visible = battle and not fighting and not _world.level.boss_started
 	if fighting:
 		_boss_bar.show_boss(
-			boss.display_name, boss.hp / boss.max_hp, boss.phase_thresholds, boss.enraged
+			boss.display_name,
+			boss.hp / boss.max_hp,
+			boss.phase_thresholds,
+			boss.phase,
+			boss.enrage_level,
+			boss.fully_enraged
 		)
 	elif _progress.visible:
 		_progress.value = _world.level.progress
