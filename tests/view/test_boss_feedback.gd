@@ -94,7 +94,7 @@ func test_a_refilled_soldier_grows_back_in_place_and_only_it() -> void:
 	flash.resize(SoldierStore.CAPACITY)
 	var scales := PackedFloat32Array()
 	scales.resize(SoldierStore.CAPACITY)
-	fx.apply(flash, scales, w.soldier_count)
+	fx.apply(flash, scales, w.soldier_ident)
 	var small := 0
 	for i in w.soldier_count:
 		if scales[i] < 1.0:

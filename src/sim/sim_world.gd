@@ -139,6 +139,11 @@ var soldier_x: PackedFloat32Array:
 var soldier_z: PackedFloat32Array:
 	get:
 		return _state.soldiers.pos_z.slice(0, soldier_count)
+## Each soldier's SoldierStore.ident (P4-A2): who stands at each index, for the view to follow one
+## soldier across swap-removes.
+var soldier_ident: PackedInt32Array:
+	get:
+		return _state.soldiers.ident.slice(0, soldier_count)
 var soldier_prev_x: PackedFloat32Array:
 	get:
 		return _state.soldiers.prev_x.slice(0, soldier_count)

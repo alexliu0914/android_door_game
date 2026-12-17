@@ -52,7 +52,7 @@ var z := PackedFloat32Array()
 ## P4-A2: BOSS_SMASH_TELEGRAPH (x = the rectangle's centre, z = its near edge): warning seconds.
 ## BOSS_SMASH_LANDED (same place): soldiers knocked out. BOSS_DODGED (x = squad_x): the soldiers
 ## standing still would have cost. SOLDIER_KILLED: when the reserve refilled the place at once (the
-## soldier is replaced where it stood), its index in the SoldierStore + 1, else 0.
+## soldier is replaced where it stood), the newcomer's SoldierStore.ident (>= 1), else 0.
 ## BOSS_ENRAGED (x, z = the boss): 0.
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED, SOLDIER_LANDED: type_id.

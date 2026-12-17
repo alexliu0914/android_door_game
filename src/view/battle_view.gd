@@ -121,7 +121,7 @@ func render(alpha: float) -> void:
 		return
 	var w := _world
 	var n := w.soldier_count
-	_boss_fx.apply(_squad_flash, _squad_scale, n)
+	_boss_fx.apply(_squad_flash, _squad_scale, w.soldier_ident)
 	_soldiers.draw(
 		n,
 		w.soldier_x,

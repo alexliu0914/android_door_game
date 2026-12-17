@@ -36,8 +36,10 @@ var _sfx: SfxPlayer
 var _camera: BattleCamera
 var _boss: BossView
 var _soldiers: EntityRenderer
-var _refill_left := PackedFloat32Array()
-## Soldier index and place of each refill this frame.
+## Seconds left of each refill's growing back, by its SoldierStore.ident: an index would go
+## stale as soon as a later removal swaps the soldier elsewhere.
+var _refill_left := {}
+## Ident and place of each refill this frame.
 var _pending := PackedVector3Array()
 var _knocks: int = 0
 var _streaks: int = 0
@@ -56,7 +58,6 @@ func setup(
 	_camera = camera
 	_boss = boss
 	_soldiers = soldiers
-	_refill_left.resize(SoldierStore.CAPACITY)
 	for k in LOSS_LABELS:
 		var label := Label3D.new()
 		label.font_size = 96
@@ -74,7 +75,7 @@ func setup(
 
 func bind(world: SimWorld) -> void:
 	_world = world
-	_refill_left.fill(0.0)
+	_refill_left.clear()
 	_pending.clear()
 	_hitstop = 0.0
 	_since_pause = PAUSE_GAP
@@ -108,7 +109,7 @@ func on_event(kind: int, x: float, z: float, value: float, ival: int) -> bool:
 		k.BOSS_DODGED:
 			_sfx.play(SfxPlayer.OneShot.DODGE)
 		k.SOLDIER_KILLED:
-			_soldier_killed(x, z, int(value) - 1)
+			_soldier_killed(x, z, int(value))
 		_:
 			return false
 	return true
@@ -133,14 +134,14 @@ func _phase_changed() -> void:
 
 
 ## A soldier fell while the boss is on the field: shards fly back where it stood, and the soldier
-## the reserve put there (index `refill`, -1 for none) grows back.
+## the reserve put there (its ident `refill`, 0 for none) grows back.
 func _soldier_killed(x: float, z: float, refill: int) -> void:
 	if _world == null or not _world.boss.active:
 		return
 	if _knocks < KNOCKS_PER_FRAME:
 		_knocks += 1
 		_vfx.knocked(x, z)
-	if refill >= 0:
+	if refill > 0:
 		_pending.append(Vector3(refill, x, z))
 
 
@@ -159,9 +160,12 @@ func tick(delta: float) -> void:
 	_pending.clear()
 	_knocks = 0
 	_streaks = 0
-	for i in _refill_left.size():
-		if _refill_left[i] > 0.0:
-			_refill_left[i] = maxf(_refill_left[i] - delta, 0.0)
+	for id: int in _refill_left.keys():
+		var left: float = _refill_left[id] - delta
+		if left > 0.0:
+			_refill_left[id] = left
+		else:
+			_refill_left.erase(id)
 	for k in LOSS_LABELS:
 		if _loss_age[k] >= LOSS_LIFE:
 			continue
@@ -179,36 +183,30 @@ func _start_refills() -> void:
 	for z in _world.soldier_z:
 		rear = maxf(rear, z)
 	for p in _pending:
-		var i := int(p.x)
-		if i >= _world.soldier_count:
-			continue
-		_refill_left[i] = REFILL_SECONDS
+		_refill_left[int(p.x)] = REFILL_SECONDS
 		if _streaks < STREAKS_PER_FRAME:
 			_streaks += 1
 			_vfx.refill_streak(Vector3(p.y, 0.5, rear + 1.0), Vector3(p.y, 0.5, p.z))
 
 
-## Writes the refills' shrink and shade into the soldiers' per-instance arrays.
-func apply(flash: PackedFloat32Array, scales: PackedFloat32Array, count: int) -> void:
-	var any := false
-	for i in count:
-		var t := _refill_left[i] / REFILL_SECONDS
-		if t > 0.0:
-			any = true
-			scales[i] = lerpf(1.0, REFILL_SCALE, t)
-			flash[i] = maxf(flash[i], REFILL_DIM * t)
-		else:
+## Writes the refills' shrink and shade into the soldiers' per-instance arrays; `idents` is each
+## drawn soldier's ident (SimWorld.soldier_ident).
+func apply(flash: PackedFloat32Array, scales: PackedFloat32Array, idents: PackedInt32Array) -> void:
+	if _refill_left.is_empty():
+		for i in idents.size():
 			scales[i] = 1.0
-	if any:
-		_soldiers.set_flash_color(DIM_COLOR)
+		return
+	for i in idents.size():
+		var t: float = _refill_left.get(idents[i], 0.0) / REFILL_SECONDS
+		scales[i] = lerpf(1.0, REFILL_SCALE, t)
+		if t > 0.0:
+			flash[i] = maxf(flash[i], REFILL_DIM * t)
+	_soldiers.set_flash_color(DIM_COLOR)
 
 
-## Soldiers still growing back (tests and the debug overlay).
+## Refills still growing back (tests and the debug overlay).
 func refilling_count() -> int:
-	var n := 0
-	for v in _refill_left:
-		n += 1 if v > 0.0 else 0
-	return n
+	return _refill_left.size()
 
 
 func _show_loss(x: float, z: float, lost: int) -> void:

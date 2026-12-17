@@ -809,7 +809,7 @@ P4-A 的兩條狀態機不變，新增三個無狀態模組；狀態仍全部在
 
 **新事件**：`BOSS_SMASH_TELEGRAPH`（x = 矩形中心，z = 近緣；value = 預警秒數；ival = 階段）、`BOSS_SMASH_LANDED`（同位置；value = 倒下人數）、
 `BOSS_DODGED`（x = squad_x；value = 預估損失；ival = `BossDodge.Result`）、`BOSS_ENRAGED`（ival = `BossSim.Alert`）。
-`SOLDIER_KILLED` 的 value 原本沒有使用，改為「預備隊原地補上時的士兵索引 + 1，否則 0」，供畫面讓補上的士兵從小、暗恢復；只有呈現層讀它。
+`SOLDIER_KILLED` 的 value 原本沒有使用，改為「預備隊原地補上時新士兵的 `SoldierStore.ident`，否則 0」，供畫面讓補上的士兵從小、暗恢復；只有呈現層讀它。`SoldierStore.ident` 是每名進場士兵（含原地補上的）的編號，跟著 swap-remove 移動，`SimWorld.soldier_ident` 唯讀公開；不能用索引，因為同一次清理或之後的移除會把士兵換到別的索引（PR #7 審查）。它不影響任何玩法，所以不納入 `state_hash()`。
 
 **`BossReadout` 新增**：`smash_width`、`smash_depth`、`expected_loss`、`dodgeable`、`smash_ready`、`fully_enraged`、`enrage_after`、`enrage_full_at`。
 `target_z` 在重拳時是矩形近緣。
@@ -895,7 +895,7 @@ P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `
 | 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
 | 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
 | Boss 的姿勢與地面標記（P4-A） | `src/view/boss/boss_pose.gd`、`boss_marks.gd` | `BossPose.of(readout)` 只由 readout 算出抬升、壓扁與傾斜（踏步、橫移傾斜、衝撞下壓前傾、跳躍下蹲、拋物線高度 4.5 m、恢復下沉），`BossView` 套在 `rig` 節點上。`BossMarks` 畫陰影（隨高度縮小變淡）與跳躍的圓形預警（半透明圓、亮邊、隨預警填滿的內圈；邊框與淡紅色另以 `no_depth_test` 疊在士兵之上，大型軍團站滿圓時仍看得到），只在跳躍的預警與飛行期間顯示；長條預警只在衝撞的預警期間顯示。預警的材質 `render_priority` 高於子彈。落地：`BattleVfx.shockwave` 地面環與塵土、鏡頭震動 0.55、依設定震動 |
-| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊原地補上的士兵在 0.5 秒內由縮小變暗恢復，並有一道從軍團後方的短光痕（每幀上限 24）。位置永遠是模擬的真實位置，只改大小與明暗（`EntityRenderer.draw` 的 `scales`）；不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動；子彈命中的閃白只混 30%（換階段的大閃光仍是全白），否則持續受擊時本體一直是白色，看不出狂暴顏色。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、預備隊消耗「預備 -N」，在畫面上方三分之一，不擋預警與軍團 |
+| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊原地補上的士兵在 0.5 秒內由縮小變暗恢復（依 `soldier_ident` 追蹤，不用索引），並有一道從軍團後方的短光痕（每幀上限 24）。位置永遠是模擬的真實位置，只改大小與明暗（`EntityRenderer.draw` 的 `scales`）；不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動；子彈命中的閃白只混 30%（換階段的大閃光仍是全白），否則持續受擊時本體一直是白色，看不出狂暴顏色。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、預備隊消耗「預備 -N」，在畫面上方三分之一，不擋預警與軍團 |
 | HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
 | 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
 | 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |

@@ -24,6 +24,11 @@ var hp := PackedFloat32Array()
 var fire_timer := PackedFloat32Array()
 ## The last step this place touched a barrel or spikes that fell soldiers (touch_trap).
 var trap_step := PackedInt32Array()
+## Who stands here (P4-A2): a number given to every soldier that enters the field, a refill
+## included, that moves with it through swap-removes. Only the view reads it, to follow one
+## soldier across steps (a refill growing back); no gameplay reads it, so it is not hashed.
+var ident := PackedInt32Array()
+var next_ident: int = 1
 
 
 func _init() -> void:
@@ -39,7 +44,8 @@ func _init() -> void:
 		slot_z,
 		hp,
 		fire_timer,
-		trap_step
+		trap_step,
+		ident
 	]:
 		array.resize(CAPACITY)
 
@@ -61,8 +67,16 @@ func add(type: int, x: float, z: float, off_x: float, off_z: float, health: floa
 	hp[i] = health
 	fire_timer[i] = 0.0
 	trap_step[i] = NEVER
+	renew(i)
 	count += 1
 	return i
+
+
+## Soldier i is a new soldier (a refill taking the place): a new ident. Returns it.
+func renew(i: int) -> int:
+	ident[i] = next_ident
+	next_ident += 1
+	return ident[i]
 
 
 ## Swap-remove: the last soldier moves into slot i.
@@ -81,6 +95,7 @@ func remove(i: int) -> void:
 		hp[i] = hp[last]
 		fire_timer[i] = fire_timer[last]
 		trap_step[i] = trap_step[last]
+		ident[i] = ident[last]
 	count = last
 
 
