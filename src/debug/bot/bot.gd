@@ -100,12 +100,17 @@ func dodge_x(world: SimWorld) -> float:
 	var boss := world.boss
 	if not boss.active:
 		return NAN
-	var charging := boss.state == BossSim.State.TELEGRAPH or boss.state == BossSim.State.CHARGE
-	var jumping := boss.state == BossSim.State.TELEGRAPH or boss.state == BossSim.State.JUMP
-	if boss.attack_kind == BossAttack.Kind.CHARGE and charging:
-		return _strip_dodge_x(world)
-	if boss.attack_kind == BossAttack.Kind.JUMP and jumping:
-		return _circle_dodge_x(world)
+	var warned := boss.state == BossSim.State.TELEGRAPH
+	match boss.attack_kind:
+		BossAttack.Kind.CHARGE:
+			if warned or boss.state == BossSim.State.CHARGE:
+				return _strip_dodge_x(world)
+		BossAttack.Kind.JUMP:
+			if warned or boss.state == BossSim.State.JUMP:
+				return _circle_dodge_x(world)
+		BossAttack.Kind.SMASH:
+			if warned:
+				return _rect_dodge_x(world)
 	return NAN
 
 
@@ -131,29 +136,83 @@ static func _strip_dodge_x(world: SimWorld) -> float:
 func _circle_dodge_x(world: SimWorld) -> float:
 	var boss := world.boss
 	var centre := Vector2(boss.target_x, boss.target_z)
-	var radius := boss.jump_radius + registry.units[registry.battle.squad_unit].radius
+	var radius := boss.jump_radius + _unit_radius() + DODGE_MARGIN
 	var xs := world.soldier_x
 	var zs := world.soldier_z
-	var speed := minf(MAX_SPEED, registry.battle.formation_move_speed)
 	# Only the landing counts, so the flight is time to move too.
 	var flight := boss.jump_airtime * (1.0 - boss.jump_progress)
-	var reach := speed * (boss.telegraph_left + flight)
-	var cap := maxi(1, floori(xs.size() * boss.attack_hit_ratio + 1e-6))
+	return _best_spot(
+		world,
+		boss.telegraph_left + flight,
+		func(shift: float) -> Vector2: return _circle_score(xs, zs, shift, centre, radius)
+	)
+
+
+## The smash's rectangle, like the circle: only sideways moves get out of it, and a wide army may
+## only get part of itself out, so every reachable position is weighed by what it would lose.
+func _rect_dodge_x(world: SimWorld) -> float:
+	var boss := world.boss
+	var margin := _unit_radius() + DODGE_MARGIN
+	var half := boss.smash_width * 0.5 + margin
+	var near := boss.target_z - margin
+	var far := boss.target_z + boss.smash_depth + margin
+	var cx := boss.target_x
+	var xs := world.soldier_x
+	var zs := world.soldier_z
+	return _best_spot(
+		world,
+		boss.telegraph_left,
+		func(shift: float) -> Vector2:
+			return _rect_score(xs, zs, shift, cx, half, Vector2(near, far))
+	)
+
+
+## The squad x within reach of `seconds` of moving that loses fewest (score(shift) gives the
+## soldiers inside and the room left), capped by the attack's share; ties to more room, then less
+## to move.
+func _best_spot(world: SimWorld, seconds: float, score: Callable) -> float:
+	var speed := minf(MAX_SPEED, registry.battle.formation_move_speed)
+	var reach := speed * seconds
+	var cap := maxi(1, floori(world.soldier_x.size() * world.boss.attack_hit_ratio + 1e-6))
 	var limit := world.squad_reach
 	var best_x := world.squad_x
-	var here := _circle_score(xs, zs, 0.0, centre, radius + DODGE_MARGIN)
+	var here: Vector2 = score.call(0.0)
 	var best := Vector3(mini(int(here.x), cap), here.y, 0.0)
 	var x := -limit
 	while x <= limit + 1e-4:
 		if absf(x - world.squad_x) <= reach:
-			var score := _circle_score(xs, zs, x - world.squad_x, centre, radius + DODGE_MARGIN)
-			var lost := mini(int(score.x), cap)
-			var option := Vector3(lost, score.y, absf(x - world.squad_x))
+			var s: Vector2 = score.call(x - world.squad_x)
+			var option := Vector3(mini(int(s.x), cap), s.y, absf(x - world.squad_x))
 			if _better(option, best):
 				best = option
 				best_x = x
 		x += AIM_STEP * 0.5
 	return best_x
+
+
+func _unit_radius() -> float:
+	return registry.units[registry.battle.squad_unit].radius
+
+
+## Soldiers inside the rectangle with the squad shifted by `shift`, and the sideways room the
+## nearest one inside the rectangle's depth has (negative when inside).
+static func _rect_score(
+	xs: PackedFloat32Array,
+	zs: PackedFloat32Array,
+	shift: float,
+	cx: float,
+	half: float,
+	z_span: Vector2
+) -> Vector2:
+	var inside := 0
+	var room := INF
+	for i in xs.size():
+		if zs[i] < z_span.x or zs[i] > z_span.y:
+			continue
+		var d := absf(xs[i] + shift - cx) - half
+		inside += 1 if d <= 0.0 else 0
+		room = minf(room, d)
+	return Vector2(inside, room)
 
 
 ## Soldiers inside the circle with the squad shifted by `shift`, and the room the nearest one has.

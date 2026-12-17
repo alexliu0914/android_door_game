@@ -5,9 +5,12 @@ extends RefCounted
 ## was when the warning appeared, how close the boss came between attacks, how far it moved
 ## sideways on its own and how long each phase lasted. Reads only what a player sees (SimWorld's
 ## readouts and events), so it works on any boss version; kinds missing from an older
-## SimEventBuffer are simply never counted.
+## SimEventBuffer are simply never counted. P4-A2 adds the smash, the attacks drawn in each phase,
+## how often the smash could have come, the dodge feedback and the time spent close to the army.
 
-const KINDS: PackedStringArray = ["charge", "jump"]
+const KINDS: PackedStringArray = ["charge", "jump", "smash"]
+## "Close" for the dwell figure: within this much of near_gap.
+const CLOSE_MARGIN := 0.5
 ## An attack's warning event, and the event that ends it with the soldiers it took.
 var _warn_kind := PackedInt32Array()
 var _hit_kind := PackedInt32Array()
@@ -36,12 +39,31 @@ var _strafe_steps := 0
 var _phase_steps := PackedInt32Array()
 var _start_total := -1
 var _order := ""
+var _snap_z0: float = 0.0
+var _snap_depth: float = 0.0
+## [phase * KINDS.size() + kind] warnings.
+var _phase_kinds := PackedInt32Array()
+var _smash_ready := 0
+var _dodges := PackedInt32Array([0, 0])
+var _close_steps := 0
+var _near_gap: float = 0.0
+var _phase_at := PackedFloat32Array()
+var _alert_at := {}
 
 
 func _init(registry: DataRegistry) -> void:
 	var kinds := SimEventBuffer.Kind
-	_warn_kind = [kinds["BOSS_TELEGRAPH"], kinds.get("BOSS_JUMP_TELEGRAPH", -1)]
-	_hit_kind = [kinds["BOSS_CHARGE_HIT"], kinds.get("BOSS_JUMP_LANDED", -1)]
+	_warn_kind = [
+		kinds["BOSS_TELEGRAPH"],
+		kinds.get("BOSS_JUMP_TELEGRAPH", -1),
+		kinds.get("BOSS_SMASH_TELEGRAPH", -1),
+	]
+	_hit_kind = [
+		kinds["BOSS_CHARGE_HIT"],
+		kinds.get("BOSS_JUMP_LANDED", -1),
+		kinds.get("BOSS_SMASH_LANDED", -1),
+	]
+	_near_gap = registry.bosses[0].near_gap
 	_cancel_kind = kinds.get("BOSS_ATTACK_CANCELLED", -1)
 	_unit_radius = registry.units[registry.battle.squad_unit].radius
 	for k in KINDS.size():
@@ -62,13 +84,14 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 			_start_total = world.soldier_total
 		var warn := _warn_kind.find(kind)
 		if warn >= 0:
-			_on_warning(world, warn)
+			_on_warning(world, warn, events.ival[e])
 		var hit := _hit_kind.find(kind)
 		if hit >= 0 and _pending == hit:
 			_on_hit(hit, int(events.value[e]), events.x[e], events.z[e])
 		if kind == _cancel_kind and _pending >= 0:
 			_cancelled[_pending] += 1
 			_pending = -1
+		_on_feedback(world, events, e)
 	if not _spawned or not world.boss.active:
 		return
 	_steps += 1
@@ -78,6 +101,8 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 	_phase_steps[boss.phase] += 1
 	if _pending >= 0 or not _between_attacks(boss):
 		return
+	if _army_front(world) - (boss.z + boss.depth * 0.5) <= _near_gap + CLOSE_MARGIN:
+		_close_steps += 1
 	var moved := absf(boss.x - boss.prev_x)
 	if moved > 1e-4:
 		_strafe_metres += moved
@@ -87,15 +112,42 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 		_min_gap = minf(_min_gap, _army_front(world) - (boss.z + boss.depth * 0.5))
 
 
-func _on_warning(world: SimWorld, kind: int) -> void:
+func _on_warning(world: SimWorld, kind: int, phase: int) -> void:
 	_pending = kind
 	_warned[kind] += 1
-	_order += "CJ"[kind]
+	_order += "CJS"[kind]
 	_snap_x = world.soldier_x
 	_snap_z = world.soldier_z
 	var boss := world.boss
-	_snap_size = boss.strip_width * 0.5 if kind == 0 else _read(boss, "jump_radius", 0.0)
+	match kind:
+		0:
+			_snap_size = boss.strip_width * 0.5
+		1:
+			_snap_size = _read(boss, "jump_radius", 0.0)
+		2:
+			_snap_size = boss.smash_width * 0.5
+			_snap_z0 = boss.target_z
+			_snap_depth = boss.smash_depth
 	_snap_ratio = _read(boss, "attack_hit_ratio", -1.0)
+	var slot := phase * KINDS.size() + kind
+	while _phase_kinds.size() <= slot:
+		_phase_kinds.append(0)
+	_phase_kinds[slot] += 1
+	if "smash_ready" in boss and boss.get("smash_ready"):
+		_smash_ready += 1
+
+
+## Dodge feedback, phase changes and the enrage's announcements, with the fight time they came at.
+func _on_feedback(world: SimWorld, events: SimEventBuffer, e: int) -> void:
+	var kind := events.kind[e]
+	var kinds := SimEventBuffer.Kind
+	if kind == kinds.get("BOSS_DODGED", -1):
+		_dodges[events.ival[e]] += 1
+	elif kind == SimEventBuffer.Kind.BOSS_PHASE_CHANGED:
+		while _phase_at.size() < events.ival[e]:
+			_phase_at.append(snappedf(world.boss.fight_seconds, 0.01))
+	elif kind == kinds.get("BOSS_ENRAGED", -1):
+		_alert_at[str(events.ival[e])] = snappedf(world.boss.fight_seconds, 0.01)
 
 
 ## Soldiers the attack would have taken from the squad as it stood when warned.
@@ -109,10 +161,16 @@ func _on_hit(kind: int, knocked: int, x: float, z: float) -> void:
 	var inside := 0
 	for i in _snap_x.size():
 		var reach := _snap_size + _unit_radius
-		if kind == 0:
-			inside += 1 if absf(_snap_x[i] - x) <= reach else 0
-		else:
-			inside += 1 if Vector2(_snap_x[i] - x, _snap_z[i] - z).length() <= reach else 0
+		match kind:
+			0:
+				inside += 1 if absf(_snap_x[i] - x) <= reach else 0
+			1:
+				inside += 1 if Vector2(_snap_x[i] - x, _snap_z[i] - z).length() <= reach else 0
+			2:
+				var r := _unit_radius
+				var zi := _snap_z[i]
+				var in_z := zi >= _snap_z0 - r and zi <= _snap_z0 + _snap_depth + r
+				inside += 1 if in_z and absf(_snap_x[i] - x) <= reach else 0
 	var cap := maxi(1, floori(_snap_x.size() * _snap_ratio + 1e-6))
 	_still[kind] += mini(inside, cap)
 	_still_known[kind] += 1
@@ -158,6 +216,12 @@ func add_to(result: Dictionary, world: SimWorld) -> void:
 	result["boss_strafe_m"] = snappedf(_strafe_metres, 0.01)
 	result["boss_strafe_s"] = snappedf(_strafe_steps * SimWorld.DT, 0.01)
 	result["boss_enrage_end"] = snappedf(world.boss.enrage_level, 0.01)
+	result["boss_phase_kinds"] = Array(_phase_kinds)
+	result["boss_smash_ready"] = _smash_ready
+	result["boss_dodges"] = {"perfect": _dodges[0], "partial": _dodges[1]}
+	result["boss_close_share"] = snappedf(_close_steps / maxf(_steps, 1.0), 0.001)
+	result["boss_phase_at"] = Array(_phase_at)
+	result["boss_alert_at"] = _alert_at
 	result["boss_phase_s"] = Array(_phase_steps).map(
 		func(n: int) -> float: return snappedf(n * SimWorld.DT, 0.01)
 	)
