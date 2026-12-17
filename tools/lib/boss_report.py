@@ -76,9 +76,21 @@ def figures(rows):
     done = {k: sum(s.get(k, {}).get("resolved", 0) for s in stats) for k in KINDS}
     out.append(("每場攻擊（預警）／完成", f"{total / m:.2f} / {sum(done.values()) / m:.2f}"))
     out.append(("衝撞／跳躍／重拳 出現", " / ".join(f"{warned[k]}（{pct(warned[k], total)}）" for k in KINDS)))
+    finished = sum(done.values())
+    out.append(("完成的攻擊 衝撞／跳躍／重拳", " / ".join(f"{done[k]}（{pct(done[k], finished)}）" for k in KINDS)))
     for k in KINDS:
         out.append((f"{k} 完成／命中／完全閃避／取消", attack_line(k, stats)))
         out.append((f"{k} 每次帶走（實際／站著不動）", loss_line(k, stats)))
+    out.append(("至少一次重拳（預警／完成）的場數", f"{pct(sum(s.get('smash', {}).get('warned', 0) > 0 for s in stats), m)} / "
+                f"{pct(sum(s.get('smash', {}).get('resolved', 0) > 0 for s in stats), m)}"))
+    out.append(("三種攻擊都完成的場數", pct(sum(all(s.get(k, {}).get("resolved", 0) > 0 for k in KINDS) for s in stats), m)))
+    gaps = [g for r in reached for g in r.get("boss_smash_gaps", [])]
+    if gaps:
+        out.append(("重拳開始時距離 平均／中位（m）", f"{st.mean(gaps):.2f} / {q(gaps, .5):.2f}"))
+    for k, name in enumerate(KINDS):
+        sums = [r["boss_share_sum"][k] for r in reached if len(r.get("boss_share_sum", [])) > k]
+        if sums and done[name]:
+            out.append((f"{name} 每次帶走比例（÷ 預警時場上）", f"{100 * sum(sums) / done[name]:.1f}%"))
     phase_kinds(reached, out)
     ready = [r["boss_smash_ready"] for r in reached if "boss_smash_ready" in r]
     if ready:
@@ -102,6 +114,10 @@ def figures(rows):
     without = [r for r in reached if r["army_boss"]["reserve"] == 0]
     out.append(("有預備隊：局數／Boss 戰勝率／中位時間", side(with_res)))
     out.append(("無預備隊：局數／Boss 戰勝率／中位時間", side(without)))
+    for lo, hi in ((0, 100), (100, 300), (300, 600), (600, 10 ** 9)):
+        g = [r for r in reached if lo <= r["boss_soldiers"] < hi]
+        label = f"{lo}+" if hi > 10 ** 8 else f"{lo}～{hi - 1}"
+        out.append((f"登場總兵力 {label}：局數／Boss 戰勝率／中位時間", side(g)))
     lost = [r["boss_lost"] for r in reached]
     out.append(("Boss 戰損失人數 平均／中位", f"{st.mean(lost):.1f} / {q(lost, .5):g}"))
     dodges = [r["boss_dodges"] for r in reached if "boss_dodges" in r]

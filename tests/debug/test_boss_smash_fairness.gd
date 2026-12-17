@@ -1,7 +1,8 @@
 extends GutTest
 ## The smash on the real data is fair (P4-A2, Codex's review): 30, 100, 200 and 300 soldiers, in
-## the middle and against either wall, standing still, moving the right way (the greedy bot's
-## rectangle dodge) and moving the wrong way (into the rectangle's middle). A small army that moves
+## the middle and against either wall, in each of the three health phases, standing still, moving
+## the right way (the greedy bot's rectangle dodge) and moving the wrong way (into the rectangle's
+## middle). A small army that moves
 ## in time loses nobody; a big one may not get out of it, but moving the right way must take
 ## measurably fewer, and the cap must not make moving and standing still come out the same. The
 ## table is printed for GAME_BALANCE.md 15.
@@ -49,14 +50,28 @@ func _smash(soldiers: int, side: float, move: Move, phase: int = 0) -> Vector2i:
 	return Vector2i(-1, 0)
 
 
-func test_the_matrix() -> void:
-	var lines := PackedStringArray(["| 人數 | 位置 | 不動 | 正確閃避 | 錯誤方向 | 上限 |"])
+func test_phase_1_matrix() -> void:
+	_matrix(0)
+
+
+func test_phase_2_matrix() -> void:
+	_matrix(1)
+
+
+func test_phase_3_matrix() -> void:
+	_matrix(2)
+
+
+## Every size and place of the matrix in one health phase (0-based), checked and printed.
+func _matrix(phase: int) -> void:
+	var ratio := DataRegistry.load_dir().bosses[0].smash_hit_ratio[phase]
+	var lines := PackedStringArray(["第 %d 階段" % (phase + 1), "| 人數 | 位置 | 不動 | 正確閃避 | 錯誤方向 | 上限 |"])
 	for soldiers in SIZES:
 		for side in SIDES:
-			var still := _smash(soldiers, side, Move.STILL)
-			var right := _smash(soldiers, side, Move.RIGHT)
-			var wrong := _smash(soldiers, side, Move.WRONG)
-			var cap := maxi(1, floori(still.y * 0.12 + 1e-6))
+			var still := _smash(soldiers, side, Move.STILL, phase)
+			var right := _smash(soldiers, side, Move.RIGHT, phase)
+			var wrong := _smash(soldiers, side, Move.WRONG, phase)
+			var cap := maxi(1, floori(still.y * ratio + 1e-6))
 			var where: String = ["左牆", "中央", "右牆"][int(side) + 1]
 			lines.append(
 				(
@@ -64,20 +79,12 @@ func test_the_matrix() -> void:
 					% [soldiers, where, still.x, right.x, wrong.x, cap]
 				)
 			)
-			var tag := "%d soldiers at %s" % [soldiers, where]
+			var tag := "phase %d, %d soldiers at %s" % [phase + 1, soldiers, where]
 			assert_gt(still.x, 0, tag + ": standing still is hit")
+			assert_lte(still.x, cap, tag + ": never past the cap")
 			assert_gte(wrong.x, right.x, tag + ": the wrong way never beats the right way")
 			if soldiers <= 30:
 				assert_eq(right.x, 0, tag + ": a small army gets out completely")
 			else:
 				assert_lt(right.x, still.x, tag + ": moving the right way takes fewer")
 	print("\n".join(lines))
-
-
-func test_phase_two_on_a_full_army_still_pays_to_move() -> void:
-	for side in SIDES:
-		var still := _smash(300, side, Move.STILL, 1)
-		var right := _smash(300, side, Move.RIGHT, 1)
-		assert_lt(
-			right.x, still.x, "phase 2, 300 soldiers at %d: %d vs %d" % [side, right.x, still.x]
-		)

@@ -49,6 +49,10 @@ var _close_steps := 0
 var _near_gap: float = 0.0
 var _phase_at := PackedFloat32Array()
 var _alert_at := {}
+## Smashes: the gap (army front to boss front) when each was warned, and the share of the field
+## each took (knocked / field when warned), summed over landed smashes.
+var _smash_gap := PackedFloat32Array()
+var _share_sum := PackedFloat32Array()
 
 
 func _init(registry: DataRegistry) -> void:
@@ -129,6 +133,8 @@ func _on_warning(world: SimWorld, kind: int, phase: int) -> void:
 			_snap_z0 = boss.target_z
 			_snap_depth = boss.smash_depth
 	_snap_ratio = _read(boss, "attack_hit_ratio", -1.0)
+	if kind == 2:
+		_smash_gap.append(_army_front(world) - boss.target_z)
 	var slot := phase * KINDS.size() + kind
 	while _phase_kinds.size() <= slot:
 		_phase_kinds.append(0)
@@ -155,6 +161,9 @@ func _on_hit(kind: int, knocked: int, x: float, z: float) -> void:
 	_pending = -1
 	_resolved[kind] += 1
 	_knocked[kind] += knocked
+	while _share_sum.size() <= kind:
+		_share_sum.append(0.0)
+	_share_sum[kind] += float(knocked) / maxf(_snap_x.size(), 1.0)
 	_hits[kind] += 1 if knocked > 0 else 0
 	if _snap_ratio < 0.0:
 		return
@@ -222,6 +231,12 @@ func add_to(result: Dictionary, world: SimWorld) -> void:
 	result["boss_close_share"] = snappedf(_close_steps / maxf(_steps, 1.0), 0.001)
 	result["boss_phase_at"] = Array(_phase_at)
 	result["boss_alert_at"] = _alert_at
+	result["boss_smash_gaps"] = Array(_smash_gap).map(
+		func(g: float) -> float: return snappedf(g, 0.01)
+	)
+	result["boss_share_sum"] = Array(_share_sum).map(
+		func(v: float) -> float: return snappedf(v, 1e-4)
+	)
 	result["boss_phase_s"] = Array(_phase_steps).map(
 		func(n: int) -> float: return snappedf(n * SimWorld.DT, 0.01)
 	)
