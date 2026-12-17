@@ -744,6 +744,79 @@ P3 的成長門有三個問題（`GAME_BALANCE.md` 14）：耐久鎖在「生成
 **Bot**：`BotLane.reachable_value` 不再用公式反推耐久，改用看得到的東西：這扇門的進度條在最近 0.5 秒的填充速度；還沒被射擊時，
 用 bot 自己在先前的門上觀察到的平均填充速度（初始 0.3／秒）。
 
+### 4.15 P4-A2：Boss 追擊、地面重拳、閃避回饋與狂暴（D27）
+
+P4-A 的兩條狀態機不變，新增三個無狀態模組；狀態仍全部在 `SimState`：
+
+| 模組 | 職責 |
+| --- | --- |
+| `BossChoice` | 選下一次攻擊：候選、排除上一種、依階段權重從 `BOSS` 串流抽、退回衝撞 |
+| `BossSmash` | 重拳：能否出招的幾何條件、預警時鎖定矩形、矩形中心 |
+| `BossDodge` | 預警時鎖定「站著不動」的預估損失；落地時判定完美閃避／成功迴避並送出 `BOSS_DODGED` |
+| `BossStrike`（改） | `land()` 是唯一的結算；`targets()`（帶、圓、矩形）與 `cap()` 也給 `BossDodge` 用，預估與實際損失同一套規則 |
+
+**追擊（`motion.track`，可省略）**：有 `track` 時每段移動的目標 x 是 `squad_x + boss_track_off`（每段從 `[-offset, offset]` 抽一次），
+限制在身體不出跑道的範圍。走動（`WALK`）中每 `retarget_min` 秒最多換一次目標，而且只有軍團偏離目前目標超過 `deadband` 才換：
+小幅晃動不會讓 Boss 抖動，真的移開時 Boss 跟上（加減速沿用 P4-A，換方向時先減速，不瞬移）。停留（`HOLD`）時不換目標。
+橫移速度上限是各階段的 `strafe_speed`（≤ 3.4 m/s），低於軍團可移動的速度，所以玩家甩得掉。沒有 `track` 時沿用 P4-A 的隨機位置。
+
+**攻擊後**：衝撞與跳躍後 Boss 壓在軍團上，退到 `[retreat_min, retreat_max]`；重拳後 Boss 本來就在軍團前方，原地停留
+`[hold_min, hold_max]` 秒（`boss_gap` 不變），不後退。
+
+**攻擊種類**：`BossAttack.Kind` = `CHARGE`、`JUMP`、`SMASH`；`Force` 加 `SMASH`（Debug「只重拳」）。
+
+**選擇（`BossChoice.choose`，休息時間到時呼叫）**：
+
+1. Debug 指定：只衝撞、只跳躍照舊；只重拳在條件不成立時回傳 `WAIT`，Boss 繼續休息並照常移動，直到條件成立（「攻擊之間不移動」時永遠不成立）。
+2. 完全狂暴（`enrage_level = 1`）：只用全跑道衝撞（D25）。
+3. 候選：衝撞（永遠可出）、跳躍（有 `jump` 時）、重拳（有 `smash` 且 `BossSmash.possible`）；權重為該階段的 `choice[k]`（無 `choice` 時都是 1）。
+4. 排除上一次的種類（一般階段不連續兩次同種）。剩一種時直接採用，不抽亂數；剩兩種以上時用 `BOSS` 串流抽一個 `[0, 總權重)` 的數；
+   沒有候選（不會發生，保險）時退回衝撞。`boss_smash_ready` 記下這次選招時重拳是否符合條件（統計用）。
+
+不固定出招順序，不靠無敵或鎖血保證出招，也不為了重拳移動 Boss。
+
+**重拳（`BossSmash`）**：
+
+- 條件 `possible`：Boss 前緣到軍團前緣的距離 `gap = 軍團前緣 − (boss_z + depth ÷ 2)` 在 `[0, smash.max_gap]` 之內
+  （負值表示 Boss 還壓在軍團上，例如衝撞後正在退出），而且以目前位置鎖定的矩形內至少有 1 名存活士兵。
+- 預警開始時鎖定：中心 `boss_target_x = clamp(boss_x, ±(半跑道 − 寬 ÷ 2))`（整個矩形在跑道內，貼牆時另一側永遠留有閃避空間）、
+  近緣 `boss_target_z = boss_z + depth ÷ 2`（Boss 前緣）、寬 `boss_strip`、深度 `smash.phases[k].depth`（讀鎖定的 `boss_attack_phase`）、
+  上限 `boss_hit_ratio`、預警長度（與跳躍相同的狂暴縮短規則，不低於 `enrage.telegraph`）。預警期間 Boss 不移動，矩形不跟隨玩家。
+- 預警結束那一步結算一次（`TELEGRAPH` → 結算 → `RECOVER`，沒有新狀態）：`|x − 中心| ≤ 寬 ÷ 2 + 半徑` 且 `近緣 − 半徑 ≤ z ≤ 遠緣 + 半徑`
+  的存活士兵，由前排往後最多 `max(1, floor(場上人數 × hit_ratio))` 名。送出 `BOSS_SMASH_LANDED`。
+- Boss 死亡時與其他攻擊一樣由 `BossAttack.cancel` 取消，不結算、不判定閃避。一次只有一個攻擊，所以預警不會重疊。
+
+**閃避回饋（`BossDodge`）**：
+
+- 預警開始時：`boss_expected_loss = min(targets().size(), cap())`（以當下的士兵位置）、`boss_warn_squad_x`、
+  `boss_dodgeable`（衝撞帶寬 ≥ 跑道寬時為 false，即完全狂暴的全跑道衝撞）。
+- 落地時（`BossStrike.land` 之後）判定，只有以下都成立才送出 `BOSS_DODGED`（ival = `PERFECT` 或 `PARTIAL`，value = 預估損失）：
+  不是 Debug 無敵、`boss_dodgeable`、預估損失 > 0、軍團在預警後移動了至少 `dodge.min_move`（玩家沒動時，隊形自然變化不算閃避）。
+  實際 0 人為完美閃避；實際 ≤ 預估 × `dodge.partial_share` 為成功迴避。取消的攻擊不會落地，所以不判定。每次攻擊最多一次。
+- 只是回饋：模擬不讀回它，也沒有任何獎勵。
+
+**生命值階段與時間壓力**：
+
+- `phase_thresholds` 改為 `[0.5, 0.25]`，三個階段；各階段陣列（`phases`、`motion.phases`、`jump.phases`、`smash.phases`、`choice`）都要三筆（`LevelRules` 檢查）。
+- `BossSim.damage` 一次跨過多個門檻時只送一個 `BOSS_PHASE_CHANGED`（ival = 最後到達的階段），畫面只顯示最高階段的提示與一次停頓。
+- 時間壓力沿用 `enrage`（`after` 20、`ramp` 6）。`BossSim` 在開始（`enrage_level > 0`）與完全狂暴（`= 1`）各送一次 `BOSS_ENRAGED`
+  （ival = `BossSim.Alert.PRESSURE`／`FULL`），`boss_alerts` 記住已送出的位元。預警開始時鎖定的內容不因換階段或狂暴改變（P4-A 規則，重拳同樣適用）。
+
+**Debug（經 `SimInput`，不破壞確定性）**：`boss_phase_to`（把血量經一般的 `damage` 路徑降到該階段的門檻）、`boss_time_to`（把 Boss 戰時鐘往後撥，不倒退），
+都只作用一步。Debug Menu：「只重拳」、「→ 激怒」「→ 狂暴」、「→ 時間壓力」「→ 極限狂暴」。
+
+**新增狀態（全部納入 `state_hash()`）**：`boss_track_off`、`boss_retarget`、`boss_expected_loss`、`boss_dodgeable`、`boss_warn_squad_x`、`boss_smash_ready`、`boss_alerts`。
+
+**新事件**：`BOSS_SMASH_TELEGRAPH`（x = 矩形中心，z = 近緣；value = 預警秒數；ival = 階段）、`BOSS_SMASH_LANDED`（同位置；value = 倒下人數）、
+`BOSS_DODGED`（x = squad_x；value = 預估損失；ival = `BossDodge.Result`）、`BOSS_ENRAGED`（ival = `BossSim.Alert`）。
+`SOLDIER_KILLED` 的 value 原本沒有使用，改為「預備隊原地補上時的士兵索引 + 1，否則 0」，供畫面讓補上的士兵從小、暗恢復；只有呈現層讀它。
+
+**`BossReadout` 新增**：`smash_width`、`smash_depth`、`expected_loss`、`dodgeable`、`smash_ready`、`fully_enraged`、`enrage_after`、`enrage_full_at`。
+`target_z` 在重拳時是矩形近緣。
+
+**資料（`bosses.json`）**：`motion.track`（`offset`、`deadband`、`retarget_min`）、`smash`（`max_gap`、`phases[k]` 的 `telegraph`、`width`、`depth`、`hit_ratio`、`recover`）、
+`choice[k]`（`charge`、`jump`、`smash` 權重；衝撞權重必須 > 0）、`dodge`（`min_move`、`partial_share`），都可省略。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
@@ -797,7 +870,7 @@ P1 的實作：
 | 擊殺粒子 | `src/view/vfx/kill_particles.gd` | 24 個 `CPUParticles3D` 的物件池，輪流使用；每幀最多 8 次爆散 |
 | 音效 | `src/view/audio/sfx_bank.gd`、`sfx_player.gd` | 佔位音效在啟動時用程式合成；播放器是物件池。槍聲最多每 0.07 秒一聲；同一幀的擊殺合併成一聲，音高隨數量上升 |
 | HUD 與面板 | `src/ui/hud/`、`src/ui/result/`（P1 為 `fail_panel.gd`，P3 改為 `result_panel.gd`） | 人數與擊殺、壓力測試按鈕、效能面板（`PerfMonitor` 計時與 60 秒量測）、結算畫面 |
-| Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關。P4-A 加「Boss：自動／只衝撞／只跳躍」與「Boss 攻擊之間不移動」，經 `SimInput.boss_attack`、`boss_hold` 傳入 |
+| Debug Menu | `src/debug/debug_menu.gd` | 只在 debug 建置；三指點擊（桌面 F3）開關。P4-A 加「Boss：自動／只衝撞／只跳躍」與「Boss 攻擊之間不移動」，經 `SimInput.boss_attack`、`boss_hold` 傳入；P4-A2 加「只重拳」、「→ 激怒／狂暴」、「→ 時間壓力／極限狂暴」（`boss_phase_to`、`boss_time_to`） |
 
 P2 新增的呈現元件（只讀 `SimWorld` 的唯讀屬性與事件，不改模擬狀態）：
 
@@ -822,6 +895,7 @@ P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `
 | 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
 | 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
 | Boss 的姿勢與地面標記（P4-A） | `src/view/boss/boss_pose.gd`、`boss_marks.gd` | `BossPose.of(readout)` 只由 readout 算出抬升、壓扁與傾斜（踏步、橫移傾斜、衝撞下壓前傾、跳躍下蹲、拋物線高度 4.5 m、恢復下沉），`BossView` 套在 `rig` 節點上。`BossMarks` 畫陰影（隨高度縮小變淡）與跳躍的圓形預警（半透明圓、亮邊、隨預警填滿的內圈；邊框與淡紅色另以 `no_depth_test` 疊在士兵之上，大型軍團站滿圓時仍看得到），只在跳躍的預警與飛行期間顯示；長條預警只在衝撞的預警期間顯示。預警的材質 `render_priority` 高於子彈。落地：`BattleVfx.shockwave` 地面環與塵土、鏡頭震動 0.55、依設定震動 |
+| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊原地補上的士兵在 0.5 秒內由縮小變暗恢復，並有一道從軍團後方的短光痕（每幀上限 24）。位置永遠是模擬的真實位置，只改大小與明暗（`EntityRenderer.draw` 的 `scales`）；不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、預備隊消耗「預備 -N」，在畫面上方三分之一，不擋預警與軍團 |
 | HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
 | 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
 | 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |
