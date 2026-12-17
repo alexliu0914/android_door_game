@@ -256,7 +256,9 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	for array: Variant in [eater_kind, eater_index, eater_x0, eater_x1, eater_front, eater_back]:
 		array.resize(EATER_CAPACITY)
 	reserve_by_type.resize(registry.units.size())
-	var volley_cells := registry.units.size() * MAX_SHOTS * enemy_grid.columns
+	# Two halves: shots headed for the boss's line or not aiming, and shots flying away from the
+	# boss while aiming is on (WeaponSim.Key.AWAY).
+	var volley_cells := 2 * registry.units.size() * MAX_SHOTS * enemy_grid.columns
 	volley_stamp.resize(volley_cells)
 	volley_shots.resize(volley_cells)
 	volley_last.resize(volley_cells)

@@ -174,3 +174,36 @@ func test_fan_pellets_merge_only_where_each_pellet_lands() -> void:
 	for i in s.projectiles.count:
 		total += s.projectiles.damage[i]
 	assert_almost_eq(total, 40.0, 1e-4, "damage kept")
+
+
+## Boss damage from one WeaponSim step of `shooters` ([unit, x, z] each) flown until every bullet is
+## gone, with merging (threshold 1) or without (threshold 1500). Merging only saves bullets: it
+## must never change what the boss takes.
+func _boss_damage(shooters: Array, threshold: int) -> float:
+	var s := _state(20.0, threshold)
+	for sh: Array in shooters:
+		s.soldiers.add(sh[0], sh[1], sh[2], sh[1], sh[2], 150.0)
+	_put_boss(s, 0.0, -6.0)
+	WeaponSim.run(s)
+	for k in 120:
+		ProjectileSim.run(s)
+	return 1000.0 - s.boss_hp
+
+
+## PR #8 follow-up (Codex): shotguns exactly on the boss's centre line aim straight (aim 0), but
+## their outer pellets still slant and land at different places for soldiers 6 m and 3 m away.
+func test_fans_on_the_centre_line_merge_only_where_each_pellet_lands() -> void:
+	var shooters := [[SCATTER, 0.0, 0.0], [SCATTER, 0.0, -3.0], [RIFLE, -2.0, 1.0]]
+	var unmerged := _boss_damage(shooters, 1500)
+	assert_eq(unmerged, 42.0, "8 pellets x 4 + the rifle's 10")
+	assert_eq(_boss_damage(shooters, 1), unmerged, "merging changes nothing")
+
+
+## A soldier the boss has passed (boss behind it) shoots straight (aim 0) and away from the boss.
+## Another soldier's aimed shot that crosses the boss's line in that soldier's column must not
+## ride along that straight bullet.
+func test_a_shot_aimed_at_the_boss_never_merges_into_one_flying_away() -> void:
+	var shooters := [[RIFLE, 0.1, -8.0], [RIFLE, -1.0, 0.0]]
+	var unmerged := _boss_damage(shooters, 1500)
+	assert_eq(unmerged, 10.0, "only the aimed shot hits")
+	assert_eq(_boss_damage(shooters, 1), unmerged, "merging changes nothing")

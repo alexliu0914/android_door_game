@@ -2,17 +2,20 @@ extends GutTest
 ## Moving still pays with aim on (P4-A3, Codex's control experiment): on the real data, the same
 ## army fights the same boss for FIGHT seconds (no losses, the boss cannot die) while the squad
 ## keeps in front of the boss, keeps 3 m off to its side, or weaves across the lane the whole
-## time. With every candidate aim limit, keeping in front must still deal clearly more damage per
-## second than the other two, or the player's movement would stop mattering. The table is printed
-## for GAME_BALANCE.md 16.
+## time. Up to the formal limit (20°), keeping in front must still deal clearly more damage per
+## second than the other two, or the player's movement would stop mattering. At 30° it need only
+## stay ahead: there 3 m aside keeps about 90% of the damage, which is the measured reason 30° was
+## not chosen (GAME_BALANCE.md 16.8), not something the test should hide. The table is printed for
+## GAME_BALANCE.md 16.
 
 enum Play { FRONT, ASIDE, WEAVE }
 
 const ANGLES: Array[float] = [0.0, 15.0, 20.0, 30.0]
 const SIZES: Array[int] = [40, 150]
 const FIGHT := 12.0
-## Keeping in front must deal at least this much more than the others.
+## Keeping in front must deal at least this much more than the others, up to CLEAR_UP_TO degrees.
 const MARGIN := 1.1
+const CLEAR_UP_TO := 20.0
 
 
 ## Damage per second the boss takes in FIGHT seconds after it has walked in.
@@ -66,12 +69,13 @@ func test_keeping_in_front_still_deals_more_at_every_angle() -> void:
 					% [soldiers, deg, front, aside, weave, aside / front, weave / front]
 				)
 			)
+			var margin := MARGIN if deg <= CLEAR_UP_TO else 1.0
 			assert_gt(
 				front,
-				aside * MARGIN,
+				aside * margin,
 				"%d soldiers, %d°: in front beats 3 m aside" % [soldiers, deg]
 			)
 			assert_gt(
-				front, weave * MARGIN, "%d soldiers, %d°: in front beats weaving" % [soldiers, deg]
+				front, weave * margin, "%d soldiers, %d°: in front beats weaving" % [soldiers, deg]
 			)
 	gut.p("\n".join(lines))

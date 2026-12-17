@@ -6,6 +6,14 @@ extends RefCounted
 ## a full ProjectileStore merges into this step's bullet of the same cell, and holds fire
 ## (counting the overflow) only when there is none.
 
+## How a shot finds its merge cell (ARCHITECTURE.md 4.16). SHOOTER: no aiming this step, the
+## shooter's column (as before P4-A3). BOSS_LINE: the boss is ahead of the shooter, the column where
+## the pellet crosses the boss's line, even when the aim is exactly straight (a fan's outer pellets
+## still slant). AWAY: aiming is on but the boss is beside or behind the shooter, so the shot flies
+## straight and away from it; these keep the shooter's column in the table's second half, so they
+## never share a bullet with shots headed for the boss.
+enum Key { SHOOTER, BOSS_LINE, AWAY }
+
 
 static func run(s: SimState) -> void:
 	s.volley_epoch += 1
@@ -24,36 +32,35 @@ static func run(s: SimState) -> void:
 		var x := so.pos_x[i]
 		var z := so.pos_z[i]
 		var aim := 0.0
+		var key: int = Key.SHOOTER
 		if aim_limit > 0.0:
+			key = Key.BOSS_LINE if z - s.boss_z > BossAim.MIN_AHEAD else Key.AWAY
 			aim = BossAim.drift(x, z, s.boss_x, s.boss_z, aim_limit)
-		if _fire(s, type, x, z, aim):
+		if _fire(s, type, x, z, aim, key):
 			timer[i] = maxf(t + s.unit_cooldown[type] / rate, 0.0)
 		else:
 			s.projectile_overflow += 1
 			timer[i] = 0.0
 
 
-## Fires one volley (every shot of the unit), turned by `aim` (a drift, 0 straight), or nothing
-## if the store cannot take it. Merging (ARCHITECTURE.md 4.9, 4.10): the first merge_threshold
-## shots into one (unit type, pellet, enemy column) cell each spawn a bullet, later ones add their
+## Fires one volley (every shot of the unit) from (x, z) turned by `aim` (a drift, 0 straight), or
+## nothing if the store cannot take it. Merging (ARCHITECTURE.md 4.9, 4.10, 4.16):
+## the first merge_threshold shots into one cell (_cell) each spawn a bullet, later ones add their
 ## damage to the cell's last bullet; a fan's pellets have a cell each, so merged pellets keep their
-## direction. An aimed shot's column is where that pellet crosses the boss's line (4.16), so only
-## pellets that reach the boss at the same place merge. Nothing is removed during WeaponSim, so a
-## cell's last index stays valid.
-static func _fire(s: SimState, type: int, x: float, z: float, aim: float) -> bool:
-	var columns := s.enemy_grid.columns
+## direction. Nothing is removed during WeaponSim, so a cell's last index stays valid.
+static func _fire(s: SimState, type: int, x: float, z: float, aim: float, key: int) -> bool:
 	var shots := s.unit_shots[type]
 	var fans := s.unit_fans[type]
 	var first := type * SimState.MAX_SHOTS
 	var p := s.projectiles
-	if not _volley_fits(s, type, shots * fans + 1 - fans, x, z, aim):
+	if not _volley_fits(s, type, shots * fans + 1 - fans, Vector2(x, z), aim, key):
 		return false
 	var threshold := s.battle.merge_threshold
 	var damage := s.unit_damage[type] * ArmyOps.atk_factor(s)
 	for k in shots:
 		var pellet := k * fans
 		var drift := BossAim.turn(aim, s.unit_drift[first + pellet])
-		var cell := (first + pellet) * columns + _column(s, x, z, aim, drift)
+		var cell := _cell(s, type, pellet, x, z, key, drift)
 		if s.volley_stamp[cell] != s.volley_epoch:
 			s.volley_stamp[cell] = s.volley_epoch
 			s.volley_shots[cell] = 0
@@ -70,28 +77,30 @@ static func _fire(s: SimState, type: int, x: float, z: float, aim: float) -> boo
 	return true
 
 
-## The merge column of a shot from (x, z) flying with `drift`: the shooter's column when the volley
-## is not aimed (as before P4-A3), else the column where the shot crosses the boss's line.
-static func _column(s: SimState, x: float, z: float, aim: float, drift: float) -> int:
-	if aim == 0.0:
-		return s.enemy_grid.column_of(x)
-	return s.enemy_grid.column_of(x + drift * (z - s.boss_z))
+## The volley table index of `pellet` of a `type` shot from (x, z) flying with `drift`:
+## (half, unit type, pellet, column), the half being 1 for Key.AWAY only.
+static func _cell(
+	s: SimState, type: int, pellet: int, x: float, z: float, key: int, drift: float
+) -> int:
+	if key == Key.BOSS_LINE:
+		x += drift * (z - s.boss_z)
+	var row := type + (s.unit_shots.size() if key == Key.AWAY else 0)
+	return (row * SimState.MAX_SHOTS + pellet) * s.enemy_grid.columns + s.enemy_grid.column_of(x)
 
 
 ## Whether a volley's `cells` pellet cells can all be served: room in the store for one new bullet
 ## per cell, or every cell already has a bullet this step to merge into. A volley that only part
 ## fits is held whole, so a fan never leaves with pellets missing.
+## at is the shooter's (x, z); positions are float32 in the stores, so a Vector2 holds them exactly.
 static func _volley_fits(
-	s: SimState, type: int, cells: int, x: float, z: float, aim: float
+	s: SimState, type: int, cells: int, at: Vector2, aim: float, key: int
 ) -> bool:
 	if s.projectiles.count + cells <= ProjectileStore.CAPACITY:
 		return true
 	var first := type * SimState.MAX_SHOTS
-	var columns := s.enemy_grid.columns
 	for k in cells:
 		var drift := BossAim.turn(aim, s.unit_drift[first + k])
-		var cell := (first + k) * columns + _column(s, x, z, aim, drift)
-		if s.volley_stamp[cell] != s.volley_epoch:
+		if s.volley_stamp[_cell(s, type, k, at.x, at.y, key, drift)] != s.volley_epoch:
 			return false
 	return true
 
