@@ -131,4 +131,8 @@ func test_the_soldier_has_a_front() -> void:
 	assert_lt(box.position.z, -SoldierMesh.BODY.z * 0.5 - 0.1, "the barrel sticks out in front")
 	assert_almost_eq(box.end.z, SoldierMesh.BODY.z * 0.5, 1e-4, "nothing behind")
 	var arrays := mesh.surface_get_arrays(0)
-	assert_false((arrays[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty(), "shaded barrel")
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var shades := {}
+	for v in uv:
+		shades[v.x] = true
+	assert_eq(shades.size(), 2, "body at 1, barrel darker")
