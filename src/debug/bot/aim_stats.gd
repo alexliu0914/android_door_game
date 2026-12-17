@@ -48,24 +48,36 @@ func _init(registry: DataRegistry) -> void:
 
 func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 	var boss := world.boss
-	if not boss.active:
-		# The boss leaves the field in the very step it dies: that step's hits are the killing
-		# blow, counted against what it was doing the step before.
-		if _last_hp > 0.0:
-			_add_landed(_last_hp, _last_state, _last_side)
+	# The boss leaves the field in the very step it dies. That step still counts in full (its
+	# hits are the killing blow, and its volleys were fired at a living boss), against what the
+	# boss was doing the step before.
+	var killing := not boss.active and _last_hp > 0.0
+	if not boss.active and not killing:
 		_last_hp = -1.0
 		return
-	var side := 0 if absf(boss.x - world.squad_x) <= boss.width * 0.5 else 1
-	var state := clampi(boss.state, 0, STATES - 1)
+	var side := _last_side
+	var state := _last_state
+	if not killing:
+		side = 0 if absf(boss.x - world.squad_x) <= boss.width * 0.5 else 1
+		state = clampi(boss.state, 0, STATES - 1)
 	if _last_hp >= 0.0:
-		_add_landed(maxf(_last_hp - boss.hp, 0.0), state, side)
-	_last_hp = boss.hp
-	_last_state = state
-	_last_side = side
-	if boss.hp <= 0.0:
-		return
+		_add_landed(maxf(_last_hp - (0.0 if killing else boss.hp), 0.0), state, side)
+	if killing:
+		_last_hp = -1.0
+	else:
+		_last_hp = boss.hp
+		_last_state = state
+		_last_side = side
+		if boss.hp <= 0.0:
+			return
 	_side_steps[side] += 1
 	_power_seconds += world.power * SimWorld.DT
+	_count_shots(world, events, state, side)
+
+
+## The step's volleys: damage launched, and the share whose lines meet the boss.
+func _count_shots(world: SimWorld, events: SimEventBuffer, state: int, side: int) -> void:
+	var boss := world.boss
 	var factor := _weapon_damage[world.weapon_tier] * (1.0 + world.atk_bonus + world.buff_atk)
 	for e in events.count:
 		if events.kind[e] != SimEventBuffer.Kind.SHOT_FIRED:
