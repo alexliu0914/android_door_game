@@ -45,6 +45,10 @@ def report(runs):
         reserve = [r["army_boss"]["reserve"] for r in reached]
         field = [r["army_boss"]["field"] for r in reached]
         print(f"\n### {bot}（{len([r for r in runs if r['bot'] == bot])} 局，進入 Boss 戰 {len(reached)} 局）\n")
+        if not reached:
+            # Valid output (BotRunner records boss_power -1): a short batch or --max-seconds.
+            print("沒有任何一局進入 Boss 戰，無預備隊統計。")
+            continue
         print("| 預備隊 | P50 | P75 | P90 | P95 | 最大 | > 500 | > 1000 |")
         print("| --- | --- | --- | --- | --- | --- | --- | --- |")
         print("| 人數 | " + " | ".join(fmt(q(reserve, p), 0) for p in (.5, .75, .9, .95))
