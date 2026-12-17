@@ -17,18 +17,19 @@
 				{ "telegraph": 0.9, "cooldown": 1.5, "charge_speed": 30.0, "strip_width": 3.0, "hit_ratio": 0.25, "recover": 0.4 }
 			],
 			"motion": {
-				"near_gap": 2.0,
+				"near_gap": 1.5,
 				"step_min": 1.5,
 				"step_max": 3.0,
-				"retreat_min": 3.0,
-				"retreat_max": 5.0,
+				"retreat_min": 2.0,
+				"retreat_max": 3.5,
 				"strafe_min_move": 1.5,
 				"strafe_accel": 4.0,
 				"hold_min": 0.3,
 				"hold_max": 0.9,
+				"track": { "offset": 1.0, "deadband": 0.6, "retarget_min": 0.25 },
 				"phases": [
-					{ "approach_speed": 1.5, "strafe_speed": 2.0 },
-					{ "approach_speed": 2.0, "strafe_speed": 3.0 }
+					{ "approach_speed": 2.5, "strafe_speed": 2.4 },
+					{ "approach_speed": 3.2, "strafe_speed": 3.2 }
 				]
 			},
 			"jump": {
