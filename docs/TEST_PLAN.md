@@ -118,6 +118,9 @@ P4-A3 的瞄準測試：`tests/sim/test_boss_aim.gd`（限制角度內朝 Boss�
 Boss 死亡後漸回直射、重開立即歸零、槍口火光方向、失效火光歸零、士兵有前方的槍管）。
 `AimStats`（`src/debug/bot/aim_stats.gd`）記錄 Boss 可被命中期間的發射傷害與 Boss 扣血，依 Boss 狀態與「正對／偏離軍團中心」分開，
 另記幾何可命中（只看開火瞬間的彈道線，與實際命中分開）。比較多組設定：`python3 tools/lib/aim_report.py 名稱=runs.txt …`。
+PR #8 審查後追加：`test_boss_aim.gd` 以「合併（threshold 1）與不合併（1500）時 Boss 受到的傷害相同」驗證中心線上的霰彈兵與 Boss 在身後的士兵；
+`tests/debug/test_aim_stats.gd` 驗證打贏的一局扣血加總等於 Boss 血量、擊殺那一步的齊射也計入。
+Boss 登場時的預備隊分布與各組 Boss 戰結果：`python3 tools/lib/reserve_report.py runs.txt …`（唯讀）。
 
 ## 5. 效能基準（L4）
 
