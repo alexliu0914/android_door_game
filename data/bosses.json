@@ -39,6 +39,18 @@
 					{ "telegraph": 1.0, "radius": 2.0, "hit_ratio": 0.25, "airtime": 0.5, "recover": 0.45 }
 				]
 			},
+			"smash": {
+				"max_gap": 2.0,
+				"phases": [
+					{ "telegraph": 1.1, "width": 3.2, "depth": 3.0, "hit_ratio": 0.12, "recover": 0.5 },
+					{ "telegraph": 0.9, "width": 3.6, "depth": 3.0, "hit_ratio": 0.15, "recover": 0.4 }
+				]
+			},
+			"choice": [
+				{ "charge": 1.2, "jump": 1.0, "smash": 1.0 },
+				{ "charge": 1.0, "jump": 1.0, "smash": 1.5 }
+			],
+			"dodge": { "min_move": 0.5, "partial_share": 0.5 },
 			"enrage": { "after": 8.0, "ramp": 6.0, "cooldown": 0.6, "telegraph": 0.8, "strip_width": 9.0, "hit_ratio": 0.6 }
 		}
 	]
