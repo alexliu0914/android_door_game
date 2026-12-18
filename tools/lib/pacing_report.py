@@ -6,7 +6,7 @@ the bots greedy, mediocre and their -nododge controls, and prints markdown: the 
 milestones, full-field rate, soldier sources, weapon tier, growth gates, the boss fight, the
 no-dodge control, weak runs grouped by the baseline's seeds, and the large-army boss figures.
 
-  pacing_report.py BASE.txt NEW.txt [--seeds FIRST-LAST]
+  pacing_report.py BASE.txt NEW.txt [--seeds FIRST-LAST] [--labels 基準名,新版名]
 """
 import json
 import statistics as st
@@ -16,6 +16,8 @@ TIMES = ["5", "10", "15", "20", "25", "30", "35", "40"]
 MILESTONES = ["100", "200", "300", "500", "1000"]
 FIELD = 300
 BOTS = ("greedy", "mediocre")
+## The two versions' names in headings (--labels).
+A = ["基準", "新版"]
 
 
 def load(path, lo, hi):
@@ -48,7 +50,8 @@ def f1(x):
 
 
 def pct(n, d):
-    return f"{100.0 * n / d:.1f}%" if d else "-"
+    """A share with its numerator and denominator, so every percentage names its sample."""
+    return f"{100.0 * n / d:.1f}%（{n}/{d}）" if d else "-"
 
 
 def total_at(r, t):
@@ -80,7 +83,7 @@ def army_curve(base, new, bot):
             v = [x for x in v if x is not None]
             cells.append(" / ".join(f0(q(v, p)) for p in (10, 50, 90, 95)) + f"（{len(v)}）")
         rows.append(cells)
-    return table(["時間", "基準 P10 / P50 / P90 / P95（樣本）", "cap 60 P10 / P50 / P90 / P95（樣本）"], rows)
+    return table(["時間", f"{A[0]} P10 / P50 / P90 / P95（樣本）", f"{A[1]} P10 / P50 / P90 / P95（樣本）"], rows)
 
 
 def field_reserve(base, new, bot):
@@ -94,7 +97,7 @@ def field_reserve(base, new, bot):
             full = sum(1 for x in field if x >= FIELD)
             cells.append(f"{f0(q(field, 50))} / {f0(q(reserve, 50))} / {f0(q(reserve, 90))} / {pct(full, len(a))}")
         rows.append(cells)
-    head = ["時間", "基準 場上 P50 / 預備 P50 / 預備 P90 / 滿編率", "cap 60 同左"]
+    head = ["時間", f"{A[0]} 場上 P50 / 預備 P50 / 預備 P90 / 滿編率", f"{A[1]} 同左"]
     return table(head, rows)
 
 
@@ -107,7 +110,7 @@ def milestones(base, new, bot):
             t = [r["army_first"][m] for r in rs if m in r.get("army_first", {})]
             cells.append(f"{pct(len(t), len(rs))}，P50 {f1(q(t, 50))} 秒，P10 {f1(q(t, 10))} 秒")
         rows.append(cells)
-    return table(["首次達到", "基準：達到率，時間", "cap 60：達到率，時間"], rows)
+    return table(["首次達到", f"{A[0]}：達到率，時間", f"{A[1]}：達到率，時間"], rows)
 
 
 def sources(base, new, bot):
@@ -129,21 +132,29 @@ def sources(base, new, bot):
             share = pct(v, pos) if k != "lost" else "-"
             cells.append(f"{v / max(1, len(of(base, bot))):.1f} / {share}")
         rows.append(cells)
-    return table(["來源", "基準 每局平均 / 占增員", "cap 60 同左"], rows)
+    return table(["來源", f"{A[0]} 每局平均 / 占增員", f"{A[1]} 同左"], rows)
 
 
 def tier_groups(base, new, bot):
+    """By weapon tier at 15 s among the runs alive then; runs that fell before 15 s are their own row."""
     rows = []
-    for tier in sorted({r.get("tier_15", 0) for r in base.values() if r["bot"] == bot}):
-        cells = [f"15 秒武器 {tier} 階（依各自版本分組）"]
+    groups = [(f"15 秒武器 {t} 階（存活）", lambda r, t=t: alive(r, "15") and r.get("tier_15") == t)
+              for t in sorted({r.get("tier_15", 0) for r in base.values() if r["bot"] == bot})]
+    groups.append(("15 秒前陣亡", lambda r: not alive(r, "15")))
+    for name, test in groups:
+        cells = [name + "（依各自版本分組）"]
         for runs in (base, new):
-            rs = [r for r in of(runs, bot) if r.get("tier_15") == tier]
+            rs = [r for r in of(runs, bot) if test(r)]
             at = [boss_total(r) for r in rs if boss_total(r) is not None]
             t30 = [total_at(r, "30") for r in rs if total_at(r, "30") is not None]
             won = sum(1 for r in rs if r["won"])
-            cells.append(f"{len(rs)} 局，30 秒 P50 {f0(q(t30, 50))}，登場 P50 {f0(q(at, 50))}，勝 {pct(won, len(rs))}")
+            cells.append(f"{len(rs)} 局，30 秒 P50 {f0(q(t30, 50))}，登場 P50 {f0(q(at, 50))}（{len(at)} 局），勝 {pct(won, len(rs))}")
         rows.append(cells)
-    return table(["分組", "基準", "cap 60"], rows)
+    return table(["分組", f"{A[0]}", f"{A[1]}"], rows)
+
+
+def alive(r, t):
+    return t in r.get("army_at", {})
 
 
 def tier_gap(runs, bot):
@@ -193,7 +204,7 @@ def growth_table(base, new):
     head = ["版本／bot", "成長門（樣本）", "最高收益 > 安全門", "選擇率", "轉正率（負起始被選）",
             "填滿率（被選）", "射擊中超過安全門", "超過時點（窗口比例 P50）"]
     rows = []
-    for label, runs in (("基準", base), ("cap 60", new)):
+    for label, runs in ((A[0], base), (A[1], new)):
         for bot in BOTS:
             rows.append([f"{label} {bot}"] + growth(runs, bot))
     return table(head, rows)
@@ -218,7 +229,7 @@ def boss_row(runs, bot):
 def boss_table(base, new):
     head = ["版本／bot", "局數", "整局勝率", "進入 Boss 戰", "Boss 戰勝率", "Boss 戰 P50 / P90（秒）", "攻擊次數 P50"]
     rows = []
-    for label, runs in (("基準", base), ("cap 60", new)):
+    for label, runs in ((A[0], base), (A[1], new)):
         for bot in BOTS + tuple(b + "-nododge" for b in BOTS):
             rows.append([f"{label} {bot}"] + boss_row(runs, bot))
     return table(head, rows)
@@ -233,15 +244,19 @@ def big_share(base, new, bot):
             peak = [r["peak_soldiers"] for r in of(runs, bot)]
             cells.append(f"{pct(sum(1 for x in rs if x >= n), len(rs))}（最高兵力 ≥ {n}：{pct(sum(1 for x in peak if x >= n), len(peak))}）")
         rows.append(cells)
-    return table(["門檻", "基準", "cap 60"], rows)
+    return table(["門檻", f"{A[0]}", f"{A[1]}"], rows)
 
 
 def weak_groups(base, new, bot):
-    """Weak runs as the baseline played them, compared seed for seed; and each version's own."""
+    """Weak runs as the baseline played them, compared seed for seed; and each version's own.
+    Runs that fell or never met the boss are kept apart from the ones that only came in weak."""
     groups = {
-        "基準 15 秒武器 0 階": lambda r: r.get("tier_15", 0) == 0,
-        "基準 Boss 登場 < 200 人（含未登場）": lambda r: (boss_total(r) or 0) < 200,
-        "基準 20 秒 < 30 人（含已陣亡）": lambda r: (total_at(r, "20") or 0) < 30,
+        "15 秒前陣亡": lambda r: not alive(r, "15"),
+        "15 秒存活且武器 0 階": lambda r: alive(r, "15") and r.get("tier_15", 0) == 0,
+        "20 秒前陣亡": lambda r: not alive(r, "20"),
+        "20 秒存活且 < 30 人": lambda r: alive(r, "20") and total_at(r, "20") < 30,
+        "未進 Boss 戰": lambda r: boss_total(r) is None,
+        "Boss 登場 < 200 人（有登場）": lambda r: boss_total(r) is not None and boss_total(r) < 200,
     }
     rows = []
     for name, test in groups.items():
@@ -252,7 +267,8 @@ def weak_groups(base, new, bot):
         ow = sum(1 for r in own if r["won"])
         rows.append([name, str(len(seeds)), pct(bw, len(seeds)), pct(nw, len(seeds)),
                      f"{len(own)} 局，{pct(ow, len(own))}"])
-    return table(["分組（依基準的 seed 固定）", "局數", "基準勝率", "cap 60 勝率（同 seed）", "cap 60 自身分組：局數，勝率"], rows)
+    head = [f"分組（依{A[0]}的 seed 固定）", "局數", f"{A[0]}勝率", f"{A[1]} 勝率（同 seed）", f"{A[1]} 自身分組：局數，勝率"]
+    return table(head, rows)
 
 
 def early(base, new, bot):
@@ -264,7 +280,7 @@ def early(base, new, bot):
             alive = [r for r in rs if t in r.get("army_at", {})]
             cells.append(f"存活 {pct(len(alive), len(rs))}，P50 {f0(q([total_at(r, t) for r in alive], 50))}")
         rows.append(cells)
-    return table(["時間", "基準", "cap 60"], rows)
+    return table(["時間", f"{A[0]}", f"{A[1]}"], rows)
 
 
 def strong_boss(runs, label):
@@ -292,7 +308,7 @@ def strong_boss(runs, label):
 def strong_table(base, new):
     head = ["版本／bot（登場 ≥ 300 人）", "局數", "Boss 戰勝率", "Boss 戰 P50 / P90（秒）", "勝局剩餘兵力 P50",
             "命中次數，命中後戰力下降 P50 / P90", "每次命中消耗預備 P50", "預備隊 登場 → 結束 P50"]
-    return table(head, strong_boss(base, "基準") + strong_boss(new, "cap 60"))
+    return table(head, strong_boss(base, A[0]) + strong_boss(new, A[1]))
 
 
 def main(argv):
@@ -301,20 +317,30 @@ def main(argv):
         i = argv.index("--seeds")
         lo, hi = (int(x) for x in argv[i + 1].split("-"))
         argv = argv[:i] + argv[i + 2:]
+    if "--labels" in argv:
+        i = argv.index("--labels")
+        A[:] = argv[i + 1].split(",")
+        argv = argv[:i] + argv[i + 2:]
     base, new = load(argv[0], lo, hi), load(argv[1], lo, hi)
+    # pacing_detail imports this module by name; run as a script, it must find this copy.
+    sys.modules.setdefault("pacing_report", sys.modules[__name__])
+    import pacing_detail
+
     out = [f"seed {lo}～{hi}" if hi < 10 ** 9 else "全部 seed"]
     for bot in BOTS:
+        out += pacing_detail.sections(base, new, bot)
         out += [f"\n#### {bot}：總兵力（場上＋預備隊）", army_curve(base, new, bot),
                 f"\n#### {bot}：場上、預備隊與滿編率", field_reserve(base, new, bot),
                 f"\n#### {bot}：首次達到", milestones(base, new, bot),
                 f"\n#### {bot}：前 20 秒", early(base, new, bot),
                 f"\n#### {bot}：增員來源（lost 是損失，不計入占比）", sources(base, new, bot),
                 f"\n#### {bot}：武器等級", tier_groups(base, new, bot),
-                f"\n15 秒武器等級造成的 Boss 登場兵力差距（中位數最大／最小，各組 ≥ 10 局）：基準 {tier_gap(base, bot)}，cap 60 {tier_gap(new, bot)}",
+                f"\n15 秒武器等級造成的 Boss 登場兵力差距（中位數最大／最小，各組 ≥ 10 局）：{A[0]} {tier_gap(base, bot)}，{A[1]} {tier_gap(new, bot)}",
                 f"\n#### {bot}：大型軍團比例", big_share(base, new, bot),
                 f"\n#### {bot}：弱勢局", weak_groups(base, new, bot)]
     out += ["\n#### 成長門", growth_table(base, new), "\n#### Boss 戰與不閃避對照", boss_table(base, new),
-            "\n#### 登場 ≥ 300 人的 Boss 戰（閃避與不閃避）", strong_table(base, new)]
+            "\n#### 登場 ≥ 300 人的 Boss 戰（閃避與不閃避）", strong_table(base, new),
+            f"\n#### 金色外框（{A[1]}；通過前一步，兩種規則）", pacing_detail.gold_table(new)]
     print("\n".join(out))
 
 
