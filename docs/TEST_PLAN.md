@@ -122,15 +122,20 @@ PR #8 審查後追加：`test_boss_aim.gd` 以「合併（threshold 1）與不�
 `tests/debug/test_aim_stats.gd` 驗證打贏的一局扣血加總等於 Boss 血量、擊殺那一步的齊射也計入。
 Boss 登場時的預備隊分布與各組 Boss 戰結果：`python3 tools/lib/reserve_report.py runs.txt …`（唯讀）。
 
-P4-A4 的人數門上限：`tests/data/test_head_count_cap.gd` 以真實資料驗證 `scale.cap` 60（兵力 59、60、61、100、300、400 的有效人數；
-各模板的一般門與兵種門 = start × N；60、61、100 人的門排相同，300 人以上門數可能變少但每扇門都是 60 人時的數字；木桶人數獎勵；
-金色外框的比較值等於同排一般門實際給的人數；風險門的頂端 = 風險倍率 × 同排最佳收益、負數 ≤ 實際兵力 × 0.6；
+P4-A4 的人數門上限：`tests/data/test_head_count_cap.gd` 以真實資料驗證 `scale.cap` 70（兵力 69、70、71、100、300、400 的有效人數；
+各模板的一般門與兵種門 = start × N；70、71、100 人的門排相同，300 人以上門數可能變少但每扇門都是 70 人時的數字；木桶人數獎勵；
+生成時的比較值等於同排一般門實際給的人數，生成當下的即時金框與它一致；風險門的頂端 = 風險倍率 × 同排最佳收益、負數 ≤ 實際兵力 × 0.6；
 旁邊是倍率門的成長門頂端不受 N 限制）。
+即時金色外框（D30）：`tests/sim/test_gate_gold.gd`（5 人 ×1.2 +1 旁的 +3 會亮、長到 43 人熄滅、損失後重新亮起、+48 MAX 與滿編 ×1.2 +60、
+收益相同不亮、預備隊與滿編、兵種門、封印門與打破後、單門排、加成門排、負數門、只比同一排）。提示修正不得改變模擬：
+同 seed、同 bot 跑修正前後的 `--raw`，除新增的統計欄位外逐局相同（`GAME_BALANCE.md` 17.12）。
+試玩輸出對每扇成長門記錄兩種金框規則（`gold_frames`、`gold_live`、`gold_spawn`），以及 Boss 登場時的持久火力（`boss_lasting_power`）。
 不閃避對照：bot 名稱加 `-nododge`（`greedy-nododge`、`mediocre-nododge`）時忽略 Boss 攻擊預警、仍避開尖刺；
 `BossStats` 對每次落地的攻擊記錄預警時與落地後的戰力與預備隊（`boss_hit_log`），以及戰鬥結束時的場上、預備隊與戰力（`boss_end_army`）。
-成長節奏報表：`python3 tools/lib/pacing_report.py 基準.txt 新版.txt [--seeds 101-300]`（每 5 秒總兵力分位數、場上與預備隊、滿編率、
-首次達到、增員來源、15 秒武器等級、成長門、Boss 戰與不閃避對照、依基準 seed 固定的弱勢局、登場 ≥ 300 人的 Boss 戰）；
-成長曲線圖：`python3 tools/lib/pacing_chart.py 基準.txt 新版.txt 輸出.png`（需要 matplotlib，不屬於 check.sh）。
+成長節奏報表：`python3 tools/lib/pacing_report.py 基準.txt 新版.txt [--seeds 101-300] [--labels 名稱,名稱]`（首次滿編分布（全部與存活兩種分母）、
+逐 seed 總兵力差異、Boss 登場戰力與持久火力、每 5 秒總兵力分位數、場上與預備隊、滿編率、首次達到、增員來源、15 秒武器等級（15 秒前陣亡另列）、
+成長門、Boss 戰與不閃避對照、依基準 seed 固定的弱勢局（陣亡與未進 Boss 戰分開）、登場 ≥ 300 人的 Boss 戰、新版的金框兩種規則；每個百分比附分子／分母）；
+成長曲線圖：`python3 tools/lib/pacing_chart.py 輸出.png 名稱=檔案 名稱=檔案 [名稱=檔案]`（兩到三個版本；需要 matplotlib，不屬於 check.sh）。
 
 ## 5. 效能基準（L4）
 
