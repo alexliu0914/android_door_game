@@ -325,6 +325,7 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 | `levels.json` | `boss` | `ttk` 7、`power_exponent` 0.6、`min_ttk` 2、`max_ttk` 80 | 戰力 6 萬的軍團約 24 萬血、Boss 戰約 10 秒（見第 7 節） |
 | `obstacles.json` | `barrels.hp_base`／`hp_spread` | 14／±40% | 開局約 3～7，後期數千（與當時火力相比的比例相近） |
 | `obstacles.json` | `barrels.reward_chance`／`early_rows` | 0.5／2 | 前兩排一定有增援或武器 |
+| `obstacles.json` | `barrels.early_weapon_max`／`weapon_offer_by` | 2／15 s | P4-A4.5（D31，第 18 節）：開局兩排最多 2 個武器木桶；前 15 秒抵達的木桶排至少出現一個武器木桶（0 關閉） |
 | `obstacles.json` | `barrels.rewards` | 增援 2（0.15N 人）、武器 1、射速 0.5、攻擊 0.5 | 增援 0.6N → 0.2N（第一輪）→ 0.15N（D24，木桶排變多） |
 | `obstacles.json` | `barrels.explosive_chance`／`explosion` | 0.15／半徑 2.5 m、3 倍木桶基礎血量 | |
 | `obstacles.json` | `spikes` | 寬 1.5～3 m、深 1 m、每 2 秒一循環伸出一半時間、常駐 50% | |
@@ -521,6 +522,8 @@ Boss 戰超時判負（未實作，勝敗定義不變）：目前靠狂暴（預
 | 秒 | 0 | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 預期火力 | 30 | 384 | 1056 | 2160 | 7200 | 10800 | 28416 | 41472 | 46080 |
+
+P4-A4.5（D31）起 5／10／15／20 秒改為 269／739／1512／5400，其餘不變（18.3）；上表是 P4-A1.5 到 v0.1.5 的值。
 
 完整耐久 = `預期火力(抵達時間) × 射擊窗口 × hit_rate × fill_share × durability_scale`。射擊窗口 = 18 m ÷ 5 m/s = 3.6 秒。
 `hit_rate` 0.65 是實測校正後的值：它把木桶遮擋、敵人擋子彈、移動與散射一起折算進去，不是真的命中率。

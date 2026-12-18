@@ -725,6 +725,8 @@ P3 的成長門有三個問題（`GAME_BALANCE.md` 14）：耐久鎖在「生成
 - 完整耐久 = `預期火力(抵達時間) × 射擊窗口 × growth.hit_rate × growth.fill_share × growth.durability_scale`，每級 = 完整耐久 ÷ (級數 − 1)。
 - 預期火力：`levels.json` 每關的 `growth_power`，`[秒, 火力]` 的點，點之間以對數線性內插，超出兩端取端點。推導見 `GAME_BALANCE.md` 14。
   不用 `LevelDef.expected_power`：那條曲線是敵人血量用的，後期比實際火力低一個數量級。
+  P4-A4.5（D31）只改資料：5／10／15／20 秒四個點降為 269／739／1512／5400，0 秒與 25 秒以後不變；程式與公式沒有改，
+  耐久仍依門的預計通過時間查這條曲線，不看玩家即時火力（`GAME_BALANCE.md` 18.3）。
 - 抵達時間 = 生成時的 `level_time` + 從生成線走到軍團前緣的時間（`−spawn_z ÷ scroll_speed`）。
 - 射擊窗口 = `min(基本兵射程, −spawn_z) ÷ scroll_speed`；不含玩家的射程加成。
 - 玩家火力高於曲線就填得較快，火力成長仍有價值；低於曲線的軍團靠 B2 的負數上限仍有機會轉正。
