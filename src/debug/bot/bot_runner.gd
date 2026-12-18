@@ -46,13 +46,14 @@ static func play(
 	var boss_stats := BossStats.new(registry)
 	var growth := GrowthStats.new(registry)
 	var aim := AimStats.new(registry)
+	var weapons := WeaponStats.new()
 	while world.step_index < limit and _running(world):
 		bot.decide(world, input)
 		stats.before_step(world)
 		growth.before_step(world)
 		world.step(input)
 		events = world.drain_events(events)
-		for tracker: Variant in [stats, boss_stats, growth, aim]:
+		for tracker: Variant in [stats, boss_stats, growth, aim, weapons]:
 			tracker.after_step(world, events)
 		for t in SNAPSHOTS:
 			if world.step_index == roundi(t / SimWorld.DT):
@@ -78,8 +79,8 @@ static func play(
 		result["tier_%d" % t] = army.get("tier_%d" % t, world.weapon_tier)
 	stats.add_to(result, world)
 	boss_stats.add_to(result, world)
-	growth.add_to(result)
-	aim.add_to(result)
+	for tracker: Variant in [growth, aim, weapons]:
+		tracker.add_to(result)
 	return result
 
 
