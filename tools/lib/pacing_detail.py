@@ -15,7 +15,11 @@ def first_full(base, new, bot):
         cells = [label, " / ".join(f1(q(t, p)) for p in (10, 25, 50, 75, 90)), pct(len(rs) - len(t), len(rs))]
         for by in FULL_BY:
             n = sum(1 for x in t if x <= float(by))
-            cells.append(f"{pct(n, len(rs))}；存活 {pct(n, sum(1 for r in rs if alive(r, by)))}")
+            # Among the survivors only runs still alive at `by` count, or a run that filled and then
+            # fell would lift the share (PR #9 review).
+            living = [r for r in rs if alive(r, by)]
+            n_alive = sum(1 for r in living if r.get("army_first", {}).get("300", 1e9) <= float(by))
+            cells.append(f"{pct(n, len(rs))}；存活 {pct(n_alive, len(living))}")
         rows.append(cells)
     head = ["版本", "P10 / P25 / P50 / P75 / P90（秒，滿編的局）", "從未滿編"] + [f"≤ {b} 秒：全部；存活" for b in FULL_BY]
     return table(head, rows)
