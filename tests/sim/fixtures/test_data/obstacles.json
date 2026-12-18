@@ -8,6 +8,8 @@
 		"hp_spread": 0.0,
 		"reward_chance": 0.0,
 		"early_rows": 0,
+		"early_weapon_max": 100,
+		"weapon_offer_by": 0.0,
 		"rewards": {
 			"count": { "weight": 1.0, "ratio": 0.5 },
 			"weapon": { "weight": 0.0 },

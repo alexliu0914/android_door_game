@@ -32,6 +32,8 @@ static func _ints(s: SimState) -> PackedInt64Array:
 			s.crates_scheduled,
 			s.pending_crates,
 			s.weapon_tier,
+			s.weapons_offered,
+			s.early_weapons,
 			s.spikes_scheduled,
 			s.pending_spikes,
 			int(s.boss_active),

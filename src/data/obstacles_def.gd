@@ -15,6 +15,12 @@ var hp_spread: float
 var reward_chance: float
 ## The first rows always carry rewards, so the opening has reinforcements to win.
 var early_rows: int
+## Most weapon barrels the early rows may hold between them (P4-A4.5, D31): one fewer than the
+## tiers to climb, so the opening alone never gives the top weapon.
+var early_weapon_max: int
+## A run that has shown no weapon barrel yet gets one in the first later row that reaches the
+## squad by this level time, in seconds; 0 turns the offer off.
+var weapon_offer_by: float
 var reward_weight := PackedFloat32Array()
 ## Reinforcements of a COUNT barrel, as a multiple of the effective head count.
 var count_ratio: float
@@ -47,6 +53,8 @@ static func from_dict(d: Dictionary) -> ObstaclesDef:
 	def.hp_spread = b["hp_spread"]
 	def.reward_chance = b["reward_chance"]
 	def.early_rows = int(b["early_rows"])
+	def.early_weapon_max = int(b["early_weapon_max"])
+	def.weapon_offer_by = b["weapon_offer_by"]
 	var rewards := b["rewards"] as Dictionary
 	for key: String in ["count", "spd", "atk", "weapon"]:
 		def.reward_weight.append(rewards[key]["weight"])

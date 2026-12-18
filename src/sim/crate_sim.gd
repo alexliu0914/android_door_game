@@ -138,17 +138,40 @@ static func _spawn_row(s: SimState) -> void:
 	var slot := s.battle.lane_width / float(n)
 	var half := o.barrel_width(s.battle.lane_width, n) * 0.5
 	var z := s.battle.spawn_z + s.scroll_speed * s.barrel_lead
-	var rewarded := s.crates_scheduled - s.pending_crates < o.early_rows
+	var early := s.crates_scheduled - s.pending_crates < o.early_rows
+	var offered := _offer_slot(s, o, n, early, z)
 	for k in n:
 		var x := -s.half_lane() + slot * (k + 0.5)
 		var hp := o.hp_base * s.hp_scale()
 		hp *= s.rng.range_float(GATE, 1.0 - o.hp_spread, 1.0 + o.hp_spread)
 		var kind := CrateReward.Kind.NONE
-		var bomb := not rewarded and _roll(s, o.explosive_chance)
-		if not bomb and (rewarded or s.rng.next_float(GATE) < o.reward_chance):
-			kind = _draw_reward(s, o)
+		var bomb := not early and _roll(s, o.explosive_chance)
+		if not bomb and (early or s.rng.next_float(GATE) < o.reward_chance):
+			kind = _draw_reward(s, o, early)
+		if k == offered:
+			# Set after the slot's own draws, so the offer never shifts the random sequence.
+			kind = CrateReward.Kind.WEAPON
+			bomb = false
+		if kind == CrateReward.Kind.WEAPON:
+			s.weapons_offered += 1
+			s.early_weapons += 1 if early else 0
 		var i := s.crates.add(x, half, z, maxf(hp, 1.0), kind, _amount(s, o, kind))
 		s.crates.explosive[i] = 1 if bomb else 0
+
+
+## The slot of a row that is made a weapon barrel whatever it draws, or -1 (P4-A4.5, D31): the
+## middle one of the first later row that reaches the squad by weapon_offer_by, in a run that has
+## placed no weapon barrel yet. It is a barrel to aim at and break like any other, offered once:
+## missing it brings no second one.
+static func _offer_slot(s: SimState, o: ObstaclesDef, n: int, early: bool, z: float) -> int:
+	if early or s.weapons_offered > 0:
+		return -1
+	var arrival := s.level_time
+	if s.scroll_speed > 0.0:
+		arrival -= z / s.scroll_speed
+	if arrival > o.weapon_offer_by or not _weapon_can_rise(s):
+		return -1
+	return n / 2
 
 
 ## A chance roll that draws nothing when the chance is off, so data without the feature keeps its
@@ -166,8 +189,11 @@ static func _amount(s: SimState, o: ObstaclesDef, kind: int) -> float:
 	return 0.0
 
 
-static func _draw_reward(s: SimState, o: ObstaclesDef) -> int:
+## One draw whatever is left out, so a rule that bars the weapon never shifts the random sequence.
+static func _draw_reward(s: SimState, o: ObstaclesDef, early: bool) -> int:
 	var skipped := -1 if _weapon_can_rise(s) else CrateReward.Kind.WEAPON
+	if early and s.early_weapons >= o.early_weapon_max:
+		skipped = CrateReward.Kind.WEAPON
 	var total := 0.0
 	for kind in CrateReward.KIND_COUNT:
 		if kind != skipped:

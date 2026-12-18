@@ -271,7 +271,9 @@ func test_boss_stats_count_each_attack_and_its_standing_still_loss() -> void:
 	var r := BotRunner.play("greedy", "", 105, reg, 120.0)
 	assert_gte(r["boss_seconds"], 0.0, "seed 105 reaches the boss")
 	var attacks: Dictionary = r["boss_attack_stats"]
-	var warned: int = attacks["charge"]["warned"] + attacks["jump"]["warned"]
+	var warned := 0
+	for kind: String in attacks:
+		warned += attacks[kind]["warned"]
 	assert_eq(warned, r["boss_attacks"])
 	assert_eq((r["boss_order"] as String).length(), warned)
 	for kind: String in attacks:
