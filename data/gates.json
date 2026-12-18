@@ -4,7 +4,7 @@
 	},
 	"scale": {
 		"floor": 16,
-		"cap": 60
+		"cap": 70
 	},
 	"growth": {
 		"hit_rate": 0.65,

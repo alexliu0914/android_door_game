@@ -1,10 +1,10 @@
 extends GutTest
 ## P4-A4 (D29, GAME_BALANCE.md 17): the real gates.json counts an army as N = clamp(total soldiers,
-## scale.floor 16, scale.cap 60) for every soldier number a gate row or a barrel shows. Each real
+## scale.floor 16, scale.cap 70) for every soldier number a gate row or a barrel shows. Each real
 ## template is built alone at the boundary head counts, so a data change that moves a number, the
 ## spawn-time comparison or a negative start fails here with the template and head count named.
 
-const TOTALS: PackedInt32Array = [59, 60, 61, 100, 300, 400]
+const TOTALS: PackedInt32Array = [69, 70, 71, 100, 300, 400]
 const COUNT := GateEffect.Kind.COUNT
 
 
@@ -30,13 +30,13 @@ func _templates() -> Array:
 	return _docs()["gates"]["templates"]
 
 
-func test_the_real_cap_is_60() -> void:
+func test_the_real_cap_is_70() -> void:
 	var g := DataRegistry.load_dir().gates
-	assert_eq([g.scale_floor, g.scale_cap], [16, 60])
+	assert_eq([g.scale_floor, g.scale_cap], [16, 70])
 
 
-func test_the_head_count_stops_at_60() -> void:
-	for case in [[1, 16], [16, 16], [59, 59], [60, 60], [61, 60], [100, 60], [300, 60], [400, 60]]:
+func test_the_head_count_stops_at_70() -> void:
+	for case in [[1, 16], [16, 16], [69, 69], [70, 70], [71, 70], [100, 70], [300, 70], [400, 70]]:
 		var w := _world(case[0])
 		assert_eq(w.soldier_total, case[0], "the army itself is not capped")
 		var n := GateRowSim.effective_head_count(SimTestKit.state(w))
@@ -79,17 +79,17 @@ func _shows(st: SimState, value: float) -> bool:
 	return false
 
 
-func test_rows_stop_growing_at_60_soldiers() -> void:
-	# A row without a plain multiply grows up to 60 soldiers and shows the same numbers at 60, 61
+func test_rows_stop_growing_at_70_soldiers() -> void:
+	# A row without a plain multiply grows up to 70 soldiers and shows the same numbers at 70, 71
 	# and 100; at 300 and 400 the wider formation may leave room for fewer gates (reachable_gates),
-	# but every gate left is one of the 60-soldier row's.
+	# but every gate left is one of the 70-soldier row's.
 	var templates := _templates()
 	for t in templates.size():
 		if _has_plain_multiply(templates[t]):
 			continue
-		var at_cap := _soldier_numbers(_world(60, t))
-		assert_ne(_soldier_numbers(_world(50, t)), at_cap, "template %d still grows below 60" % t)
-		for total in [61, 100]:
+		var at_cap := _soldier_numbers(_world(70, t))
+		assert_ne(_soldier_numbers(_world(60, t)), at_cap, "template %d still grows below 70" % t)
+		for total in [71, 100]:
 			assert_eq(_soldier_numbers(_world(total, t)), at_cap, "template %d, %d" % [t, total])
 		for total in [300, 400]:
 			for gate: Array in _soldier_numbers(_world(total, t)):
@@ -98,7 +98,7 @@ func test_rows_stop_growing_at_60_soldiers() -> void:
 
 func test_a_risk_gate_beside_a_multiply_follows_the_multiply() -> void:
 	# Not changed by P4-A4: the row's best reward is the multiply's gain, which counts the field
-	# (at most 300), not N; so the risk gate's top keeps growing past 60 soldiers.
+	# (at most 300), not N; so the risk gate's top keeps growing past 70 soldiers.
 	var templates := _templates()
 	var seen := 0
 	for t in templates.size():
@@ -106,7 +106,7 @@ func test_a_risk_gate_beside_a_multiply_follows_the_multiply() -> void:
 			continue
 		seen += 1
 		var tops := []
-		for total in [60, 100, 300]:
+		for total in [70, 100, 300]:
 			var w := _world(total, t)
 			var st := SimTestKit.state(w)
 			GateRowSim.spawn_row(st)
@@ -147,12 +147,12 @@ func _soldier_numbers(w: SimWorld) -> Array:
 
 
 func test_a_barrels_soldier_reward_is_its_share_of_n() -> void:
-	# obstacles.json count ratio 0.15: 59 -> 9, 60 and up -> 9 (100 used to give 15).
+	# obstacles.json count ratio 0.15: 69 -> 10, 70 and up -> 11 (100 used to give 15).
 	for total in TOTALS:
 		var st := SimTestKit.state(_world(total))
 		var o := st.registry.obstacles
 		var amount := CrateSim._amount(st, o, CrateReward.Kind.COUNT)
-		var n := mini(total, 60)
+		var n := mini(total, 70)
 		assert_eq(amount, maxf(1.0, roundf(o.count_ratio * n)), "%d soldiers" % total)
 
 
