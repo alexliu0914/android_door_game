@@ -1,6 +1,6 @@
 extends GutTest
 ## The shipped weapon pacing (P4-A4.5, D31): the two opening barrel rows hold at most two weapon
-## barrels whatever the seed, so the opening alone never gives the top weapon, and the new fields
+## barrels whatever the seed (the top weapon needs a third from a later row), and the new fields
 ## are checked like the rest of obstacles.json.
 
 const WEAPON := CrateReward.Kind.WEAPON

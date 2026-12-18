@@ -104,6 +104,10 @@ func test_a_barrel_over_the_limit_draws_another_reward_with_the_same_random_draw
 				assert_ne(capped.crates.reward[i], WEAPON)
 				assert_ne(capped.crates.reward[i], CrateReward.Kind.NONE)
 			seen += 1 if free.crates.reward[i] == WEAPON else 0
+		# The row after the opening shows whether the last early barrel drew as often as before.
+		for w: SimWorld in [free, capped]:
+			_place_row(w, 2, 1.0)
+		assert_eq(capped.crates.hp, free.crates.hp, "seed %d: the next row too" % run_seed)
 
 
 func test_a_run_without_a_weapon_barrel_is_offered_one_in_the_middle_of_a_later_row() -> void:
@@ -120,6 +124,29 @@ func test_a_run_without_a_weapon_barrel_is_offered_one_in_the_middle_of_a_later_
 	assert_eq(w.crates.explosive[6] + w.crates.explosive[8], 2, "its neighbours drew as usual")
 	assert_eq(SimTestKit.state(w).weapons_offered, 1)
 	assert_eq(w.weapon_tier, 0, "a barrel to break, not an upgrade")
+
+
+func test_the_offered_barrel_makes_the_same_random_draws_as_the_one_it_replaces() -> void:
+	# The same seed with the offer on and off: the offered row and the row after it keep their
+	# hit points, so every barrel drew exactly as often.
+	for run_seed in range(1, 21):
+		var worlds: Array[SimWorld] = []
+		for by: float in [15.0, 0.0]:
+			var o := _overrides(0.0, 2)
+			o[B + "reward_chance"] = 0.5
+			o[B + "weapon_offer_by"] = by
+			var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, run_seed)
+			for row in 4:
+				_place_row(w, row, float(row))
+			worlds.append(w)
+		assert_eq(_weapons(worlds[0]), 1, "seed %d" % run_seed)
+		assert_eq(_weapons(worlds[1]), 0)
+		assert_eq(
+			worlds[0].crates.hp, worlds[1].crates.hp, "seed %d: the draws stay in step" % run_seed
+		)
+		for i in worlds[0].crates.count:
+			if i != 7:
+				assert_eq(worlds[0].crates.reward[i], worlds[1].crates.reward[i], "barrel %d" % i)
 
 
 func test_the_offer_is_made_once_and_missing_it_brings_no_other() -> void:

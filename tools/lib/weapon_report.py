@@ -98,7 +98,7 @@ def weapon_section(name, runs):
     top10 = sum(1 for r in runs if (first_tier(r, 3) or 99) < 10)
     top5 = sum(1 for r in runs if (first_tier(r, 3) or 99) < 5)
     out += [
-        f"- 15 秒仍無升級（存活）：{pct(no15, alive15)}；15 秒前完全沒有武器木桶抵達：{pct(offer15, n)}",
+        f"- 15 秒仍無升級（存活）：{pct(no15, alive15)}；15 秒前完全沒有武器木桶抵達（全部局，含 15 秒前陣亡）：{pct(offer15, n)}",
         f"- 5 秒前最高階：{pct(top5, n)}；10 秒前最高階：{pct(top10, n)}",
         "",
     ]
@@ -118,7 +118,7 @@ def barrel_fate(name, runs):
             slot[side][0] += 1
             slot[side][1] += int(b["broken"])
     rows = [[k, by[k][0], pct(by[k][1], by[k][0]), f1(by[k][0] / len(runs))] for k in ["開局兩排", "≤15 秒", "≤30 秒", "> 30 秒"]]
-    out = [f"{name} 武器木桶（抵達時間）", "", table(["抵達", "數量", "打破率", "每局"], rows), ""]
+    out = [f"{name} 武器木桶（抵達時間）", "", table(["抵達", "數量", "打破率（分母含結束時仍在場上的）", "每局"], rows), ""]
     out += ["位置：" + "、".join(f"{k} {slot[k][0]} 個打破 {p(slot[k][1], slot[k][0])}" for k in ["左", "中", "右"]), ""]
     return out
 
@@ -187,15 +187,16 @@ def main(argv):
             k, v = a.split("=", 1)
             files.append((k, load(v)))
     for bot in bots:
-        print(f"## {bot}\n")
         sets = [(k, [r for r in runs if r["bot"] == bot]) for k, runs in files]
+        sets = [(k, rs) for k, rs in sets if rs]
+        if not sets:
+            continue
+        print(f"## {bot}\n")
         print(table(OUT_HEAD, [outcome(k, rs) for k, rs in sets]))
         print()
         print(table(PACE_HEAD, [pacing(k, rs) for k, rs in sets]))
         print()
         for k, rs in sets:
-            if not rs:
-                continue
             for part in (weapon_section(k, rs), barrel_fate(k, rs), by_tier15(k, rs)):
                 print("\n".join(part))
 
