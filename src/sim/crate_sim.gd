@@ -164,9 +164,11 @@ static func _spawn_row(s: SimState) -> void:
 ## placed no weapon barrel yet. It is a barrel to aim at and break like any other, offered once:
 ## missing it brings no second one.
 static func _offer_slot(s: SimState, o: ObstaclesDef, n: int, early: bool, z: float) -> int:
-	if early or s.weapons_offered > 0 or s.scroll_speed <= 0.0:
+	if early or s.weapons_offered > 0:
 		return -1
-	var arrival := s.level_time - z / s.scroll_speed
+	var arrival := s.level_time
+	if s.scroll_speed > 0.0:
+		arrival -= z / s.scroll_speed
 	if arrival > o.weapon_offer_by or not _weapon_can_rise(s):
 		return -1
 	return n / 2
