@@ -145,6 +145,7 @@ P4-A4.5 的武器取得節奏（D31）：`tests/sim/test_crate_weapon_pacing.gd`
 排程路徑上的保底、資料驗證拒絕不合法的設定）。即時金色外框沿用 `tests/sim/test_gate_gold.gd`。
 試玩輸出的武器取得節奏（`WeaponStats`：`w_tier_at`、`w_first`、`w_barrels`）：`python3 tools/lib/weapon_report.py 名稱=runs.txt …`
 （各時間點的武器階（存活局）、首次取得各階的時間、開局兩排的武器木桶數、武器木桶依抵達時間的數量與擊破率、依 15 秒武器階分組）。
+武器取得時間圖：`python3 tools/lib/weapon_chart.py 輸出.png 名稱=檔案 名稱=檔案`（各階武器已取得的局所占比例隨時間的變化；需要 matplotlib，不屬於 check.sh）。
 成長門「轉正／超過安全門／打滿」依進入射程時段的統計需要模擬層內的量測探針（記錄每扇門進入射程時的級數與實際命中傷害），
 探針不在 repo 內；`GAME_BALANCE.md` 18 說明量測方式。
 
