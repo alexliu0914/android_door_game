@@ -68,12 +68,11 @@ static func play(
 		"seconds": snappedf(world.step_index * SimWorld.DT, 0.01),
 		"kills": world.kills,
 		"peak_soldiers": world.peak_soldiers,
-		"boss_power": arrival.get("boss_power", -1),
-		"boss_soldiers": arrival.get("boss_soldiers", -1),
-		"boss_tier": arrival.get("boss_tier", -1),
 		"boss_at": arrival.get("boss_at", -1.0),
 		"boss_hp_left": roundf(world.boss.hp) if world.level.boss_started else -1.0,
 	}
+	for key in ["boss_power", "boss_lasting_power", "boss_soldiers", "boss_tier"]:
+		result[key] = arrival.get(key, -1)
 	for t in SNAPSHOTS:
 		result["soldiers_%d" % t] = army.get("soldiers_%d" % t, 0)
 		result["tier_%d" % t] = army.get("tier_%d" % t, world.weapon_tier)
@@ -88,6 +87,7 @@ static func play(
 static func _arrival(world: SimWorld) -> Dictionary:
 	return {
 		"boss_power": roundi(world.power),
+		"boss_lasting_power": roundi(world.lasting_power),
 		"boss_soldiers": world.soldier_total,
 		"boss_tier": world.weapon_tier,
 		"boss_at": snappedf(world.step_index * SimWorld.DT, 0.01),

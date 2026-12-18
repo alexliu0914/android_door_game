@@ -55,6 +55,10 @@ var soldier_total: int:
 var power: float:
 	get:
 		return ArmyOps.power(_state)
+## The same without crate boosts (ArmyOps.lasting_power).
+var lasting_power: float:
+	get:
+		return ArmyOps.lasting_power(_state)
 var atk_bonus: float:
 	get:
 		return _state.atk_bonus
