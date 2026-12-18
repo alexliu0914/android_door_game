@@ -295,11 +295,16 @@ var gate_max_gain: PackedFloat32Array:
 			top = GateSim.applied_value(_state, g.effect[i], top)
 			out.append(ArmyOps.soldier_gain(total, g.effect[i], top))
 		return out
-## A risk gate's comparable safe gain (soldiers the row's best plain gate gave when the row was
-## made, P4-A1.5); NAN when nothing compares and for other gates.
+## A risk gate's spawn-time comparable safe gain (what the row's best plain gate gave when made,
+## P4-A1.5), the generator's base; NAN when nothing compares. The gold frame: gate_beats_safe.
 var gate_compare_gain: PackedFloat32Array:
 	get:
 		return _state.gates.compare_gain.slice(0, gate_count)
+## 1 for each growth gate that now gives more than its row's best comparable safe gate, read live
+## (GateGold, D30): the gold frame.
+var gate_beats_safe: PackedByteArray:
+	get:
+		return GateGold.beats_safe(_state)
 var gate_is_growth: Array[bool]:
 	get:
 		var out: Array[bool] = []

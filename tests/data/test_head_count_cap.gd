@@ -1,8 +1,8 @@
 extends GutTest
 ## P4-A4 (D29, GAME_BALANCE.md 17): the real gates.json counts an army as N = clamp(total soldiers,
 ## scale.floor 16, scale.cap 60) for every soldier number a gate row or a barrel shows. Each real
-## template is built alone at the boundary head counts, so a data change that moves a number,
-## the gold frame or a negative start fails here with the template and the head count named.
+## template is built alone at the boundary head counts, so a data change that moves a number, the
+## spawn-time comparison or a negative start fails here with the template and head count named.
 
 const TOTALS: PackedInt32Array = [59, 60, 61, 100, 300, 400]
 const COUNT := GateEffect.Kind.COUNT
@@ -156,18 +156,22 @@ func test_a_barrels_soldier_reward_is_its_share_of_n() -> void:
 		assert_eq(amount, maxf(1.0, roundf(o.count_ratio * n)), "%d soldiers" % total)
 
 
-func test_the_gold_frame_compares_with_what_the_row_really_gives() -> void:
-	# The gold frame lights when a growth gate gives more than gate_compare_gain; that number must
-	# be the soldiers the row's best plain (unsealed) gate gives now, as the player reads it.
+func test_the_spawn_comparison_and_the_live_gold_frame_agree_at_spawn() -> void:
+	# gate_compare_gain, the generator's base, is the soldiers the row's best plain (unsealed) gate
+	# gives at spawn as the player reads it; the live gold frame (D30) reads the same numbers then.
 	for t in _templates().size():
 		for total in TOTALS:
 			var w := _world(total, t)
 			GateRowSim.spawn_row(SimTestKit.state(w))
 			var compare := w.gate_compare_gain
+			var gains := w.gate_gain
+			var gold := w.gate_beats_safe
 			for i in w.gate_count:
+				var label := "template %d, %d" % [t, total]
 				if not is_nan(compare[i]):
-					var best := _row_best(w, i, false)
-					assert_almost_eq(compare[i], best, 1e-4, "template %d, %d" % [t, total])
+					assert_almost_eq(compare[i], _row_best(w, i, false), 1e-4, label)
+				var spawn_rule := w.gate_levels[i] > 1 and gains[i] > compare[i]
+				assert_eq(gold[i] == 1, spawn_rule, label)
 
 
 func test_risk_gates_keep_their_shape_past_the_cap() -> void:
@@ -199,7 +203,7 @@ func test_risk_gates_keep_their_shape_past_the_cap() -> void:
 
 ## The best reward of the row beside gate i in basic soldiers as the player reads it (a unit gate
 ## by its power cost): with sealed gates, the generator's base for the risk top (0.55 x N when the
-## row has none); without, the gold frame's comparison (NAN when the row has none).
+## row has none); without, the spawn-time comparison (NAN when the row has none).
 func _row_best(w: SimWorld, i: int, with_sealed: bool) -> float:
 	var st := SimTestKit.state(w)
 	var gains := w.gate_gain

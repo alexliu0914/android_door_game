@@ -739,7 +739,8 @@ P3 的成長門有三個問題（`GAME_BALANCE.md` 14）：耐久鎖在「生成
 
 **介面（B4）**：`SimWorld` 新增唯讀陣列 `gate_gain`（現在通過會得到的人數，加成門為 NAN）、`gate_max_gain`（頂端的人數收益）、
 `gate_compare_gain`（同排可比較的安全收益，NAN 表示不可比較）。`GateSlot` 只讀這些值：主數字、`MAX +N`、進度條、
-「目前人數收益 > 可比較的安全收益」時的金色外框；成長門原本的金色外框改成中性色。
+金色外框；成長門原本的金色外框改成中性色。金色外框原本是「目前人數收益 > `compare_gain`」，P4-A4 起改為即時比較（4.17，D30）；
+`compare_gain` 只保留生成用途（風險門頂端與起始的基準）。
 
 **Bot**：`BotLane.reachable_value` 不再用公式反推耐久，改用看得到的東西：這扇門的進度條在最近 0.5 秒的填充速度；還沒被射擊時，
 用 bot 自己在先前的門上觀察到的平均填充速度（初始 0.3／秒）。
@@ -869,6 +870,26 @@ PR #8 審查的兩次修正：第一版霰彈所有彈丸共用扇形中心的�
 - `SimWorld` 新增唯讀 `projectile_drift`、`boss_aim_limit`、`boss_aim_data_deg`。
 
 **Debug**：Debug Menu「Boss 瞄準角度」：正式、關閉 0°、15°、20°、30°，經 `SimInput.boss_aim_deg`，重開一局仍保留；只改角度，不改 Boss 血量倍率。
+
+### 4.17 P4-A4：人數門收益上限與即時金色外框（D29、D30）
+
+**有效人數**：`GateRowSim.effective_head_count` = `clamp(總兵力, scale.floor, scale.cap)`，`gates.json` 的 `scale.cap` 為 70（v0.1.5）。
+只有門排生成與木桶人數獎勵讀它（`GAME_BALANCE.md` 17.1）。
+
+**即時金色外框（D30，取代 4.14 B4 的生成時比較）**：
+
+- `GateGold.beats_safe(s)`（`src/sim/gate_gold.gd`，純函式，不改狀態）：每扇成長門「現在的可比較收益」嚴格大於同排「現在最佳的可比較安全門收益」時為 1。
+  沒有可比較安全門（單門、旁邊只有加成門、負數門、封印門）時為 0。相同不亮。
+- 兩邊都用 `GateRowSim.comparable_gain(s, kind, unit, value, total)`，也就是生成時 `row_safe_gain` 用的同一個函式：
+  人數門是固定人數（`ArmyOps.soldier_gain`）、倍率門是 `ArmyOps.multiply_gain(目前總兵力, 倍率)`（場上 ≤ 300 計）、
+  兵種門是人數 × `power_cost`（基本兵等值）、加成門為 NAN。數值先經 `GateSim.applied_value`，與門上顯示的數字相同。
+- 安全門 = 同一排（`GateStore.row`）、不是成長門、`seal_max = 0`（曾經封印的門即使已打破也不計，維持原本的排除規則）、收益 > 0。
+- 總兵力（場上＋預備隊）每一步重讀，所以軍團增加或減少後重新比較；`MAX +N` 只表示打滿後的收益，不參與判斷。
+- `SimWorld.gate_beats_safe`（`PackedByteArray`，長度 `gate_count`）供 `GateView` 讀取；view 不自己計算門的收益。
+- 不改生成、`compare_gain`、成長門最高值、耐久、獎勵與亂數順序；bot 不讀金色外框，所以模擬結果逐步相同（`GAME_BALANCE.md` 17）。
+
+**Debug**：`SimWorld.lasting_power`（`ArmyOps.lasting_power`，不含木桶短時加成）供 bot 統計記錄 Boss 登場時的持久火力；
+`GrowthStats` 對每扇成長門記錄兩種規則的金框幀數與通過前一步的狀態（`gold_frames`、`gold_live`、`gold_spawn`）。
 
 ## 5. 資料層
 
