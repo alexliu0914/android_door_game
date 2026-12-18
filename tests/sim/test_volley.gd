@@ -160,7 +160,7 @@ func test_shot_fired_event_per_firing_soldier_merged_or_not() -> void:
 	var ev := s.events
 	assert_eq(ev.count_of(SimEventBuffer.Kind.SHOT_FIRED), 4, "a two-shot soldier is one flash")
 	for k in ev.count:
-		assert_eq(ev.value[k], 1.0)
+		assert_eq(ev.value[k], 0.0, "no boss: the aim is straight (P4-A3)")
 	assert_eq([ev.ival[0], ev.ival[1], ev.ival[2], ev.ival[3]], [0, 0, 2, 2])
 	assert_almost_eq(ev.x[2], 0.2, 1e-5)
 	assert_almost_eq(ev.z[2], 0.0, 1e-5)

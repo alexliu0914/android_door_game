@@ -25,6 +25,9 @@ const LOOK_COLORS: Array[Color] = [
 ## Most instances drawn; above it every k-th entity is drawn so there are gaps between streaks.
 ## 0 draws all. Presentation only: the sim's bullets and damage are untouched.
 var max_visible: int = 0
+## Per entity, set before draw() (P4-A3): turns each instance about the vertical to face along
+## (drift, -1), a slanted bullet's flight or a soldier's aim. Empty keeps them all facing -z.
+var drifts := PackedFloat32Array()
 
 var _buffer := PackedFloat32Array()
 var _capacity: int = 0
@@ -68,6 +71,11 @@ func set_custom_tint(on: bool) -> void:
 	(material_override as ShaderMaterial).set_shader_parameter("custom_tint", on)
 
 
+## Darken parts of the mesh by its vertex colours (the soldier's barrel, SoldierMesh).
+func set_vertex_shade(on: bool) -> void:
+	(material_override as ShaderMaterial).set_shader_parameter("vertex_shade", on)
+
+
 ## Draws with the translucent bullet shader (colour from custom data) instead of the unit one.
 func set_translucent(opacity: float) -> void:
 	var material := ShaderMaterial.new()
@@ -80,7 +88,8 @@ func set_translucent(opacity: float) -> void:
 ## the base look. counts is how many shots an instance stands for: a merged bullet is drawn
 ## thicker and longer by sqrt(count). looks is each bullet's look (LOOK_*). Past max_visible only
 ## every k-th entity is drawn (instance j is entity j x k). scales (P4-A2) shrinks each instance
-## about the ground (a refilled soldier growing back); empty keeps them all at 1.
+## about the ground (a refilled soldier growing back); empty keeps them all at 1. The drifts
+## member turns the instances (P4-A3).
 func draw(
 	n: int,
 	x: PackedFloat32Array,
@@ -99,10 +108,8 @@ func draw(
 	var count := mini(ceili(float(n) / float(step)), _capacity)
 	var buf := _buffer
 	var has_flash := not flash.is_empty()
-	var has_counts := not counts.is_empty()
-	var has_looks := not looks.is_empty()
-	var has_scales := not scales.is_empty()
-	var last_look := LOOK_WIDTH.size() - 1
+	var has_drifts := not drifts.is_empty()
+	var shaped := not (counts.is_empty() and looks.is_empty() and scales.is_empty()) or has_drifts
 	var y := _height
 	for slot in count:
 		var i := slot * step
@@ -111,28 +118,52 @@ func draw(
 		buf[o + 7] = y
 		buf[o + 11] = lerpf(pz[i], z[i], alpha)
 		buf[o + 12] = flash[i] if has_flash else 0.0
-		if has_scales:
-			_scale(buf, o, scales[i], y)
-		if not (has_counts or has_looks):
-			continue
-		var heavy := clampf(sqrt(float(counts[i])), 1.0, MAX_HEAVY) if has_counts else 1.0
-		var look := clampi(looks[i], 0, last_look) if has_looks else 0
-		var wide := heavy * LOOK_WIDTH[look]
-		buf[o] = wide
-		buf[o + 5] = wide
-		buf[o + 10] = (1.0 + (heavy - 1.0) * 0.8) * LOOK_LENGTH[look]
-		if has_looks:
-			var c := LOOK_COLORS[look]
-			buf[o + 13] = c.r
-			buf[o + 14] = c.g
-			buf[o + 15] = c.b
+		if shaped:
+			_shape(buf, o, i, counts, looks, scales)
+			_turn(buf, o, drifts[i] if has_drifts else 0.0)
 	multimesh.buffer = buf
 	multimesh.visible_instance_count = count
 
 
-## Scales instance o's basis evenly, its feet staying on the ground.
-static func _scale(buf: PackedFloat32Array, o: int, sc: float, height: float) -> void:
+## Scale and colour of instance o (entity i): its refill scale, then a bullet's weight and look.
+## Leaves the unturned scales on the basis diagonal for _turn.
+func _shape(
+	buf: PackedFloat32Array,
+	o: int,
+	i: int,
+	counts: PackedInt32Array,
+	looks: PackedInt32Array,
+	scales: PackedFloat32Array
+) -> void:
+	var sc := scales[i] if not scales.is_empty() else 1.0
 	buf[o] = sc
 	buf[o + 5] = sc
 	buf[o + 10] = sc
-	buf[o + 7] = height * sc
+	buf[o + 7] = _height * sc
+	if counts.is_empty() and looks.is_empty():
+		return
+	var heavy := clampf(sqrt(float(counts[i])), 1.0, MAX_HEAVY) if not counts.is_empty() else 1.0
+	var look := clampi(looks[i], 0, LOOK_WIDTH.size() - 1) if not looks.is_empty() else 0
+	var wide := heavy * LOOK_WIDTH[look]
+	buf[o] = wide
+	buf[o + 5] = wide
+	buf[o + 10] = (1.0 + (heavy - 1.0) * 0.8) * LOOK_LENGTH[look]
+	if not looks.is_empty():
+		var c := LOOK_COLORS[look]
+		buf[o + 13] = c.r
+		buf[o + 14] = c.g
+		buf[o + 15] = c.b
+
+
+## Turns instance o's basis, whose diagonal _shape has just set to its scales, about the vertical
+## so that its -z points along (drift, -1). Rotation by a = -atan(drift) about y:
+## cos a = 1 / sqrt(1 + drift^2), sin a = -drift cos a.
+static func _turn(buf: PackedFloat32Array, o: int, drift: float) -> void:
+	var c := 1.0 / sqrt(1.0 + drift * drift)
+	var sn := -drift * c
+	var sx := buf[o]
+	var sz := buf[o + 10]
+	buf[o] = sx * c
+	buf[o + 2] = sz * sn
+	buf[o + 8] = -sx * sn
+	buf[o + 10] = sz * c

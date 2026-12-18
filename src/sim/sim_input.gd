@@ -16,6 +16,9 @@ var invincible: bool = false
 ## approaching or strafing between attacks.
 var boss_attack: int = 0
 var boss_hold: bool = false
+## Debug command (P4-A3): the boss-fight aim limit in degrees instead of battle.json's; -1 keeps
+## the data's. Held like boss_hold, not cleared each step.
+var boss_aim_deg: float = -1.0
 ## Debug commands (P4-A2), for one step: drop the boss to the start of this phase (-1: no), and
 ## move the fight's clock on to these seconds (-1: no).
 var boss_phase_to: int = -1

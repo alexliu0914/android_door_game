@@ -817,6 +817,59 @@ P4-A 的兩條狀態機不變，新增三個無狀態模組；狀態仍全部在
 **資料（`bosses.json`）**：`motion.track`（`offset`、`deadband`、`retarget_min`）、`smash`（`max_gap`、`phases[k]` 的 `telegraph`、`width`、`depth`、`hit_ratio`、`recover`）、
 `choice[k]`（`charge`、`jump`、`smash` 權重；衝撞權重必須 > 0）、`dodge`（`min_move`、`partial_share`），都可省略。
 
+### 4.16 P4-A3：Boss 戰士兵瞄準（D28）
+
+只在 Boss 可被命中時（`BossSim.is_target`）啟用；一般跑道、普通敵人、木桶、各種門的射擊與判定不變。
+
+**規則（`BossAim`，無狀態）**：
+
+- `limit(s)`：本步的上限 `tan(max_deg)`。`max_deg` 是 `boss_debug_aim`（Debug，≥ 0 時）或 `battle.json` 的 `boss_aim.max_deg`；
+  Boss 不可命中時為 0（直射）。
+- `drift(x, z, boss_x, boss_z, limit)`：士兵在開火瞬間朝 Boss 的地面投影位置（`boss_x`、`boss_z`，Boss 跳在空中時也用這個）轉向，
+  `clamp((boss_x − x) ÷ (z − boss_z), ±limit)`。Boss 中心在士兵前方不到 `MIN_AHEAD`（0.05 m，結構性常數）時，也就是正側方、後方
+  或與士兵重疊，回傳 0：維持原本方向，不會向後射擊，也不會在接近零距離時除以極小的數。
+- 子彈只在發射瞬間決定方向，之後沿用既有的 `drift` 直線飛行：不追蹤、不預判、不移動軍團、不抽任何亂數。
+- 霰彈：`turn(aim, pellet)` 把扇形的角度加上瞄準角（`atan` 相加，總角度限制在 ±`MAX_TOTAL_DEG` 80°），扇形 30° 不變、以瞄準方向為中心。
+- 射程仍是 z 方向的距離（`travel_left`），斜射的實際飛行距離略長（20° 約 +6%、30° 約 +15%），第一版保留。
+
+**不新增持久狀態**：瞄準方向由位置直接計算，不存進 `SimState`；呈現層用同一個 `BossAim.drift` 算士兵身體的朝向。
+唯一新增的持久狀態是 Debug 的 `boss_debug_aim`（每步由 `SimInput.boss_aim_deg` 複製，-1 為資料值），納入 `state_hash()`。
+
+**彈幕合併（4.9）**：合併格是（半邊、兵種、彈丸、欄），分格方式由「本步是否在瞄準」決定（`WeaponSim.Key`），不看單發的 aim 是否為 0：
+
+| Key | 何時 | 欄 | 半邊 |
+| --- | --- | --- | --- |
+| `SHOOTER` | 本步沒有瞄準（`BossAim.limit` = 0，包含一般跑道） | 士兵所在的欄（與 P4-A3 以前相同） | 0 |
+| `BOSS_LINE` | 瞄準中，Boss 在士兵前方（`z − boss_z > MIN_AHEAD`） | 該彈丸以自己的 drift 到達 Boss 線（`boss_z`）時的欄：`column_of(x + drift × (z − boss_z))`；aim 剛好為 0 時也一樣 | 0 |
+| `AWAY` | 瞄準中，Boss 在士兵正側方或身後（直射、飛離 Boss） | 士兵所在的欄 | 1 |
+
+只有到達 Boss 時落在同一欄的子彈才合併；飛離 Boss 的子彈在另一半，永遠不會與飛向 Boss 的子彈共用；總傷害守恆。
+容量不足時的檢查（`_volley_fits`）用同一套格子。合併表（`volley_*`）因此是 2 × 兵種 × `MAX_SHOTS` × 欄。
+PR #8 審查的兩次修正：第一版霰彈所有彈丸共用扇形中心的欄；第二版用「aim 是否為 0」選分格，使中心線上的霰彈兵與飛離 Boss 的士兵仍會錯誤合併
+（`test_boss_aim.gd` 以「合併與不合併時 Boss 受到的傷害相同」驗證）。
+
+**命中判定（4.4、4.10）**：對 Boss 的斜射子彈（`drift ≠ 0`）改用整段移動線段（`pos_z` → `projectile_to_z`，x 隨 drift 變化）與 Boss 矩形的相交：
+`_slanted_entry` 解出線段在矩形內的 z 範圍，取最大的 z 為進入點。原本用步驟開始時的 x，會在 Boss 邊緣產生「斜穿」（開頭在矩形外、
+步驟中間才進入，晚一步才命中）與「誤中」（開頭在寬度內但線段已經離開）。直射子彈、霰彈打門與木桶、所有子彈打敵人的判定不變，
+所以 Boss 登場前的模擬逐步相同。新增 ProjectileSim 暫存 `projectile_eater_entry`（每發子彈碰到吃子彈物件的 z），
+`_eater_first` 與 `_feed` 都用它；直射時它等於原本的 `minf(z, front)`。Boss 的 `OBJECT_HIT` 位置是線段進入矩形的那一點。
+
+**事件**：`SHOT_FIRED` 的 value 從固定的 1 改為該次齊射的瞄準 drift（直射 0），供槍口火光轉向。
+
+**資料（`battle.json` 的 `boss_aim`，必填）**：`max_deg`（0～45）、`boss_hp_mult`（Boss 血量倍率，0.5～3；`BossSim.spawn` 在
+`level.boss_hp()` 之後乘上）。
+
+**呈現（第 6 節）**：
+
+- `SoldierMesh`：原本的方塊士兵加一支短槍管（單一 mesh，明暗存在 UV.x，`unit_flash.gdshader` 的 `vertex_shade`）。
+- `SquadAim`：士兵身體的朝向。用 `BossAim.drift`，但瞄準的是平滑跟隨 Boss 的點（`FOLLOW` 10/s），開始與結束以 `BLEND` 5/s 漸變；
+  `BattleView.bind()` 時重置。純呈現，不影響模擬。
+- `EntityRenderer.drifts`：繪製前設定，依 drift 繞垂直軸旋轉實例（士兵、子彈），寬與長不變；沒有 drift 時與原本相同。
+- 槍口火光在槍管前端、依 `SHOT_FIRED` 的 drift 旋轉（`PopPool.spawn` 的 drift 參數）。
+- `SimWorld` 新增唯讀 `projectile_drift`、`boss_aim_limit`、`boss_aim_data_deg`。
+
+**Debug**：Debug Menu「Boss 瞄準角度」：正式、關閉 0°、15°、20°、30°，經 `SimInput.boss_aim_deg`，重開一局仍保留；只改角度，不改 Boss 血量倍率。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件

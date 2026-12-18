@@ -95,6 +95,7 @@ func add_to(result: Dictionary, world: SimWorld) -> void:
 		effects[GateEffect.Kind.keys()[effect]] = _by_effect[effect]
 	result["passed_by_effect"] = effects
 	result["rewards"] = _rewards
+	result["end_soldiers"] = world.soldier_total
 	result["boss_attacks"] = world.boss.attacks if _boss_spawn_step >= 0 else -1
 	var end := _boss_end_step if _boss_end_step >= 0 else world.step_index
 	result["boss_seconds"] = (

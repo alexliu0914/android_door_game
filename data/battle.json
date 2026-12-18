@@ -27,6 +27,10 @@
 		"projectiles": 1000,
 		"enemy_hp_scale": 10.0
 	},
+	"boss_aim": {
+		"max_deg": 20,
+		"boss_hp_mult": 1.8
+	},
 	"combo": {
 		"window": 2.0
 	},

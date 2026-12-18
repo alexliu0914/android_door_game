@@ -132,6 +132,8 @@ var boss_alerts: int = 0
 ## stays where it is between attacks.
 var boss_debug_attack: int = 0
 var boss_debug_hold: bool = false
+## Debug aim limit in degrees copied from SimInput every step (BossAim); -1 uses battle.json's.
+var boss_debug_aim: float = -1.0
 ## Short boosts from supply crates (P3-9): the bonus and the seconds it has left. They add to the
 ## gate bonuses of the same kind and are not limited by their caps.
 var buff_atk: float = 0.0
@@ -165,6 +167,8 @@ var projectile_cells := PackedInt32Array()
 ## Per projectile, the eater (index into the eater_* lists) its path reaches this step or -1
 ## (ProjectileSim scratch).
 var projectile_gate := PackedInt32Array()
+## Per projectile, the z where its path meets that eater (ProjectileSim scratch).
+var projectile_eater_entry := PackedFloat32Array()
 ## Per projectile, the z the projectile has reached when it first touches that enemy
 ## (ProjectileSim scratch). The larger z is met first; the gate comparison uses the same scale.
 var projectile_entry := PackedFloat32Array()
@@ -246,12 +250,15 @@ func _init(p_config: RunConfig, p_registry: DataRegistry) -> void:
 	projectile_target.resize(ProjectileStore.CAPACITY)
 	projectile_gate.resize(ProjectileStore.CAPACITY)
 	projectile_entry.resize(ProjectileStore.CAPACITY)
+	projectile_eater_entry.resize(ProjectileStore.CAPACITY)
 	projectile_to_z.resize(ProjectileStore.CAPACITY)
 	projectile_cells.resize(ProjectileStore.CAPACITY * 4)
 	for array: Variant in [eater_kind, eater_index, eater_x0, eater_x1, eater_front, eater_back]:
 		array.resize(EATER_CAPACITY)
 	reserve_by_type.resize(registry.units.size())
-	var volley_cells := registry.units.size() * MAX_SHOTS * enemy_grid.columns
+	# Two halves: shots headed for the boss's line or not aiming, and shots flying away from the
+	# boss while aiming is on (WeaponSim.Key.AWAY).
+	var volley_cells := 2 * registry.units.size() * MAX_SHOTS * enemy_grid.columns
 	volley_stamp.resize(volley_cells)
 	volley_shots.resize(volley_cells)
 	volley_last.resize(volley_cells)

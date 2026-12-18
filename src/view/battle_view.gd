@@ -49,6 +49,7 @@ var _squad_flash_left: float = 0.0
 var _last_shots: int = 0
 ## Depth of the formation behind its front row, kept from the last frame for the gate ring.
 var _squad_rear: float = 0.0
+var _squad_aim := SquadAim.new()
 
 @onready var _camera: BattleCamera = $Camera3D
 @onready var _lane: MeshInstance3D = $Lane
@@ -56,8 +57,9 @@ var _squad_rear: float = 0.0
 
 func _ready() -> void:
 	_soldiers = _add_renderer(
-		_box(0.4, 0.9, 0.4), Color(0.2, 0.55, 0.95), SoldierStore.CAPACITY, 0.45, false
+		SoldierMesh.build(), Color(0.2, 0.55, 0.95), SoldierStore.CAPACITY, 0.45, false
 	)
+	_soldiers.set_vertex_shade(true)
 	_enemies = _add_renderer(
 		_capsule(0.35, 1.2), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
 	)
@@ -108,6 +110,7 @@ func bind(world: SimWorld) -> void:
 	_squad_flash_left = 0.0
 	_hitstop_left = 0.0
 	_numbers.clear()
+	_squad_aim.reset()
 	_boss_fx.bind(world)
 	_camera.reset()
 	_gates.remember(world)
@@ -122,6 +125,7 @@ func render(alpha: float) -> void:
 	var w := _world
 	var n := w.soldier_count
 	_boss_fx.apply(_squad_flash, _squad_scale, w.soldier_ident)
+	_soldiers.drifts = _squad_aim.update(w, get_process_delta_time())
 	_soldiers.draw(
 		n,
 		w.soldier_x,
@@ -138,6 +142,7 @@ func render(alpha: float) -> void:
 	_update_flash(w, n)
 	_enemies.draw(n, w.enemy_x, w.enemy_z, w.enemy_prev_x, w.enemy_prev_z, alpha, _flash)
 	n = w.projectile_count
+	_projectiles.drifts = w.projectile_drift
 	_projectiles.draw(
 		n,
 		w.projectile_x,
@@ -218,7 +223,7 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_vfx.hit(x, z)
 			_numbers.add_hit(x, z, events.value[i])
 		SimEventBuffer.Kind.SHOT_FIRED:
-			_vfx.muzzle(x, z)
+			_vfx.muzzle(x, z, events.value[i])
 		SimEventBuffer.Kind.GATE_PASSED:
 			_gate_passed(x, z, events.value[i], events.ival[i])
 		SimEventBuffer.Kind.GATE_GREW:

@@ -9,6 +9,8 @@ extends Node3D
 const MUZZLE_CAPACITY := 256
 const MUZZLE_PER_FRAME := 48
 const MUZZLE_LIFE := 0.08
+## Height of a soldier's centre (BattleView's soldier renderer), the origin of BARREL_AT.
+const MUZZLE_HEIGHT := 0.45
 const SPARK_CAPACITY := 384
 const SPARK_HITS_PER_FRAME := 12
 const SPARKS_PER_HIT := 2
@@ -91,12 +93,19 @@ func _ready() -> void:
 
 
 ## Pass the soldier's position; the flash sits at the muzzle, in front of the body.
-func muzzle(x: float, z: float) -> void:
+## A flash at the barrel tip of a soldier at (x, z) whose shot leaves along (drift, -1) (P4-A3:
+## turned like the soldier's body, see SoldierMesh and SquadAim).
+func muzzle(x: float, z: float, drift: float = 0.0) -> void:
 	if _muzzles_this_frame >= MUZZLE_PER_FRAME:
 		return
 	_muzzles_this_frame += 1
-	var pos := Vector3(x, 0.85, z - 0.45)
-	_muzzle.spawn(pos, Vector3.ZERO, MUZZLE_LIFE, Vector2(0.42, 0.42), 0.25, MUZZLE_COLOR)
+	var c := 1.0 / sqrt(1.0 + drift * drift)
+	var sn := -drift * c
+	var tip := SoldierMesh.BARREL_AT + Vector3(0.0, 0.0, -SoldierMesh.BARREL.z * 0.5 - 0.1)
+	var pos := Vector3(
+		x + tip.x * c + tip.z * sn, MUZZLE_HEIGHT + tip.y, z - tip.x * sn + tip.z * c
+	)
+	_muzzle.spawn(pos, Vector3.ZERO, MUZZLE_LIFE, Vector2(0.42, 0.42), 0.25, MUZZLE_COLOR, drift)
 
 
 func hit(x: float, z: float) -> void:

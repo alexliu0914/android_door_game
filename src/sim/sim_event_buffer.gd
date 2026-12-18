@@ -42,7 +42,8 @@ var z := PackedFloat32Array()
 ## ENEMY_HIT: damage dealt. SOLDIERS_ADDED: how many landed on the field (none
 ## to the reserve; no event when all went there). SOLDIER_LANDED (one per newcomer on the field,
 ## x and z where it stands): unused.
-## GATE_PASSED: the applied value. GATE_GREW: the new value. SHOT_FIRED: 1 (one soldier's volley).
+## GATE_PASSED: the applied value. GATE_GREW: the new value. SHOT_FIRED (one soldier's volley): the
+## boss-fight aim as a drift, 0 when straight (BossAim, P4-A3).
 ## OBJECT_HIT (a bullet hit a seal, crate or the boss; x, z where): damage. SEAL_BROKEN: the gate's
 ## value. CRATE_BROKEN: the reward amount. BOSS_TELEGRAPH (x = where the charge will run): warning
 ## seconds. BOSS_CHARGE_HIT (x = the charge's line): soldiers knocked out. EXPLOSION: blast

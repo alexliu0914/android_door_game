@@ -41,6 +41,13 @@
 				"enemy_hp_scale": { "type": "number", "min": 0.1, "max": 1000 }
 			}
 		},
+		"boss_aim": {
+			"type": "object",
+			"fields": {
+				"max_deg": { "type": "number", "min": 0, "max": 45 },
+				"boss_hp_mult": { "type": "number", "min": 0.5, "max": 3 }
+			}
+		},
 		"combo": {
 			"type": "object",
 			"fields": {

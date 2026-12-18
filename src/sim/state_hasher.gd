@@ -115,6 +115,7 @@ static func _boss_floats(s: SimState) -> PackedFloat64Array:
 			s.boss_track_off,
 			s.boss_retarget,
 			s.boss_warn_squad_x,
+			s.boss_debug_aim,
 		]
 	)
 

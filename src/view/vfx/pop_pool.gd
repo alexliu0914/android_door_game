@@ -26,6 +26,9 @@ var _size_xz := PackedFloat32Array()
 var _size_y := PackedFloat32Array()
 var _end_scale := PackedFloat32Array()
 var _color := PackedColorArray()
+## Per slot, the turn about the vertical (P4-A3): cos and sin of -atan(drift).
+var _cos := PackedFloat32Array()
+var _sin := PackedFloat32Array()
 
 
 func setup(mesh_resource: Mesh, material: Material, capacity: int, gravity: float) -> void:
@@ -43,7 +46,7 @@ func setup(mesh_resource: Mesh, material: Material, capacity: int, gravity: floa
 	_buffer.resize(capacity * STRIDE)
 	for array: Variant in [_pos_x, _pos_y, _pos_z, _vel_x, _vel_y, _vel_z, _age, _life]:
 		array.resize(capacity)
-	for array: Variant in [_size_xz, _size_y, _end_scale]:
+	for array: Variant in [_size_xz, _size_y, _end_scale, _cos, _sin]:
 		array.resize(capacity)
 	_color.resize(capacity)
 	# Every slot starts spent: age past life.
@@ -58,9 +61,16 @@ func live_count() -> int:
 
 
 ## size is (width, height) in metres; end_scale is the scale factor reached at the end of life
-## (0 shrinks away, above 1 grows). The colour's alpha fades out over the lifetime.
+## (0 shrinks away, above 1 grows). The colour's alpha fades out over the lifetime. drift turns
+## the mesh's -z towards (drift, -1) (a muzzle flash along an aimed shot).
 func spawn(
-	pos: Vector3, vel: Vector3, life: float, size: Vector2, end_scale: float, color: Color
+	pos: Vector3,
+	vel: Vector3,
+	life: float,
+	size: Vector2,
+	end_scale: float,
+	color: Color,
+	drift: float = 0.0
 ) -> void:
 	var i := _next
 	_next = (_next + 1) % _capacity
@@ -76,6 +86,8 @@ func spawn(
 	_size_y[i] = size.y
 	_end_scale[i] = end_scale
 	_color[i] = color
+	_cos[i] = 1.0 / sqrt(1.0 + drift * drift)
+	_sin[i] = -drift * _cos[i]
 
 
 ## Advances every live effect by delta and uploads the result.
@@ -91,7 +103,9 @@ func update(delta: float) -> void:
 		if _age[i] >= _life[i]:
 			# Spent: collapse the instance once; later frames skip it.
 			buf[o] = 0.0
+			buf[o + 2] = 0.0
 			buf[o + 5] = 0.0
+			buf[o + 8] = 0.0
 			buf[o + 10] = 0.0
 			continue
 		_live += 1
@@ -108,11 +122,14 @@ func _write(i: int, o: int, delta: float) -> void:
 	_pos_y[i] = maxf(_pos_y[i] + _vel_y[i] * delta, 0.0)
 	_pos_z[i] += _vel_z[i] * delta
 	var s := lerpf(1.0, _end_scale[i], t)
-	buf[o] = _size_xz[i] * s
+	var xz := _size_xz[i] * s
+	buf[o] = xz * _cos[i]
+	buf[o + 2] = xz * _sin[i]
 	buf[o + 3] = _pos_x[i]
 	buf[o + 5] = _size_y[i] * s
 	buf[o + 7] = _pos_y[i]
-	buf[o + 10] = _size_xz[i] * s
+	buf[o + 8] = -xz * _sin[i]
+	buf[o + 10] = xz * _cos[i]
 	buf[o + 11] = _pos_z[i]
 	var c := _color[i]
 	buf[o + 12] = c.r
