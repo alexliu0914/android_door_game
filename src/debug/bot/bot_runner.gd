@@ -4,18 +4,29 @@ extends RefCounted
 ## playtest summary needs.
 
 const BOTS: PackedStringArray = ["greedy", "mediocre"]
+## Appended to a bot name ("greedy-nododge"): the same bot, but it never steps out of a warned
+## boss attack (P4-A4 control runs on the same seeds). It still keeps clear of spike traps.
+const NO_DODGE := "-nododge"
 ## Seconds at which the army's size and weapon tier are recorded (the D23 pacing targets).
 const SNAPSHOTS: PackedInt32Array = [5, 15, 30, 60]
 
 
+static func is_bot(name: String) -> bool:
+	return name.trim_suffix(NO_DODGE) in BOTS
+
+
 static func make_bot(name: String, registry: DataRegistry, run_seed: int) -> Bot:
-	match name:
+	var bot: Bot = null
+	match name.trim_suffix(NO_DODGE):
 		"greedy":
-			return GreedyBot.new(registry)
+			bot = GreedyBot.new(registry)
 		"mediocre":
-			return MediocreBot.new(registry, run_seed)
-	push_error("unknown bot %s" % name)
-	return null
+			bot = MediocreBot.new(registry, run_seed)
+		_:
+			push_error("unknown bot %s" % name)
+			return null
+	bot.dodges = not name.ends_with(NO_DODGE)
+	return bot
 
 
 ## Runs until the run ends or max_seconds pass. The result holds: bot, seed, won, ended (false

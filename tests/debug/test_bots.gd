@@ -228,6 +228,44 @@ func test_bots_step_out_of_a_warned_jump_circle() -> void:
 		assert_eq(w.soldier_total, start, "%s cleared the circle" % name)
 
 
+func test_a_no_dodge_bot_stays_in_a_warned_jump_circle() -> void:
+	# P4-A4 control: the same squad as above, but the -nododge bot ignores the warning, so the jump
+	# takes soldiers; BossStats logs the landed attack with the army's power before and after.
+	for name in BotRunner.BOTS:
+		var o := SimTestKit.boss_moves()
+		o["units.units.0.damage"] = 0
+		var w := SimTestKit.world(o, RunConfig.Mode.BATTLE, 1, 3)
+		var reg := SimTestKit.state(w).registry
+		var skip := SimInput.new()
+		skip.skip_to_boss = true
+		var stats := BossStats.new(reg)
+		w.step(skip)
+		stats.after_step(w, SimTestKit.drain(w))
+		assert_true(BotRunner.is_bot(name + BotRunner.NO_DODGE))
+		var bot := BotRunner.make_bot(name + BotRunner.NO_DODGE, reg, 1)
+		var input := SimInput.new()
+		input.boss_attack = BossAttack.Force.JUMP
+		var start := w.soldier_total
+		var events := SimEventBuffer.new()
+		var landed := false
+		for k in 1200:
+			bot.decide(w, input)
+			w.step(input)
+			events = w.drain_events(events)
+			stats.after_step(w, events)
+			landed = events.count_of(SimEventBuffer.Kind.BOSS_JUMP_LANDED) > 0
+			if landed:
+				break
+		assert_true(landed, name)
+		assert_lt(w.soldier_total, start, "%s stood in the circle" % name)
+		var r := {}
+		stats.add_to(r, w)
+		var log: Array = r.get("boss_hit_log", [])
+		assert_eq(log.size(), 1, name)
+		if log.size() == 1:
+			assert_eq(log[0][1], start - w.soldier_total, "%s: knocked as logged" % name)
+
+
 func test_boss_stats_count_each_attack_and_its_standing_still_loss() -> void:
 	var reg := DataRegistry.load_dir()
 	var r := BotRunner.play("greedy", "", 105, reg, 120.0)

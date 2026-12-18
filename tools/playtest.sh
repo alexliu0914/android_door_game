@@ -8,6 +8,7 @@
 #                          [--jobs N] [--max-seconds S] [--data DIR] [--raw]
 #   --data  play on a copy of data/ (absolute path) to try balance changes before editing data/
 #   --raw   also print every run's JSON line
+#   --bots  greedy, mediocre, or either with -nododge (never dodges warned boss attacks, P4-A4 control)
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_godot

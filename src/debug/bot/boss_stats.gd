@@ -53,6 +53,11 @@ var _alert_at := {}
 ## each took (knocked / field when warned), summed over landed smashes.
 var _smash_gap := PackedFloat32Array()
 var _share_sum := PackedFloat32Array()
+## P4-A4: per landed attack [kind, knocked, power and reserve when warned, power and reserve right
+## after it landed (the field refills from the reserve in the same step)], and the army at the end.
+var _hit_log := []
+var _snap_power: float = 0.0
+var _snap_reserve := 0
 
 
 func _init(registry: DataRegistry) -> void:
@@ -91,6 +96,7 @@ func after_step(world: SimWorld, events: SimEventBuffer) -> void:
 			_on_warning(world, warn, events.ival[e])
 		var hit := _hit_kind.find(kind)
 		if hit >= 0 and _pending == hit:
+			_log_hit(world, hit, int(events.value[e]))
 			_on_hit(hit, int(events.value[e]), events.x[e], events.z[e])
 		if kind == _cancel_kind and _pending >= 0:
 			_cancelled[_pending] += 1
@@ -122,6 +128,8 @@ func _on_warning(world: SimWorld, kind: int, phase: int) -> void:
 	_order += "CJS"[kind]
 	_snap_x = world.soldier_x
 	_snap_z = world.soldier_z
+	_snap_power = world.power
+	_snap_reserve = world.reserve_count
 	var boss := world.boss
 	match kind:
 		0:
@@ -154,6 +162,11 @@ func _on_feedback(world: SimWorld, events: SimEventBuffer, e: int) -> void:
 			_phase_at.append(snappedf(world.boss.fight_seconds, 0.01))
 	elif kind == kinds.get("BOSS_ENRAGED", -1):
 		_alert_at[str(events.ival[e])] = snappedf(world.boss.fight_seconds, 0.01)
+
+
+func _log_hit(world: SimWorld, kind: int, knocked: int) -> void:
+	var after := [roundi(world.power), world.reserve_count]
+	_hit_log.append([kind, knocked, roundi(_snap_power), _snap_reserve] + after)
 
 
 ## Soldiers the attack would have taken from the squad as it stood when warned.
@@ -219,6 +232,8 @@ func add_to(result: Dictionary, world: SimWorld) -> void:
 			"still_known": _still_known[k],
 		}
 	result["boss_attack_stats"] = attacks
+	result["boss_hit_log"] = _hit_log
+	result["boss_end_army"] = [world.soldier_count, world.reserve_count, roundi(world.power)]
 	result["boss_order"] = _order
 	result["boss_lost"] = _start_total - world.soldier_total
 	result["boss_min_gap"] = snappedf(_min_gap, 0.01) if _min_gap < INF else -1.0

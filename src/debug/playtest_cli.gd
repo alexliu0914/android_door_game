@@ -5,6 +5,7 @@ extends SceneTree
 ##
 ## Usage: godot --headless --script res://src/debug/playtest_cli.gd -- --level=level_1
 ##        [--seeds=10] [--first-seed=1] [--bots=greedy,mediocre] [--max-seconds=600]
+##        (a bot name ending in -nododge never dodges warned boss attacks, BotRunner.NO_DODGE)
 ##        [--data=<dir>]   a copy of data/ to try balance changes on (schemas stay data/schema)
 
 
@@ -41,7 +42,7 @@ func _run(registry: DataRegistry, options: Dictionary) -> int:
 	var first := int(options["first-seed"])
 	var seeds := int(options["seeds"])
 	for bot: String in (options["bots"] as String).split(","):
-		if not bot in BotRunner.BOTS:
+		if not BotRunner.is_bot(bot):
 			printerr("playtest_cli.gd: unknown bot %s" % bot)
 			return 2
 		for k in seeds:
