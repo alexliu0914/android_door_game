@@ -34,7 +34,7 @@ func render(w: SimWorld, alpha: float) -> void:
 	var seal_max := w.gate_seal_max
 	var gains := w.gate_gain
 	var max_gains := w.gate_max_gain
-	var compare := w.gate_compare_gain
+	var gold := w.gate_beats_safe
 	var capped := w.soldier_total > SoldierStore.CAPACITY
 	for i in n:
 		var seal := seal_hp[i] / seal_max[i] if seal_hp[i] > 0.0 and seal_max[i] > 0.0 else -1.0
@@ -43,7 +43,7 @@ func render(w: SimWorld, alpha: float) -> void:
 		slot.gain = gains[i]
 		slot.max_gain = max_gains[i]
 		slot.capped = capped
-		slot.beats_safe = growth[i] and not is_nan(compare[i]) and gains[i] > compare[i]
+		slot.beats_safe = gold[i] == 1
 		_slots[i].show_gate(
 			rows[i],
 			kinds[i],

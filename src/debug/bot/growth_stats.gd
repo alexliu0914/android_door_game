@@ -68,6 +68,9 @@ func before_step(world: SimWorld) -> void:
 	var level := world.gate_level
 	var progress := world.gate_progress
 	var reach := _range * (1.0 + world.range_bonus)
+	var live := world.gate_beats_safe
+	var gains := world.gate_gain
+	var compare := world.gate_compare_gain
 	for i in _pre_row.size():
 		var key := _key(_pre_row[i], _pre_x0[i])
 		if not _gates.has(key):
@@ -78,6 +81,8 @@ func before_step(world: SimWorld) -> void:
 		g["shot"] = g["shot"] or level[i] > 0 or progress[i] > 0.0
 		if _pre_z[i] > -reach and g["range_step"] < 0:
 			g["range_step"] = world.step_index
+		if levels[i] > 1:
+			_note_gold(g, live[i] == 1, gains[i] > compare[i], gains[i])
 		if levels[i] <= 1 or g["range_step"] < 0:
 			continue
 		_note(g, "pos_step", values[i] > 0.0, world)
@@ -85,6 +90,20 @@ func before_step(world: SimWorld) -> void:
 		var gain := gain_of(effects[i], values[i], _before)
 		var safe := _best_safe(i, values, effects, levels)
 		_note(g, "beat_step", not is_nan(gain) and not is_nan(safe) and gain > safe, world)
+
+
+## The gold frame this step by the live rule (D30) and by the spawn-time rule it replaced, with
+## frame counts: the last step before the pass is what the player chose by.
+static func _note_gold(g: Dictionary, live: bool, spawn: bool, gain: float) -> void:
+	var f: PackedInt32Array = g.get("frames", PackedInt32Array([0, 0, 0, 0]))
+	f[0] += 1
+	f[1] += int(live)
+	f[2] += int(spawn)
+	f[3] += int(live != spawn)
+	g["frames"] = f
+	g["gold_live"] = live
+	g["gold_spawn"] = spawn
+	g["gain_last"] = gain
 
 
 func _new_gate(world: SimWorld, i: int, value: float) -> Dictionary:
@@ -289,6 +308,11 @@ static func _gate_record(g: Dictionary) -> Dictionary:
 		"cmp_sim": g.get("cmp_sim", NAN),
 		"max_sim": g.get("max_sim", NAN),
 		"cleared": g.get("cleared", false),
+		# Frames seen, gold by the live rule, by the spawn-time rule, where they differ.
+		"gold_frames": Array(g.get("frames", PackedInt32Array())),
+		"gold_live": g.get("gold_live", false),
+		"gold_spawn": g.get("gold_spawn", false),
+		"gain_last": g.get("gain_last", NAN),
 		# The run ended (army fallen or time limit) before its row arrived (PR #6 review).
 		"unfinished": not g.has("end_step"),
 	}

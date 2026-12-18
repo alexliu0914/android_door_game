@@ -15,6 +15,8 @@ const FIRE_BAND := 1.0
 const DODGE_MARGIN := 0.3
 
 var registry: DataRegistry
+## False for the no-dodge control (BotRunner.NO_DODGE): warned boss attacks are ignored.
+var dodges := true
 
 
 func _init(p_registry: DataRegistry) -> void:
@@ -98,7 +100,7 @@ func gate_value(world: SimWorld, i: int, value: float = NAN) -> float:
 ## shows is used: its place, size, the share it may take and the time left.
 func dodge_x(world: SimWorld) -> float:
 	var boss := world.boss
-	if not boss.active:
+	if not dodges or not boss.active:
 		return NAN
 	var warned := boss.state == BossSim.State.TELEGRAPH
 	match boss.attack_kind:

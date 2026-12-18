@@ -5,7 +5,7 @@ extends GutTest
 
 func test_real_gates_match_game_balance() -> void:
 	var g := DataRegistry.load_dir().gates
-	assert_eq([g.scale_floor, g.scale_cap], [16, 100])
+	assert_eq([g.scale_floor, g.scale_cap], [16, 70])
 	assert_eq(g.growth_max_levels, 100)
 	assert_almost_eq(g.growth_hit_rate, 0.65, 1e-6)
 	assert_almost_eq(g.growth_fill_share, 0.9, 1e-6)

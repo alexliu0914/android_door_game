@@ -65,17 +65,20 @@ static func row_safe_gain(
 		if spec.is_growth() or (spec.seal_seconds > 0.0 and not with_sealed):
 			continue
 		var v := _value(s, spec, spec.start, n_eff, army)
-		var gain := NAN
-		match spec.kind:
-			GateEffect.Kind.COUNT:
-				gain = v
-			GateEffect.Kind.MULTIPLY:
-				gain = ArmyOps.multiply_gain(army.total_soldiers, v)
-			GateEffect.Kind.UNIT:
-				gain = v * s.registry.units[spec.unit].power_cost
+		var gain := comparable_gain(s, spec.kind, spec.unit, v, army.total_soldiers)
 		if gain > 0.0 and (is_nan(best) or gain > best):
 			best = gain
 	return best
+
+
+## Soldiers a gate of `kind` showing `value` gives an army of `total`, as basic soldiers: what the
+## gold frame compares, at spawn (row_safe_gain) and live (GateGold, D30). A unit gate counts its
+## units by power cost; NAN for bonuses.
+static func comparable_gain(s: SimState, kind: int, unit: int, value: float, total: int) -> float:
+	var gain := ArmyOps.soldier_gain(total, kind, value)
+	if kind == GateEffect.Kind.UNIT:
+		gain *= s.registry.units[unit].power_cost
+	return gain
 
 
 ## One gate of the row. A lone gate cannot be dodged, so its ladder never starts below zero.
