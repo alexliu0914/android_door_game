@@ -186,3 +186,7 @@ static func _check_obstacles(r: DataRegistry, errors: PackedStringArray) -> void
 		total += w
 	if (o.reward_chance > 0.0 or o.early_rows > 0) and total <= 0.0:
 		errors.append("obstacles.json: barrels.rewards: rewards need a weight above 0")
+	# An early barrel past early_weapon_max draws among the other kinds; with none it would be an
+	# empty barrel in a row that promises rewards.
+	if o.early_rows > 0 and total - o.reward_weight[CrateReward.Kind.WEAPON] <= 0.0:
+		errors.append("obstacles.json: barrels.rewards: early rows need a reward besides weapon")

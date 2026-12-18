@@ -70,6 +70,10 @@ var pending_spikes: int = 0
 var spike_lead: float = 0.0
 ## Index into battle.json's weapon_tiers (P3-14); barrels with a WEAPON reward raise it.
 var weapon_tier: int = 0
+## Weapon barrels placed so far, in any row and in the early rows (P4-A4.5): the early rows stop
+## at obstacles.early_weapon_max, and a run with none yet is offered one (weapon_offer_by).
+var weapons_offered: int = 0
+var early_weapons: int = 0
 ## The boss (BossSim, ARCHITECTURE.md 4.10): on the field from the boss fight's start until it dies.
 var boss_active: bool = false
 var boss_hp: float = 0.0
