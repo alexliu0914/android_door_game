@@ -1,0 +1,132 @@
+{
+	"generator": "tools/art/build_infantry.py",
+	"height": 0.9,
+	"waist_y": 0.27,
+	"muzzle": [
+		0.09,
+		0.4769,
+		-0.4006
+	],
+	"pivots": {
+		"torso": [
+			0.27,
+			0.0
+		],
+		"leg_l": [
+			0.29,
+			0.0
+		],
+		"leg_r": [
+			0.29,
+			0.0
+		],
+		"arms": [
+			0.475,
+			0.0
+		],
+		"head": [
+			0.52,
+			0.0
+		]
+	},
+	"palette_srgb": {
+		"helmet": "#2463E8",
+		"helmet_light": "#438BFF",
+		"stripe": "#F4F7FF",
+		"uniform": "#2055BC",
+		"trousers": "#173D91",
+		"skin": "#FFBC85",
+		"eye": "#151923",
+		"pack": "#D99A42",
+		"strap": "#925D2C",
+		"boot": "#68412C",
+		"glove": "#25334D",
+		"gun": "#303746",
+		"metal": "#B8C5D5",
+		"gold": "#F2C230"
+	},
+	"models": {
+		"lite": {
+			"triangles": 402,
+			"vertices": 602,
+			"budget": [
+				300,
+				500
+			],
+			"in_budget": true,
+			"bounds_min": [
+				-0.205,
+				0.0,
+				-0.3834
+			],
+			"bounds_max": [
+				0.205,
+				0.8996,
+				0.221
+			],
+			"vertices_per_part": {
+				"torso": 126,
+				"leg_l": 40,
+				"leg_r": 40,
+				"arms": 221,
+				"head": 175
+			},
+			"glb_bytes": 33404
+		},
+		"standard": {
+			"triangles": 990,
+			"vertices": 1491,
+			"budget": [
+				700,
+				1000
+			],
+			"in_budget": true,
+			"bounds_min": [
+				-0.205,
+				0.0,
+				-0.4038
+			],
+			"bounds_max": [
+				0.205,
+				0.8996,
+				0.227
+			],
+			"vertices_per_part": {
+				"torso": 562,
+				"leg_l": 108,
+				"leg_r": 108,
+				"arms": 351,
+				"head": 362
+			},
+			"glb_bytes": 79624
+		},
+		"high": {
+			"triangles": 1604,
+			"vertices": 2032,
+			"budget": [
+				1500,
+				2000
+			],
+			"in_budget": true,
+			"bounds_min": [
+				-0.205,
+				0.0,
+				-0.4043
+			],
+			"bounds_max": [
+				0.205,
+				0.905,
+				0.227
+			],
+			"vertices_per_part": {
+				"torso": 598,
+				"leg_l": 116,
+				"leg_r": 116,
+				"arms": 640,
+				"head": 562
+			},
+			"glb_bytes": 109512
+		}
+	},
+	"bpy_version": "5.3.1"
+}
