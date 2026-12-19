@@ -5,6 +5,9 @@ extends RefCounted
 ## boss_refill.rate soldiers a second until the next casualty. An emptied field gets one emergency
 ## reinforcement of up to boss_refill.rescue_max; emptied again, the run is lost even with soldiers
 ## still waiting. Nothing is saved up while waiting, with a full field or with no reserve.
+## D33: the first fully enraged charge that takes anyone ends the wait and the trickle for the
+## rest of the fight (stop()); the reinforcement is unaffected. Until then the two fed each other
+## one soldier per charge for as long as the reserve lasted.
 
 
 ## CleanupSim calls this in the boss fight after the dead of the step are gone (`deaths` of them)
@@ -14,9 +17,20 @@ static func run(s: SimState, deaths: int) -> bool:
 		_start_wait(s)
 	if s.soldiers.count == 0:
 		return _empty_field(s)
-	if deaths == 0:
+	if deaths == 0 and not s.boss_refill_stopped:
 		_trickle(s)
 	return false
+
+
+## BossAttack calls this when a charge has landed on `knocked` soldiers: one warned fully enraged
+## (boss_attack_full, locked with the warning) that took anyone ends the ordinary refill. Nobody
+## leaves the reserve.
+static func on_charge_landed(s: SimState, knocked: int) -> void:
+	if knocked <= 0 or not s.boss_attack_full:
+		return
+	s.boss_refill_stopped = true
+	s.boss_refill_wait = 0
+	s.boss_refill_credit = 0.0
 
 
 static func wait_steps(s: SimState) -> int:
@@ -24,6 +38,8 @@ static func wait_steps(s: SimState) -> int:
 
 
 static func _start_wait(s: SimState) -> void:
+	if s.boss_refill_stopped:
+		return
 	s.boss_refill_wait = wait_steps(s)
 	s.boss_refill_credit = 0.0
 

@@ -139,6 +139,11 @@ var boss_refill_credit: float = 0.0
 ## The fight's one emergency reinforcement: whether it was spent and how many it sent.
 var boss_rescue_used: bool = false
 var boss_rescue_size: int = 0
+## D33: the first fully enraged charge that took anyone ended the ordinary refill for this fight
+## (the reinforcement stays). boss_attack_full is locked with the warning like the rest of the
+## attack: whether the boss was fully enraged when it warned the charge under way.
+var boss_refill_stopped: bool = false
+var boss_attack_full: bool = false
 ## The run was lost with soldiers still in the reserve: the field emptied after the reinforcement.
 var front_wiped: bool = false
 ## Debug commands copied from SimInput every step: a forced BossAttack.Force and a boss that

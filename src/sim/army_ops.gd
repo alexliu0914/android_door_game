@@ -205,6 +205,7 @@ static func debug_set(s: SimState, field: int, reserve: int) -> void:
 	s.boss_refill_credit = 0.0
 	s.boss_rescue_used = false
 	s.boss_rescue_size = 0
+	s.boss_refill_stopped = false
 
 
 ## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the

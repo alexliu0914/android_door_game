@@ -73,7 +73,14 @@ static func _ints(s: SimState) -> PackedInt64Array:
 ## The boss-fight refill and the one emergency reinforcement (P4-A5, BossRefill).
 static func _refill_ints(s: SimState) -> PackedInt64Array:
 	return PackedInt64Array(
-		[s.boss_refill_wait, int(s.boss_rescue_used), s.boss_rescue_size, int(s.front_wiped)]
+		[
+			s.boss_refill_wait,
+			int(s.boss_rescue_used),
+			s.boss_rescue_size,
+			int(s.front_wiped),
+			int(s.boss_refill_stopped),
+			int(s.boss_attack_full),
+		]
 	)
 
 

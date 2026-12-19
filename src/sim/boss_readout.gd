@@ -11,7 +11,12 @@ var refilling: bool:
 	get:
 		var s := _state
 		var room := s.soldiers.count < SoldierStore.CAPACITY and s.soldiers.count > 0
-		return s.boss_active and s.boss_refill_wait == 0 and room and ArmyOps.reserve_total(s) > 0
+		var open := s.boss_active and not s.boss_refill_stopped and s.boss_refill_wait == 0
+		return open and room and ArmyOps.reserve_total(s) > 0
+## D33: the ordinary refill ended for this fight (a fully enraged charge took someone).
+var refill_stopped: bool:
+	get:
+		return _state.boss_refill_stopped
 var refill_rate: float:
 	get:
 		return _state.battle.boss_refill_rate

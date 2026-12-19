@@ -42,6 +42,7 @@ static func spawn(s: SimState) -> void:
 	s.boss_warn_squad_x = 0.0
 	s.boss_smash_ready = false
 	s.boss_alerts = 0
+	s.boss_attack_full = false
 	BossMotion.start(s, def)
 	s.events.push(SimEventBuffer.Kind.BOSS_SPAWNED, s.boss_x, s.boss_z, s.boss_max_hp, 0)
 

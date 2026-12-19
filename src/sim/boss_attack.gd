@@ -75,6 +75,7 @@ static func _warn(s: SimState, def: BossDef, kind: int, front: float) -> void:
 	var phase := s.boss_phase
 	s.boss_attack_kind = kind
 	s.boss_attack_phase = phase
+	s.boss_attack_full = kind == Kind.CHARGE and def.fully_enraged(s.boss_time)
 	s.boss_attacks += 1
 	s.boss_vx = 0.0
 	s.boss_state = STATE.TELEGRAPH
@@ -151,6 +152,7 @@ static func _charge(s: SimState, def: BossDef) -> void:
 	s.boss_z += def.charge_speed[s.boss_attack_phase] * SimState.DT
 	if front_before < 0.0 and s.boss_z + def.depth * 0.5 >= 0.0:
 		var knocked := _land(s)
+		BossRefill.on_charge_landed(s, knocked)
 		s.events.push(
 			SimEventBuffer.Kind.BOSS_CHARGE_HIT, s.boss_target_x, 0.0, knocked, s.boss_attack_phase
 		)
