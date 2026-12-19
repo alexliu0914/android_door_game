@@ -17,6 +17,8 @@ const SMASH_HIT := Vector2(110.0, 1.0)
 ## The boss changed phase (GAME_DESIGN.md 10: a big buzz) or died.
 const BOSS_PHASE := Vector2(220.0, 1.0)
 const BOSS_DEFEATED := Vector2(320.0, 1.0)
+## The emergency reinforcement arrived (P4-A5): two thirds of a phase change, not a hit.
+const RESCUE := Vector2(150.0, 0.8)
 
 ## Set by the app from GameSettings.vibration.
 static var enabled: bool = true

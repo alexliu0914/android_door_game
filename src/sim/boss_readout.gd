@@ -2,6 +2,39 @@ class_name BossReadout
 extends RefCounted
 ## Read-only view of the boss (SimWorld.boss). Getters only.
 
+## P4-A5 (BossRefill, ARCHITECTURE.md 4.18). Seconds the reserve still waits after the last
+## casualty, whether it is trickling in now, and how many soldiers a second that is.
+var refill_wait_left: float:
+	get:
+		return _state.boss_refill_wait * SimState.DT
+var refilling: bool:
+	get:
+		var s := _state
+		var room := s.soldiers.count < SoldierStore.CAPACITY and s.soldiers.count > 0
+		var open := s.boss_active and not s.boss_refill_stopped and s.boss_refill_wait == 0
+		return open and room and ArmyOps.reserve_total(s) > 0
+## D33: the ordinary refill ended for this fight (a fully enraged charge took someone).
+var refill_stopped: bool:
+	get:
+		return _state.boss_refill_stopped
+var refill_rate: float:
+	get:
+		return _state.battle.boss_refill_rate
+## The fight's one emergency reinforcement: spent or not, how many it sent and the most it sends.
+var rescue_used: bool:
+	get:
+		return _state.boss_rescue_used
+var rescue_size: int:
+	get:
+		return _state.boss_rescue_size
+var rescue_max: int:
+	get:
+		return _state.battle.boss_rescue_max
+## The run was lost with soldiers still in the reserve: the field emptied after the reinforcement.
+var front_wiped: bool:
+	get:
+		return _state.front_wiped
+
 ## On the field: from the boss fight's start until it dies.
 var active: bool:
 	get:

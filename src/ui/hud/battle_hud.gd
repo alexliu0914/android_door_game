@@ -2,15 +2,20 @@ class_name BattleHud
 extends CanvasLayer
 ## In-battle HUD (GAME_DESIGN.md 11): the level's progress bar, or the boss's health bar during
 ## the boss fight, soldier count with reserve, power, bonuses, crate boosts, combo, kills, the
-## boss fight's notices (BossNotices, P4-A2), and the stress switch.
+## boss fight's notices (BossNotices, P4-A2), the boss fight's reserve line (P4-A5: waiting or
+## refilling, and whether the emergency reinforcement is still to come), and the stress switch.
 ## The switch exists in release builds too, because performance is measured on release builds
 ## (DECISIONS.md D16, D17) where the debug menu is absent.
 
 signal stress_toggled
 
+const RESERVE_CALM := Color(0.75, 0.95, 0.8)
+const RESERVE_DANGER := Color(1.0, 0.5, 0.4)
+
 var _world: SimWorld
 var _monitor: PerfMonitor
 var _status: Label
+var _reserve: Label
 var _power: Label
 var _bonus: Label
 var _stress_button: Button
@@ -47,6 +52,9 @@ func _ready() -> void:
 	_stress_button = UiKit.button("壓力測試", 32)
 	_stress_button.pressed.connect(func() -> void: stress_toggled.emit())
 	top.add_child(_stress_button)
+	_reserve = UiKit.label("", 34)
+	_reserve.visible = false
+	column.add_child(_reserve)
 	_power = UiKit.label("", 40)
 	column.add_child(_power)
 	_bonus = UiKit.label("", 34)
@@ -91,7 +99,7 @@ func refresh() -> void:
 	_combo.text = combo_text(w.combo)
 	_combo.visible = not _combo.text.is_empty()
 	_refresh_bars()
-	_notices.track_reserve(_world)
+	_refresh_reserve()
 	if _perf.visible:
 		_perf.refresh()
 
@@ -142,6 +150,61 @@ static func buff_text(spd: float, spd_left: float, atk: float, atk_left: float) 
 ## "Combo 7" from the second kill in a row on; empty otherwise (GAME_DESIGN.md 10).
 static func combo_text(combo: int) -> String:
 	return "Combo %d" % combo if combo >= 2 else ""
+
+
+## What the reserve is doing in the boss fight (BossRefill, P4-A5), in two short lines: the wait
+## or the refill, then the emergency reinforcement. `wait_left` in seconds, `rate` in soldiers a
+## second. `stopped` (D33): no wait, rate or "standing by" any more, they would promise soldiers
+## that are not coming.
+static func reserve_text(
+	reserve: int, wait_left: float, refilling: bool, rate: float, rescue_used: bool, stopped: bool
+) -> String:
+	var refill := "預備隊待命"
+	if reserve <= 0:
+		refill = "預備隊 0"
+	elif stopped:
+		refill = "正常補兵已停止"
+	elif wait_left > 0.0:
+		# Rounded up, so the last steps of the wait never read as 0.0.
+		refill = "補兵等待 %s 秒" % String.num(ceilf(wait_left * 10.0 - 1e-4) / 10.0, 1)
+	elif refilling:
+		refill = "補兵中 +%d／秒" % roundi(rate)
+	return refill + "\n" + rescue_text(reserve, rescue_used)
+
+
+## The emergency reinforcement's line: still to come, spent, or impossible without a reserve.
+static func rescue_text(reserve: int, rescue_used: bool) -> String:
+	if rescue_used:
+		return "緊急增援已用盡：再次全滅即戰敗"
+	return "緊急增援：可用" if reserve > 0 else "無預備隊：全滅即戰敗"
+
+
+## Whether the next emptied field loses the run: the reinforcement is spent or has nobody to send.
+static func last_stand(reserve: int, rescue_used: bool) -> bool:
+	return rescue_used or reserve <= 0
+
+
+func reserve_line() -> Label:
+	return _reserve
+
+
+## The reserve line shows only while the boss is on the field.
+func _refresh_reserve() -> void:
+	var boss := _world.boss
+	_reserve.visible = _world.mode == RunConfig.Mode.BATTLE and boss.active
+	if not _reserve.visible:
+		return
+	var reserve := _world.reserve_count
+	_reserve.text = reserve_text(
+		reserve,
+		boss.refill_wait_left,
+		boss.refilling,
+		boss.refill_rate,
+		boss.rescue_used,
+		boss.refill_stopped
+	)
+	var danger := last_stand(reserve, boss.rescue_used)
+	_reserve.add_theme_color_override("font_color", RESERVE_DANGER if danger else RESERVE_CALM)
 
 
 ## The boss fight swaps the level's progress bar for the boss's health bar. The stress scenario

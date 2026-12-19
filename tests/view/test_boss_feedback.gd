@@ -57,23 +57,19 @@ func test_the_boss_darkens_as_it_rages() -> void:
 	assert_eq(full, 1.0)
 
 
-func test_a_refilled_soldier_grows_back_in_place_and_only_it() -> void:
-	var w := _world(BossAttack.Force.SMASH, 99)
+func test_the_fallen_of_a_boss_attack_are_not_replaced_so_nobody_grows_back() -> void:
+	# P4-A5: the boss fight refills late and from the rear (BossRefill), not in place.
+	var w := _world(BossAttack.Force.SMASH, 299)
 	SimTestKit.state(w).reserve_by_type[0] += 50
 	var fx := BossFeedback.new()
 	add_child_autofree(fx)
-	var vfx := BattleVfx.new()
-	add_child_autofree(vfx)
-	var sfx := SfxPlayer.new()
-	add_child_autofree(sfx)
-	var cam := BattleCamera.new()
-	add_child_autofree(cam)
-	var boss := BossView.new()
-	add_child_autofree(boss)
+	var nodes: Array[Node] = [BattleVfx.new(), SfxPlayer.new(), BattleCamera.new(), BossView.new()]
+	for n in nodes:
+		add_child_autofree(n)
 	var soldiers := EntityRenderer.new()
 	add_child_autofree(soldiers)
 	soldiers.setup(BoxMesh.new(), Color.BLUE, SoldierStore.CAPACITY, 0.45, false)
-	fx.setup(vfx, sfx, cam, boss, soldiers)
+	fx.setup(nodes[0] as BattleVfx, nodes[1] as SfxPlayer, nodes[2], nodes[3] as BossView, soldiers)
 	fx.bind(w)
 	var input := _forced(BossAttack.Force.SMASH, false)
 	var knocked := 0
@@ -88,21 +84,9 @@ func test_a_refilled_soldier_grows_back_in_place_and_only_it() -> void:
 		if knocked > 0:
 			break
 	assert_gt(knocked, 0)
-	assert_eq(w.soldier_count, 100, "the reserve refilled the field")
-	assert_eq(fx.refilling_count(), knocked, "only the refilled soldiers")
-	var flash := PackedFloat32Array()
-	flash.resize(SoldierStore.CAPACITY)
-	var scales := PackedFloat32Array()
-	scales.resize(SoldierStore.CAPACITY)
-	fx.apply(flash, scales, w.soldier_ident)
-	var small := 0
-	for i in w.soldier_count:
-		if scales[i] < 1.0:
-			small += 1
-	assert_eq(small, knocked)
-	for k in 40:
-		fx.tick(1.0 / 60.0)
-	assert_eq(fx.refilling_count(), 0, "whole again within 0.65 s")
+	assert_eq(w.soldier_count, 300 - knocked, "the gap stays open")
+	assert_eq(w.reserve_count, 50)
+	assert_eq(fx.refilling_count(), 0)
 
 
 func test_notices_come_once_each_and_dodges_follow_the_event() -> void:
@@ -129,7 +113,7 @@ func test_notices_come_once_each_and_dodges_follow_the_event() -> void:
 	ev.clear()
 	ev.push(SimEventBuffer.Kind.BOSS_DODGED, 0.0, 0.0, 10.0, BossDodge.Result.PARTIAL)
 	notices.consume_events(ev)
-	assert_eq(notices.dodge.text, "成功迴避！")
+	assert_eq(notices.dodge.text, "部分閃避")
 	notices.reset()
 	ev.clear()
 	ev.push(SimEventBuffer.Kind.BOSS_PHASE_CHANGED, 0.0, 0.0, 0.0, 1)
@@ -155,3 +139,79 @@ func test_steady_fire_does_not_wash_out_the_rage_colour() -> void:
 	assert_gt(
 		(view.body.material_override as StandardMaterial3D).albedo_color.g, 0.8, "a phase flash"
 	)
+
+
+func _notices() -> BossNotices:
+	var notices := BossNotices.new()
+	add_child_autofree(notices)
+	return notices
+
+
+func _event(kind: int, value: float = 0.0, ival: int = 0) -> SimEventBuffer:
+	var ev := SimEventBuffer.new()
+	ev.push(kind, 0.0, 0.0, value, ival)
+	return ev
+
+
+## v0.1.7 phone feedback: 「成功迴避！」 stood over 46 fallen soldiers. A dodge that still lost
+## soldiers is only partial, says so, and leaves the number to the "-46" over the army.
+func test_a_dodge_that_still_lost_soldiers_reads_as_partial_without_a_number() -> void:
+	var notices := _notices()
+	notices.consume_events(_event(SimEventBuffer.Kind.BOSS_DODGED, 92.0, BossDodge.Result.PARTIAL))
+	notices._process(0.0)
+	assert_true(notices.dodge.visible)
+	assert_eq(notices.dodge.text, "部分閃避")
+	assert_false(notices.dodge.text.contains("成功"), "nothing that reads as a clean escape")
+	for digit in "0123456789":
+		assert_false(notices.dodge.text.contains(digit), "the loss is shown once, over the army")
+	var c := notices.dodge.get_theme_color("font_color")
+	assert_true(c.r > 0.9 and c.g > 0.7 and c.b < 0.6, "yellow")
+
+
+func test_a_perfect_dodge_keeps_its_words() -> void:
+	var notices := _notices()
+	notices.consume_events(_event(SimEventBuffer.Kind.BOSS_DODGED, 92.0, BossDodge.Result.PERFECT))
+	assert_eq(notices.dodge.text, "完美閃避！")
+	assert_ne(
+		notices.dodge.get_theme_color("font_color"),
+		BossNotices.DODGE_COLORS[BossDodge.Result.PARTIAL],
+		"told apart from the partial dodge by colour too"
+	)
+
+
+func test_no_dodge_event_shows_no_dodge_word() -> void:
+	# Too many lost, a lane-wide charge, a cancelled attack, the debug invincibility: the sim sends
+	# no BOSS_DODGED (tests/sim/test_boss_dodge.gd), and a landed attack alone shows no word.
+	var notices := _notices()
+	for kind: int in [
+		SimEventBuffer.Kind.BOSS_CHARGE_HIT,
+		SimEventBuffer.Kind.BOSS_JUMP_LANDED,
+		SimEventBuffer.Kind.BOSS_SMASH_LANDED,
+		SimEventBuffer.Kind.BOSS_ATTACK_CANCELLED,
+	]:
+		notices.consume_events(_event(kind, 46.0))
+	notices._process(0.0)
+	assert_false(notices.dodge.visible)
+
+
+func test_the_next_warning_takes_the_last_dodge_word_away() -> void:
+	for kind: int in [
+		SimEventBuffer.Kind.BOSS_TELEGRAPH,
+		SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH,
+		SimEventBuffer.Kind.BOSS_SMASH_TELEGRAPH,
+	]:
+		var notices := _notices()
+		notices.consume_events(
+			_event(SimEventBuffer.Kind.BOSS_DODGED, 10.0, BossDodge.Result.PERFECT)
+		)
+		notices._process(0.1)
+		assert_true(notices.dodge.visible)
+		notices.consume_events(_event(kind, 0.8))
+		notices._process(0.0)
+		assert_false(notices.dodge.visible, "it belonged to the attack before")
+
+
+func test_the_dodge_words_are_large_and_outlined() -> void:
+	var notices := _notices()
+	assert_gte(notices.dodge.get_theme_font_size("font_size"), 64)
+	assert_gte(notices.dodge.get_theme_constant("outline_size"), 14)

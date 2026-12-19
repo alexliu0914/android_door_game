@@ -36,7 +36,7 @@
 				{ "at": 35, "power": 41472 },
 				{ "at": 40, "power": 46080 }
 			],
-			"boss": { "id": "brute", "ttk": 8.75, "power_exponent": 0.6, "min_ttk": 2.5, "max_ttk": 100 }
+			"boss": { "id": "brute", "ttk": 8.75, "power_exponent": 0.85, "min_ttk": 2.5, "max_ttk": 100 }
 		}
 	]
 }

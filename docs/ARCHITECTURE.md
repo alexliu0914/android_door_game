@@ -167,7 +167,7 @@ P2 加入的子系統與改動（完整設計見 4.9）：
 | 5 | `WeaponSim` | 套用全隊加成；同一兵種、同一欄、同一步的開火超過門檻時合併成一發（P2-6） |
 | 6 | `ProjectileSim` | 成長門會擋下並吃掉子彈；命中判定改用敵人本步的移動線段（P2-3、P2-6） |
 | 7 | `GateSim`（新） | 門隨捲動前進；門排到達軍團前緣時判定穿過哪一扇並套用效果（P2-1、P2-2） |
-| 8 | `CleanupSim` | 士兵陣亡時從預備隊補上（P2-5） |
+| 8 | `CleanupSim` | 士兵陣亡時從預備隊補上（P2-5；Boss 戰中改為延遲補兵與一次緊急增援，見 4.18） |
 
 ### 4.3 實體儲存
 
@@ -365,7 +365,7 @@ HUD 的戰力依 `GAME_BALANCE.md` 第 2 節計算，只計場上士兵。
 
 **事件（新增）**：`SHOT_FIRED`（x, z, value = 1, ival = 兵種；每個開火的士兵每次齊射一個，合併與否都一樣）、`GATE_PASSED`（x, z, value = 數值, ival = 效果）、
 `GATE_GREW`（x, z, value = 新數值, ival = 效果）、`SOLDIERS_ADDED`（x, z, value = 放上場的人數, ival = 兵種；全進預備隊時不產生）、
-`SOLDIER_LANDED`（每個上場的新兵一筆，x, z = 它站的位置，ival = 兵種）。
+`SOLDIER_LANDED`（每個上場的新兵一筆，x, z = 它站的位置，ival = 兵種；P4-A5 起 `value` = 該士兵的 `SoldierStore.ident`）。
 view 用它們做槍口閃光、穿門閃光與音效、手機震動、新兵落地效果；命中火花沿用 `ENEMY_HIT`。
 
 **門排生成器 v1（`GateRowSim`，用 `GATE` 亂數串流）**
@@ -809,7 +809,11 @@ P4-A 的兩條狀態機不變，新增三個無狀態模組；狀態仍全部在
   `boss_dodgeable`（衝撞帶寬 ≥ 跑道寬時為 false，即完全狂暴的全跑道衝撞）。
 - 落地時（`BossStrike.land` 之後）判定，只有以下都成立才送出 `BOSS_DODGED`（ival = `PERFECT` 或 `PARTIAL`，value = 預估損失）：
   不是 Debug 無敵、`boss_dodgeable`、預估損失 > 0、軍團在預警後移動了至少 `dodge.min_move`（玩家沒動時，隊形自然變化不算閃避）。
-  實際 0 人為完美閃避；實際 ≤ 預估 × `dodge.partial_share` 為成功迴避。取消的攻擊不會落地，所以不判定。每次攻擊最多一次。
+  實際 0 人為完美閃避；實際 ≤ 預估 × `dodge.partial_share` 為部分閃避（`PARTIAL`；P4-A5 前畫面文字是「成功迴避！」）。取消的攻擊不會落地，所以不判定。每次攻擊最多一次。
+- 預估值的限制：預估在預警開始時用當時的場上人數與站位鎖定。P4-A5 起 Boss 戰的補兵是延遲進場，預警期間場上人數可能增加，
+  `BossStrike.cap` 跟著變大，所以實際損失偶爾會比預估多幾人（量測 996 次攻擊中 5 次，多 4～7 人）。這只影響提示的判定，不影響傷亡；公式不改。
+- 呈現（`BossNotices`）：`PERFECT` 顯示「完美閃避！」，`PARTIAL` 顯示黃色的「部分閃避」，都不含人數（實際損失由 `BossFeedback` 的「-N」顯示一次）；
+  沒有 `BOSS_DODGED` 就不顯示任何閃避文字。收到下一次攻擊的預警事件（三種 `*_TELEGRAPH`）時立刻收起閃避文字，避免被看成新攻擊的結果。
 - 只是回饋：模擬不讀回它，也沒有任何獎勵。
 
 **生命值階段與時間壓力**：
@@ -907,6 +911,71 @@ PR #8 審查的兩次修正：第一版霰彈所有彈丸共用扇形中心的�
 **Debug**：`SimWorld.lasting_power`（`ArmyOps.lasting_power`，不含木桶短時加成）供 bot 統計記錄 Boss 登場時的持久火力；
 `GrowthStats` 對每扇成長門記錄兩種規則的金框幀數與通過前一步的狀態（`gold_frames`、`gold_live`、`gold_spawn`）。
 
+### 4.18 P4-A5：Boss 戰延遲補兵與一次緊急增援（D32；完全狂暴後停止正常補兵，D33）
+
+Boss 戰（`boss_active`）以前的陣亡補位完全不變（4.9：就地替換）。Boss 戰中改為下列規則，數值在 `battle.json` 的 `boss_refill`
+（`wait` 秒、`rate` 人／秒、`rescue_max` 人），由 `BattleDef` 讀成 `boss_refill_wait`、`boss_refill_rate`、`boss_rescue_max`。
+
+**新狀態（`SimState`，全部納入 `StateHasher`；每局一個新的 `SimState`，所以重新開始、回主選單、新開一局都從初值開始）**：
+
+| 欄位 | 內容 |
+| --- | --- |
+| `boss_refill_wait` | 還要等幾步才開始補兵（整數步數；`wait` 秒換成 `roundi(wait ÷ DT)` 步） |
+| `boss_refill_credit` | 補兵累積量（人），每步加 `rate × DT`，滿 1 補 1 人 |
+| `boss_rescue_used` | 本場緊急增援是否已使用 |
+| `boss_rescue_size` | 緊急增援實際投入的人數（未使用時為 0） |
+| `front_wiped` | 這一局是因為「場上歸零、緊急增援已用盡、預備隊仍有人」而戰敗 |
+| `boss_refill_stopped` | D33：本場 Boss 戰的正常補兵已停止（緊急增援不受影響）；一旦為 true，本場不再恢復 |
+| `boss_attack_full` | D33：進行中的攻擊是否為「完全狂暴時預警、寬度不小於跑道的衝撞」。和攻擊的其他屬性一樣在預警開始時鎖定（`BossAttack._warn`），Boss 登場時清為 false |
+
+**`CleanupSim` 在 Boss 戰的順序**（`src/sim/boss_refill.gd` 的 `BossRefill`，只有靜態函式）：
+
+1. 移除血量歸零的敵人。
+2. 移除血量歸零的士兵：Boss 戰中不就地補位，只移除並標 `formation_dirty`，計算本步傷亡數。`SOLDIER_KILLED` 的 `value` 為 0。
+3. 更新最高人數；Boss 血量歸零則判 `WON` 並結束（Boss 與軍團同一步倒下仍判勝，也不觸發增援）。
+4. `BossRefill.run(s, 本步傷亡數)`：
+   - 本步有傷亡：`boss_refill_wait` 設為等待步數，`boss_refill_credit` 清為 0（`boss_refill_stopped` 時不設等待）。
+   - 場上人數為 0：
+     - 預備隊為 0：不處理，交給第 5 步原有的判負。
+     - 緊急增援已使用（或 `rescue_max` 為 0）：`front_wiped = true`，回傳「戰敗」。
+     - 否則緊急增援：從預備隊取 `min(rescue_max, 預備隊)` 人（兵種規則同下），以 `ArmyOps.add_soldiers` 上場；
+       `boss_rescue_used = true`、記下 `boss_rescue_size`、重新等待、清除累積量，發出 `BOSS_RESCUE(value = 人數)`。本步不再正常補兵。
+   - 場上有人且本步沒有傷亡，而且 `boss_refill_stopped` 為 false：正常補兵。等待步數大於 0 就減 1；否則若場上已滿（300）或預備隊為 0，累積量清為 0；
+     否則累積量加 `rate × DT`，每滿 1 就從預備隊取 1 人上場，直到場上滿或預備隊空（此時把剩餘累積量清為 0）。
+5. 第 4 步回傳戰敗，或場上與預備隊都為 0：判 `LOST`。
+
+**完全狂暴後停止正常補兵（D33）**：衝撞結算的那一步（步驟 4 的 `BossAttack._charge`，在 `BossStrike.land` 之後）呼叫
+`BossRefill.on_charge_landed(s, 擊倒人數)`。條件是「擊倒人數大於 0」且 `boss_attack_full` 為 true（預警時已完全狂暴，而且預警的寬度不小於跑道寬度）；成立時
+`boss_refill_stopped = true`，並把 `boss_refill_wait` 與 `boss_refill_credit` 清為 0。預備隊人數不變。
+
+- 判定用的是預警時鎖定的 `boss_attack_full`，不是結算當下的時間或階段：預警在完全狂暴之前開始、結算時已進入完全狂暴的衝撞不算；
+  Boss 血量低於 25%（狂暴階段）或時間狂暴還在累積（第 20～26 秒）都不會觸發。
+- 擊倒人數為 0 不觸發：沒打到人、Debug 無敵（`BossStrike.land` 回傳 0）。被取消的攻擊不會結算，所以也不觸發。跳躍與重拳不觸發。
+- 停止後的緊急增援照舊：場上歸零且預備隊有人時投入 `min(rescue_max, 預備隊)`，只有一次；增援不會讓正常補兵恢復，也不再開始等待。
+  再次歸零判負、Boss 同步死亡判勝的順序不變。
+- 這條規則取代了原本靠步數差維持的行為（完全狂暴的衝撞間隔 117～119 步短於補第一人所需的 124 步），並消除 Boss 血量高於 50% 時
+  間隔 125～127 步造成的「打掉 1 人、補進 1 人」僵持（`GAME_BALANCE.md` 19.10）。
+- 重置：每局一個新的 `SimState`；`ArmyOps.debug_set`（Debug 軍團指令）把 `boss_refill_stopped` 清回 false，之後下一次命中的完全狂暴衝撞會再停止。
+
+- 兵種：延遲補兵與緊急增援不知道是補誰的位置，所以用 `ArmyOps.take_refill(s, squad_unit)`：先取基本兵，沒有再取預備隊裡任何一種。
+  每補一人都從 `reserve_by_type` 扣一人，總兵力（場上＋預備隊）不因補兵改變；預備隊為 0 時不會生成士兵。
+- 傷亡的定義是「本步有士兵被移除」，所以成功閃避或零傷亡的攻擊不重置等待。等待期間、場上滿、預備隊空都不累積額度。
+- Boss 的攻擊在步驟 4（`BossSim`）一次結算，增援在同一步的 `CleanupSim` 才上場，所以同一次攻擊不會傷到增援的士兵；
+  增援不給無敵時間、不改 Boss 的狀態、冷卻與目標。
+- 時間點：傷亡發生在第 N 步，第 N+1 步起倒數；`wait = 2`、`rate = 15` 時，第 N+120 步倒數歸零，第 N+124 步補進第一人，之後每 4 步一人。
+- 事件：`BOSS_RESCUE`（x = `squad_x`，`value` = 投入人數）。增援與補兵上場的士兵照常有 `SOLDIERS_ADDED`、`SOLDIER_LANDED`。
+- `BossReadout` 新增唯讀：`refill_wait_left`（秒）、`refilling`、`refill_rate`、`rescue_used`、`rescue_size`、`rescue_max`、`front_wiped`、`refill_stopped`（D33；為 true 時 `refilling` 一律是 false）。
+  HUD 與戰敗畫面只讀這些與事件，不修改模擬狀態。
+- 呈現：`BattleHud` 在 Boss 戰時顯示補兵狀態與緊急增援兩行（`reserve_text`、`rescue_text` 是純函式；`refill_stopped` 時第一行是
+  「正常補兵已停止」，不再顯示等待倒數、補兵速度或「預備隊待命」）；`BossNotices` 收到 `BOSS_RESCUE`
+  顯示「緊急增援！ +N」；`BossFeedback` 收到 `BOSS_RESCUE` 送出 `Haptics.RESCUE`（遵循震動設定），並用 `SOLDIER_LANDED` 的 `value`
+  （識別碼）追蹤 Boss 戰中新到的士兵，讓它們從小長大（取代 v0.1.6 依就地補位的追蹤）；`ResultPanel` 依 `front_wiped` 顯示戰敗原因。
+- 量測：`src/debug/bot/threat_stats.gd`（`ThreatStats`）只讀 readout 與事件，替無頭試玩記錄 Boss 戰的場上最低人數、首次歸零、
+  增援時間與人數、再次歸零、低兵力秒數與 `front_wiped`（`tools/playtest.sh --raw` 的 `t_*` 欄位）。
+
+**Debug**：`SimInput.army_field`、`army_reserve`（預設 −1，不作用）：該步把軍團設成指定的場上與預備隊人數（基本兵，`ArmyOps.debug_set`，
+由 `LevelDirector.run` 處理；同時把補兵等待、累積量、緊急增援與「正常補兵已停止」清回初值，一場 Boss 戰可以連續測幾種情境），供 Debug Menu 的 Boss 戰測試情境使用。正常遊玩不會送出這兩個值，所以不影響亂數、確定性與 release 行為。
+
 ## 5. 資料層
 
 - 所有數值在 `data/*.json`。啟動時由 `DataRegistry` 一次載入，解析成具型別的定義物件
@@ -985,7 +1054,7 @@ P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `
 | 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
 | 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
 | Boss 的姿勢與地面標記（P4-A） | `src/view/boss/boss_pose.gd`、`boss_marks.gd` | `BossPose.of(readout)` 只由 readout 算出抬升、壓扁與傾斜（踏步、橫移傾斜、衝撞下壓前傾、跳躍下蹲、拋物線高度 4.5 m、恢復下沉），`BossView` 套在 `rig` 節點上。`BossMarks` 畫陰影（隨高度縮小變淡）與跳躍的圓形預警（半透明圓、亮邊、隨預警填滿的內圈；邊框與淡紅色另以 `no_depth_test` 疊在士兵之上，大型軍團站滿圓時仍看得到），只在跳躍的預警與飛行期間顯示；長條預警只在衝撞的預警期間顯示。預警的材質 `render_priority` 高於子彈。落地：`BattleVfx.shockwave` 地面環與塵土、鏡頭震動 0.55、依設定震動 |
-| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊原地補上的士兵在 0.5 秒內由縮小變暗恢復（依 `soldier_ident` 追蹤，不用索引），並有一道從軍團後方的短光痕（每幀上限 24）。位置永遠是模擬的真實位置，只改大小與明暗（`EntityRenderer.draw` 的 `scales`）；不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動；子彈命中的閃白只混 30%（換階段的大閃光仍是全白），否則持續受擊時本體一直是白色，看不出狂暴顏色。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、預備隊消耗「預備 -N」，在畫面上方三分之一，不擋預警與軍團 |
+| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊原地補上的士兵在 0.5 秒內由縮小變暗恢復（依 `soldier_ident` 追蹤，不用索引），並有一道從軍團後方的短光痕（每幀上限 24）。位置永遠是模擬的真實位置，只改大小與明暗（`EntityRenderer.draw` 的 `scales`）；不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動；子彈命中的閃白只混 30%（換階段的大閃光仍是全白），否則持續受擊時本體一直是白色，看不出狂暴顏色。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、「緊急增援！ +N」（P4-A5；P4-A2 的「預備 -N」由 HUD 的補兵狀態行取代，因為延遲補兵下它會整場跳動），在畫面上方三分之一，不擋預警與軍團 |
 | HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
 | 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
 | 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |

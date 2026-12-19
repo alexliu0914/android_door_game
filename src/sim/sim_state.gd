@@ -132,6 +132,20 @@ var boss_warn_squad_x: float = 0.0
 var boss_smash_ready: bool = false
 ## BossSim.Alert bits already announced this fight (time pressure, full enrage).
 var boss_alerts: int = 0
+## P4-A5 (ARCHITECTURE.md 4.18, BossRefill). Steps the reserve still waits after the last casualty
+## of the boss fight, and the soldiers' worth of refill gathered since (one joins per whole 1).
+var boss_refill_wait: int = 0
+var boss_refill_credit: float = 0.0
+## The fight's one emergency reinforcement: whether it was spent and how many it sent.
+var boss_rescue_used: bool = false
+var boss_rescue_size: int = 0
+## D33: the first fully enraged charge that took anyone ended the ordinary refill for this fight
+## (the reinforcement stays). boss_attack_full is locked with the warning like the rest of the
+## attack: whether the charge under way was warned fully enraged and as wide as the lane.
+var boss_refill_stopped: bool = false
+var boss_attack_full: bool = false
+## The run was lost with soldiers still in the reserve: the field emptied after the reinforcement.
+var front_wiped: bool = false
 ## Debug commands copied from SimInput every step: a forced BossAttack.Force and a boss that
 ## stays where it is between attacks.
 var boss_debug_attack: int = 0

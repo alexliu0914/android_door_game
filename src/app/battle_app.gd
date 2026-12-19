@@ -34,6 +34,8 @@ var _queued_gate_row: bool = false
 var _queued_boss: bool = false
 var _queued_phase: int = -1
 var _queued_time: float = -1.0
+## Debug Menu (P4-A5): the army to set this step, [field, reserve]; x < 0 for none.
+var _queued_army := Vector2i(-1, -1)
 
 @onready var _view: BattleView = $BattleView
 @onready var _input: InputAdapter = $InputAdapter
@@ -67,6 +69,7 @@ func _ready() -> void:
 		_debug.boss_aim_selected.connect(func(deg: float) -> void: boss_aim_deg = deg)
 		_debug.boss_phase_requested.connect(func(p: int) -> void: _queued_phase = p)
 		_debug.boss_time_requested.connect(_queue_boss_time)
+		_debug.army_requested.connect(func(f: int, r: int) -> void: _queued_army = Vector2i(f, r))
 		_debug.stress_toggled.connect(_toggle_stress)
 	get_viewport().size_changed.connect(_update_drag_scale)
 	settings.changed.connect(_apply_settings)
@@ -89,6 +92,7 @@ func start_run(mode: RunConfig.Mode) -> void:
 	_queued_boss = false
 	_queued_phase = -1
 	_queued_time = -1.0
+	_queued_army = Vector2i(-1, -1)
 	_events.clear()
 	_perf.reset()
 
@@ -113,6 +117,9 @@ func _process(delta: float) -> void:
 		_sim_input.boss_aim_deg = boss_aim_deg
 		_sim_input.boss_phase_to = _queued_phase
 		_sim_input.boss_time_to = _queued_time
+		_sim_input.army_field = _queued_army.x
+		_sim_input.army_reserve = _queued_army.y
+		_queued_army = Vector2i(-1, -1)
 		_queued_phase = -1
 		_queued_time = -1.0
 		_queued_spawns = 0

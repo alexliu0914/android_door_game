@@ -18,6 +18,8 @@ signal boss_phase_requested(phase: int)
 signal boss_time_requested(full: bool)
 ## P4-A3: the boss-fight aim limit in degrees, -1 for battle.json's.
 signal boss_aim_selected(deg: float)
+## P4-A5: the army becomes exactly this many on the field and in the reserve.
+signal army_requested(field: int, reserve: int)
 signal stress_toggled
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
@@ -30,6 +32,12 @@ const BOSS_PHASES: PackedStringArray = ["→ 激怒", "→ 狂暴"]
 const BOSS_TIMES: PackedStringArray = ["→ 時間壓力", "→ 極限狂暴"]
 ## Aim limit buttons (P4-A3): -1 is battle.json's value.
 const BOSS_AIMS: Array[float] = [-1.0, 0.0, 15.0, 20.0, 30.0]
+
+## Boss-fight armies (P4-A5), [field, reserve]: watch the delayed refill; an emptied field with a
+## reserve of 90 or more, of less than 90, and with none.
+const ARMIES: Array[Vector2i] = [
+	Vector2i(300, 300), Vector2i(300, 40), Vector2i(300, 0), Vector2i(30, 300)
+]
 
 var _touches := {}
 var _panel: PanelContainer
@@ -118,9 +126,7 @@ func _build() -> void:
 	var boss := UiKit.button("跳到 Boss", 32)
 	boss.pressed.connect(func() -> void: boss_requested.emit())
 	box.add_child(boss)
-	box.add_child(_row(range(BOSS_ATTACKS.size()).map(_boss_attack_button)))
-	box.add_child(_row(range(BOSS_PHASES.size()).map(_boss_phase_button)))
-	box.add_child(_row(range(BOSS_TIMES.size()).map(_boss_time_button)))
+	_add_boss_rows(box)
 	_aim_label = UiKit.label("", 28)
 	box.add_child(_aim_label)
 	box.add_child(_row(BOSS_AIMS.map(_boss_aim_button)))
@@ -134,6 +140,15 @@ func _build() -> void:
 	var stress := UiKit.button("切換壓力測試場景", 32)
 	stress.pressed.connect(func() -> void: stress_toggled.emit())
 	box.add_child(stress)
+
+
+## The boss's attacks, phases and clock, and the armies to meet it with (P4-A5).
+func _add_boss_rows(box: VBoxContainer) -> void:
+	box.add_child(_row(range(BOSS_ATTACKS.size()).map(_boss_attack_button)))
+	box.add_child(_row(range(BOSS_PHASES.size()).map(_boss_phase_button)))
+	box.add_child(_row(range(BOSS_TIMES.size()).map(_boss_time_button)))
+	box.add_child(UiKit.label("軍團：場上＋預備（歸零測試再按「→ 極限狂暴」）", 28))
+	box.add_child(_row(ARMIES.map(_army_button)))
 
 
 func _row(buttons: Array) -> HBoxContainer:
@@ -159,6 +174,12 @@ func _spawn_button(count: int) -> Button:
 func _boss_attack_button(force: int) -> Button:
 	var b := UiKit.button(BOSS_ATTACKS[force], 28)
 	b.pressed.connect(func() -> void: boss_attack_selected.emit(force))
+	return b
+
+
+func _army_button(army: Vector2i) -> Button:
+	var b := UiKit.button("%d＋%d" % [army.x, army.y], 28)
+	b.pressed.connect(func() -> void: army_requested.emit(army.x, army.y))
 	return b
 
 

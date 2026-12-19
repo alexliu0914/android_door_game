@@ -48,6 +48,14 @@
 				"boss_hp_mult": { "type": "number", "min": 0.5, "max": 3 }
 			}
 		},
+		"boss_refill": {
+			"type": "object",
+			"fields": {
+				"wait": { "type": "number", "min": 0, "max": 30 },
+				"rate": { "type": "number", "min": 0.1, "max": 300 },
+				"rescue_max": { "type": "int", "min": 0, "max": 300 }
+			}
+		},
 		"combo": {
 			"type": "object",
 			"fields": {

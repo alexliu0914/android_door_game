@@ -234,6 +234,7 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_sfx.soldiers_landed()
 		SimEventBuffer.Kind.SOLDIER_LANDED:
 			_vfx.soldier_landed(x, z)
+			_boss_fx.arrived(x, z, int(events.value[i]))
 		_:
 			_on_object_event(events.kind[i], x, z, events.value[i], events.ival[i])
 

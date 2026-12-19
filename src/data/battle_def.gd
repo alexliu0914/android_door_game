@@ -1,7 +1,8 @@
 class_name BattleDef
 extends RefCounted
 ## data/battle.json: the lane, the starting squad, volley merging, the stress scenario, the boss
-## aim and the combo window. Waves come from levels.json (LevelDef). Ids are already indices.
+## aim, the boss-fight refill and the combo window. Waves come from levels.json (LevelDef). Ids
+## are already indices.
 
 const SHAPE_ROWS := 0
 const SHAPE_CIRCLE := 1
@@ -44,6 +45,12 @@ var stress_enemy_hp_scale: float
 ## makes up for the extra hits.
 var boss_aim_max_deg: float
 var boss_hp_mult: float
+## P4-A5 (D32, ARCHITECTURE.md 4.18): during the boss fight the reserve refills the field only
+## after this many seconds without a casualty, then at this many soldiers a second; and the most
+## soldiers the one emergency reinforcement of a fight sends to an emptied field.
+var boss_refill_wait: float
+var boss_refill_rate: float
+var boss_rescue_max: int
 ## Seconds a combo survives without a kill (P3-6).
 var combo_window: float
 ## Weapon tiers (P3-14): per tier the damage and fire-rate multipliers and the bullets' look.
@@ -84,6 +91,10 @@ static func from_dict(d: Dictionary, unit_index: int, stress_enemy_index: int) -
 	var aim := d["boss_aim"] as Dictionary
 	def.boss_aim_max_deg = aim["max_deg"]
 	def.boss_hp_mult = aim["boss_hp_mult"]
+	var refill := d["boss_refill"] as Dictionary
+	def.boss_refill_wait = refill["wait"]
+	def.boss_refill_rate = refill["rate"]
+	def.boss_rescue_max = int(refill["rescue_max"])
 	def.combo_window = (d["combo"] as Dictionary)["window"]
 	for tier: Dictionary in d["weapon_tiers"]:
 		def.weapon_damage.append(tier["damage"])

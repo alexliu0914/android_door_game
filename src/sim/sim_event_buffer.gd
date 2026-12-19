@@ -30,6 +30,7 @@ enum Kind {
 	BOSS_SMASH_LANDED,
 	BOSS_DODGED,
 	BOSS_ENRAGED,
+	BOSS_RESCUE,
 }
 
 const CAPACITY := 4096
@@ -41,7 +42,7 @@ var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 ## ENEMY_HIT: damage dealt. SOLDIERS_ADDED: how many landed on the field (none
 ## to the reserve; no event when all went there). SOLDIER_LANDED (one per newcomer on the field,
-## x and z where it stands): unused.
+## x and z where it stands): its SoldierStore.ident, for the view to follow it (P4-A5).
 ## GATE_PASSED: the applied value. GATE_GREW: the new value. SHOT_FIRED (one soldier's volley): the
 ## boss-fight aim as a drift, 0 when straight (BossAim, P4-A3).
 ## OBJECT_HIT (a bullet hit a seal, crate or the boss; x, z where): damage. SEAL_BROKEN: the gate's
@@ -54,7 +55,8 @@ var z := PackedFloat32Array()
 ## BOSS_SMASH_LANDED (same place): soldiers knocked out. BOSS_DODGED (x = squad_x): the soldiers
 ## standing still would have cost. SOLDIER_KILLED: when the reserve refilled the place at once (the
 ## soldier is replaced where it stood), the newcomer's SoldierStore.ident (>= 1), else 0.
-## BOSS_ENRAGED (x, z = the boss): 0.
+## BOSS_ENRAGED (x, z = the boss): 0. BOSS_RESCUE (x = squad_x; P4-A5): soldiers the emergency
+## reinforcement sent to the field.
 var value := PackedFloat32Array()
 ## ENEMY_KILLED, SOLDIER_KILLED, SOLDIERS_ADDED, SOLDIER_LANDED: type_id.
 ## RUN_ENDED: final SimWorld.Phase.

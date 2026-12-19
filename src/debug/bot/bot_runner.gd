@@ -47,13 +47,14 @@ static func play(
 	var growth := GrowthStats.new(registry)
 	var aim := AimStats.new(registry)
 	var weapons := WeaponStats.new()
+	var threat := ThreatStats.new()
 	while world.step_index < limit and _running(world):
 		bot.decide(world, input)
-		stats.before_step(world)
-		growth.before_step(world)
+		for tracker: Variant in [stats, growth, threat]:
+			tracker.before_step(world)
 		world.step(input)
 		events = world.drain_events(events)
-		for tracker: Variant in [stats, boss_stats, growth, aim, weapons]:
+		for tracker: Variant in [stats, boss_stats, growth, aim, weapons, threat]:
 			tracker.after_step(world, events)
 		for t in SNAPSHOTS:
 			if world.step_index == roundi(t / SimWorld.DT):
@@ -72,16 +73,21 @@ static func play(
 		"boss_at": arrival.get("boss_at", -1.0),
 		"boss_hp_left": roundf(world.boss.hp) if world.level.boss_started else -1.0,
 	}
+	_add_army(result, arrival, army, world.weapon_tier)
+	for tracker: Variant in [stats, boss_stats, threat]:
+		tracker.add_to(result, world)
+	for tracker: Variant in [growth, aim, weapons]:
+		tracker.add_to(result)
+	return result
+
+
+## The army when the boss arrived (-1 if it never did) and at each snapshot.
+static func _add_army(result: Dictionary, arrival: Dictionary, army: Dictionary, tier: int) -> void:
 	for key in ["boss_power", "boss_lasting_power", "boss_soldiers", "boss_tier"]:
 		result[key] = arrival.get(key, -1)
 	for t in SNAPSHOTS:
 		result["soldiers_%d" % t] = army.get("soldiers_%d" % t, 0)
-		result["tier_%d" % t] = army.get("tier_%d" % t, world.weapon_tier)
-	stats.add_to(result, world)
-	boss_stats.add_to(result, world)
-	for tracker: Variant in [growth, aim, weapons]:
-		tracker.add_to(result)
-	return result
+		result["tier_%d" % t] = army.get("tier_%d" % t, tier)
 
 
 ## The army and the clock when the boss arrived.
