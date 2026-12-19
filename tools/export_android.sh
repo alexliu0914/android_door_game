@@ -16,6 +16,8 @@
 #   ANDROID_HOME         Android SDK with build-tools/ (apksigner) and platform-tools/.
 #                        When unset, the apksigner and adb on PATH are used (Ubuntu packages
 #                        `apksigner` and `adb`), for machines that cannot reach dl.google.com.
+#   EXPECTED_PACKAGE     application id the APK must carry. Default: the game's. Only
+#                        tools/art/export_prototype_apk.sh sets it, for the art prototype.
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 require_godot
@@ -125,11 +127,11 @@ fi
 manifest="$(python3 -I "$REPO_ROOT/tools/lib/apk_manifest.py" "$output")"
 echo "Manifest: $manifest" | tr -s ' \n' ' '
 echo
-python3 -I - "$manifest" <<'PY'
+python3 -I - "$manifest" "${EXPECTED_PACKAGE:-com.personal.battleevolution}" <<'PY'
 import json, sys
 m = json.loads(sys.argv[1])
 problems = []
-if m["package"] != "com.personal.battleevolution":
+if m["package"] != sys.argv[2]:
     problems.append(f"package is {m['package']}")
 # VIBRATE is the only permission (DECISIONS.md D18); INTERNET and everything else stay forbidden.
 extra = [p for p in m["permissions"] if p != "android.permission.VIBRATE"]
