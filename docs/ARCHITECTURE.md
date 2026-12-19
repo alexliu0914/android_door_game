@@ -89,11 +89,18 @@
 │   ├── sim/                    模擬層單元測試
 │   ├── data/                   資料驗證測試
 │   ├── meta/                   存檔與成長測試
+│   ├── prototypes/             原型資產與原型場景的測試
 │   └── golden/                 確定性測試的基準雜湊
+├── prototypes/                 與正式流程隔離的技術原型；正式 APK 的匯出設定排除整個目錄
+│   └── infantry/               P4-A6.0 普通步兵：GLB、原型 shader、預覽場景、截圖與效能工具
 ├── tools/                      check.sh、test.sh、playtest.sh、bench.sh…
+│   └── art/                    開發期美術工具（bpy 程序化建模、截圖、原型 APK），遊戲與 CI 不依賴
 ├── addons/gut/                 測試框架（vendored，版本固定）
-└── .github/workflows/          ci.yml、build-android.yml
+└── .github/workflows/          ci.yml、build-android.yml、art-prototype.yml
 ```
+
+`prototypes/` 的規則：不被 `scenes/`、`src/` 引用，腳本不宣告 `class_name`（不進入遊戲的全域類別表），
+可以唯讀使用 `src/` 的類別（相機、隊形座標、既有渲染器），不得修改模擬狀態。原型被採用時才搬進 `src/` 與 `assets/`。
 
 與原始企劃的差異：不再有 `scenes/soldiers/`、`scenes/enemies/` 這類「每種實體一個場景」的目錄，
 因為實體不是節點。

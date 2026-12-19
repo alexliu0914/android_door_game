@@ -114,5 +114,8 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 | 更新確定性基準（先弄懂雜湊為何改變，見 `TEST_PLAN.md` 3.3） | `tools/update_golden.sh` | P1 | 可用 |
 | 確定性測試連跑 N 個獨立行程並比對基準 | `tools/check_determinism.sh [N]`（預設 20） | P1 | 可用 |
 | 無頭 bot 試玩（greedy 與 mediocre，輸出勝率、通關時間、Boss 前戰力與人數、死亡時間；`--data <資料夾>` 可在 data/ 的副本上試數值） | `tools/playtest.sh --level <id> --seeds <n> [--first-seed N] [--bots a,b] [--jobs N] [--data 資料夾] [--raw]` | P3 | 可用 |
+| 重建普通步兵 GLB（開發期美術工具，需 `pip install -r tools/art/requirements.txt`，含 bpy；`--no-export` 只檢查幾何） | `python tools/art/build_infantry.py [--no-export]` | P4-A6.0 | 可用 |
+| 產出步兵原型的審查圖與影片（Godot 實際渲染；無顯示器時用 Xvfb，另需 ffmpeg） | `tools/art/capture_previews.sh [--no-blender] [--no-video] [輸出資料夾]` | P4-A6.0 | 可用 |
+| 匯出獨立的美術原型 APK（package `com.personal.battleevolution.artproto`，不影響正式遊戲與存檔） | `tools/art/export_prototype_apk.sh [--release] [輸出路徑]` | P4-A6.0 | 可用 |
 
 格式與 lint 需要 `pip install -r requirements-dev.txt`（gdtoolkit）。
