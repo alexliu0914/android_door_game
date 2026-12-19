@@ -154,13 +154,16 @@ static func combo_text(combo: int) -> String:
 
 ## What the reserve is doing in the boss fight (BossRefill, P4-A5), in two short lines: the wait
 ## or the refill, then the emergency reinforcement. `wait_left` in seconds, `rate` in soldiers a
-## second.
+## second. `stopped` (D33): no wait, rate or "standing by" any more, they would promise soldiers
+## that are not coming.
 static func reserve_text(
-	reserve: int, wait_left: float, refilling: bool, rate: float, rescue_used: bool
+	reserve: int, wait_left: float, refilling: bool, rate: float, rescue_used: bool, stopped: bool
 ) -> String:
 	var refill := "預備隊待命"
 	if reserve <= 0:
 		refill = "預備隊 0"
+	elif stopped:
+		refill = "正常補兵已停止"
 	elif wait_left > 0.0:
 		# Rounded up, so the last steps of the wait never read as 0.0.
 		refill = "補兵等待 %s 秒" % String.num(ceilf(wait_left * 10.0 - 1e-4) / 10.0, 1)
@@ -193,7 +196,12 @@ func _refresh_reserve() -> void:
 		return
 	var reserve := _world.reserve_count
 	_reserve.text = reserve_text(
-		reserve, boss.refill_wait_left, boss.refilling, boss.refill_rate, boss.rescue_used
+		reserve,
+		boss.refill_wait_left,
+		boss.refilling,
+		boss.refill_rate,
+		boss.rescue_used,
+		boss.refill_stopped
 	)
 	var danger := last_stand(reserve, boss.rescue_used)
 	_reserve.add_theme_color_override("font_color", RESERVE_DANGER if danger else RESERVE_CALM)

@@ -16,11 +16,45 @@ func _hud(w: SimWorld) -> BattleHud:
 
 
 func test_reserve_text_names_the_wait_the_refill_and_the_reinforcement() -> void:
-	assert_eq(BattleHud.reserve_text(200, 0.0, false, 15.0, false), "預備隊待命\n緊急增援：可用")
-	assert_eq(BattleHud.reserve_text(200, 1.26, false, 15.0, false), "補兵等待 1.3 秒\n緊急增援：可用")
-	assert_eq(BattleHud.reserve_text(200, 0.0, true, 15.0, false), "補兵中 +15／秒\n緊急增援：可用")
-	assert_eq(BattleHud.reserve_text(200, 0.0, true, 15.0, true), "補兵中 +15／秒\n緊急增援已用盡：再次全滅即戰敗")
-	assert_eq(BattleHud.reserve_text(0, 0.5, false, 15.0, false), "預備隊 0\n無預備隊：全滅即戰敗")
+	assert_eq(BattleHud.reserve_text(200, 0.0, false, 15.0, false, false), "預備隊待命\n緊急增援：可用")
+	assert_eq(BattleHud.reserve_text(200, 1.26, false, 15.0, false, false), "補兵等待 1.3 秒\n緊急增援：可用")
+	assert_eq(BattleHud.reserve_text(200, 0.0, true, 15.0, false, false), "補兵中 +15／秒\n緊急增援：可用")
+	assert_eq(
+		BattleHud.reserve_text(200, 0.0, true, 15.0, true, false), "補兵中 +15／秒\n緊急增援已用盡：再次全滅即戰敗"
+	)
+	assert_eq(BattleHud.reserve_text(0, 0.5, false, 15.0, false, false), "預備隊 0\n無預備隊：全滅即戰敗")
+
+
+func test_reserve_text_says_the_ordinary_refill_stopped_and_nothing_about_waiting() -> void:
+	var stopped := "正常補兵已停止\n"
+	assert_eq(BattleHud.reserve_text(200, 0.0, false, 15.0, false, true), stopped + "緊急增援：可用")
+	assert_eq(
+		BattleHud.reserve_text(200, 1.3, true, 15.0, true, true),
+		stopped + "緊急增援已用盡：再次全滅即戰敗",
+		"never a wait or a rate once stopped"
+	)
+	assert_eq(BattleHud.reserve_text(0, 0.0, false, 15.0, false, true), "預備隊 0\n無預備隊：全滅即戰敗")
+
+
+func test_reserve_line_follows_the_stop_and_then_the_spent_reinforcement() -> void:
+	var w := BossRefillKit.fight(300, 200, {"bosses.bosses.0.enrage.strip_width": 9.0})
+	var hud := _hud(w)
+	var input := SimInput.new()
+	input.boss_attack = BossAttack.Force.CHARGE
+	input.boss_hold = true
+	input.boss_time_to = w.boss.enrage_full_at
+	w.step(input)
+	input.clear_commands()
+	SimTestKit.run_until(w, func(x: SimWorld) -> bool: return x.boss.refill_stopped)
+	hud.refresh()
+	assert_true(w.boss.refill_stopped)
+	assert_eq(hud.reserve_line().text, "正常補兵已停止\n緊急增援：可用")
+	BossRefillKit.run(w, BossRefillKit.WAIT_STEPS + BossRefillKit.STEPS_PER_REFILL)
+	hud.refresh()
+	assert_eq(hud.reserve_line().text, "正常補兵已停止\n緊急增援：可用", "it stays that way")
+	BossRefillKit.wipe(w)
+	hud.refresh()
+	assert_eq(hud.reserve_line().text, "正常補兵已停止\n緊急增援已用盡：再次全滅即戰敗")
 
 
 func test_last_stand_is_a_spent_reinforcement_or_an_empty_reserve() -> void:
