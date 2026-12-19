@@ -1,25 +1,28 @@
 class_name BossNotices
 extends Control
 ## Short words over the boss fight (P4-A2, GAME_DESIGN.md 7, 11): 激怒！ below half health, 狂暴！
-## below a quarter, 極限狂暴！ at the full enrage, each at most once a run; 完美閃避！ or 成功迴避！
-## after a dodge (BOSS_DODGED); 緊急增援！ +90 when the emergency reinforcement comes (BOSS_RESCUE,
-## P4-A5). What the reserve is doing has its own HUD line (BattleHud.reserve_text), which replaced
-## the "預備 -32" word of P4-A2: with the delayed refill it would count up all fight. The words
-## sit in the upper third, between the boss bar and the ground warnings, never over the army. A
-## blow that crosses two thresholds comes as one phase event (BossSim.damage), so only the higher
-## word shows.
+## below a quarter, 極限狂暴！ at the full enrage, each at most once a run; 完美閃避！ (nothing lost) or
+## 部分閃避 (at most half the estimate lost; it was 成功迴避！ until the v0.1.7 phone feedback, where it
+## stood over 46 fallen soldiers) after a dodge (BOSS_DODGED). No number: the loss has its own
+## "-46" over the army (BossFeedback). The next warning takes the dodge word away, so it is
+## never read as belonging to the new attack; 緊急增援！ +90 when the emergency reinforcement comes
+## (BOSS_RESCUE, P4-A5). What the reserve is doing has its own HUD line
+## (BattleHud.reserve_text), which replaced the "預備 -32" word of P4-A2: with the delayed refill
+## it would count up all fight. The words sit in the upper third, between the boss bar and the
+## ground warnings, never over the army. A blow that crosses two thresholds comes as one phase
+## event (BossSim.damage), so only the higher word shows.
 ## Presentation only: it reads events and the world's readouts.
 
 const RAGE_WORDS := {1: "激怒！", 2: "狂暴！"}
 const FULL_WORD := "極限狂暴！"
 const RESCUE_WORD := "緊急增援！ +%d"
-const DODGE_WORDS: PackedStringArray = ["完美閃避！", "成功迴避！"]
+const DODGE_WORDS: PackedStringArray = ["完美閃避！", "部分閃避"]
 const BANNER_SECONDS := 1.6
 const DODGE_SECONDS := 0.9
 const BANNER_COLOR := Color(1.0, 0.45, 0.15)
 const FULL_COLOR := Color(1.0, 0.15, 0.1)
 const RESCUE_COLOR := Color(0.45, 1.0, 0.6)
-const DODGE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 1.0)]
+const DODGE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.25), Color(1.0, 0.74, 0.12)]
 ## Share of the screen's height the banner and the dodge word stand at.
 const BANNER_AT := 0.2
 const DODGE_AT := 0.28
@@ -67,6 +70,10 @@ func consume_events(events: SimEventBuffer) -> void:
 				dodge.text = DODGE_WORDS[result]
 				dodge.add_theme_color_override("font_color", DODGE_COLORS[result])
 				_dodge_left = DODGE_SECONDS
+			SimEventBuffer.Kind.BOSS_TELEGRAPH, SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH:
+				_dodge_left = 0.0
+			SimEventBuffer.Kind.BOSS_SMASH_TELEGRAPH:
+				_dodge_left = 0.0
 
 
 func _process(delta: float) -> void:
