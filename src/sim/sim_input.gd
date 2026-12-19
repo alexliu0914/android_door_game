@@ -23,6 +23,10 @@ var boss_aim_deg: float = -1.0
 ## move the fight's clock on to these seconds (-1: no).
 var boss_phase_to: int = -1
 var boss_time_to: float = -1.0
+## Debug command (P4-A5), for one step: the army becomes exactly this many squad units on the
+## field and in the reserve (ArmyOps.debug_set); -1 leaves it alone.
+var army_field: int = -1
+var army_reserve: int = -1
 
 
 func clear_commands() -> void:
@@ -32,3 +36,5 @@ func clear_commands() -> void:
 	skip_to_boss = false
 	boss_phase_to = -1
 	boss_time_to = -1.0
+	army_field = -1
+	army_reserve = -1

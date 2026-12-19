@@ -4,12 +4,11 @@ extends Node3D
 ## moved out of BattleView. Presentation only: it reads events and the world's readouts.
 ##
 ## A landing attack (P4-A2): the soldiers it knocked out fly back and fade where they stood (a few
-## shards each, capped), the real loss floats over the area ("-32"), and a soldier the reserve put
-## back in the same place grows back from small and dark over REFILL_SECONDS, with a short streak
-## from the back of the army: a local gap that closes. The sim already refilled them, so they
-## stand, collide and shoot where they are drawn; only their size and shade change. Without a
-## reserve nobody is put back and the formation closes up by itself. Nothing flashes the whole
-## army.
+## shards each, capped) and the real loss floats over the area ("-32"). The gap stays open: the
+## reserve arrives later (BossRefill, P4-A5), and each soldier it sends, the emergency
+## reinforcement's too, grows in from small and dark over REFILL_SECONDS with a short streak from
+## the back of the army. They already stand, collide and shoot where they are drawn; only their
+## size and shade change. Nothing flashes the whole army.
 
 ## How long a refilled soldier takes to look whole again (0.35-0.65 s asked).
 const REFILL_SECONDS := 0.5
@@ -109,7 +108,7 @@ func on_event(kind: int, x: float, z: float, value: float, ival: int) -> bool:
 		k.BOSS_DODGED:
 			_sfx.play(SfxPlayer.OneShot.DODGE)
 		k.SOLDIER_KILLED:
-			_soldier_killed(x, z, int(value))
+			_soldier_killed(x, z)
 		_:
 			return false
 	return true
@@ -133,16 +132,20 @@ func _phase_changed() -> void:
 		_camera.shake(1.0)
 
 
-## A soldier fell while the boss is on the field: shards fly back where it stood, and the soldier
-## the reserve put there (its ident `refill`, 0 for none) grows back.
-func _soldier_killed(x: float, z: float, refill: int) -> void:
+## A soldier fell while the boss is on the field: shards fly back where it stood.
+func _soldier_killed(x: float, z: float) -> void:
 	if _world == null or not _world.boss.active:
 		return
 	if _knocks < KNOCKS_PER_FRAME:
 		_knocks += 1
 		_vfx.knocked(x, z)
-	if refill > 0:
-		_pending.append(Vector3(refill, x, z))
+
+
+## A soldier (its SoldierStore.ident) took its place on the field at (x, z). In the boss fight it
+## is the reserve arriving (BossRefill, P4-A5): it grows in.
+func arrived(x: float, z: float, ident: int) -> void:
+	if _world != null and _world.boss.active and ident > 0:
+		_pending.append(Vector3(ident, x, z))
 
 
 ## The pause of a phase change, taken once.

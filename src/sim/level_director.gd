@@ -9,6 +9,8 @@ extends RefCounted
 
 static func run(s: SimState, input: SimInput) -> void:
 	s.pending_spawns += maxi(input.spawn_enemies, 0)
+	if input.army_field >= 0:
+		ArmyOps.debug_set(s, input.army_field, maxi(input.army_reserve, 0))
 	if s.config.mode == RunConfig.Mode.BATTLE and s.phase == SimWorld.Phase.RUNNING:
 		if input.skip_to_boss:
 			start_boss(s)

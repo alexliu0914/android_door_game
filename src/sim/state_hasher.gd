@@ -62,11 +62,19 @@ static func _ints(s: SimState) -> PackedInt64Array:
 			int(s.invincible),
 		]
 	)
+	ints.append_array(_refill_ints(s))
 	for n in s.reserve_by_type:
 		ints.append(n)
 	for stream in SimRng.STREAM_COUNT:
 		ints.append(s.rng.stream_state(stream))
 	return ints
+
+
+## The boss-fight refill and the one emergency reinforcement (P4-A5, BossRefill).
+static func _refill_ints(s: SimState) -> PackedInt64Array:
+	return PackedInt64Array(
+		[s.boss_refill_wait, int(s.boss_rescue_used), s.boss_rescue_size, int(s.front_wiped)]
+	)
 
 
 static func _floats(s: SimState) -> PackedFloat64Array:
@@ -118,6 +126,7 @@ static func _boss_floats(s: SimState) -> PackedFloat64Array:
 			s.boss_retarget,
 			s.boss_warn_squad_x,
 			s.boss_debug_aim,
+			s.boss_refill_credit,
 		]
 	)
 

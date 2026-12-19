@@ -57,23 +57,19 @@ func test_the_boss_darkens_as_it_rages() -> void:
 	assert_eq(full, 1.0)
 
 
-func test_a_refilled_soldier_grows_back_in_place_and_only_it() -> void:
-	var w := _world(BossAttack.Force.SMASH, 99)
+func test_the_fallen_of_a_boss_attack_are_not_replaced_so_nobody_grows_back() -> void:
+	# P4-A5: the boss fight refills late and from the rear (BossRefill), not in place.
+	var w := _world(BossAttack.Force.SMASH, 299)
 	SimTestKit.state(w).reserve_by_type[0] += 50
 	var fx := BossFeedback.new()
 	add_child_autofree(fx)
-	var vfx := BattleVfx.new()
-	add_child_autofree(vfx)
-	var sfx := SfxPlayer.new()
-	add_child_autofree(sfx)
-	var cam := BattleCamera.new()
-	add_child_autofree(cam)
-	var boss := BossView.new()
-	add_child_autofree(boss)
+	var nodes: Array[Node] = [BattleVfx.new(), SfxPlayer.new(), BattleCamera.new(), BossView.new()]
+	for n in nodes:
+		add_child_autofree(n)
 	var soldiers := EntityRenderer.new()
 	add_child_autofree(soldiers)
 	soldiers.setup(BoxMesh.new(), Color.BLUE, SoldierStore.CAPACITY, 0.45, false)
-	fx.setup(vfx, sfx, cam, boss, soldiers)
+	fx.setup(nodes[0] as BattleVfx, nodes[1] as SfxPlayer, nodes[2], nodes[3] as BossView, soldiers)
 	fx.bind(w)
 	var input := _forced(BossAttack.Force.SMASH, false)
 	var knocked := 0
@@ -88,21 +84,9 @@ func test_a_refilled_soldier_grows_back_in_place_and_only_it() -> void:
 		if knocked > 0:
 			break
 	assert_gt(knocked, 0)
-	assert_eq(w.soldier_count, 100, "the reserve refilled the field")
-	assert_eq(fx.refilling_count(), knocked, "only the refilled soldiers")
-	var flash := PackedFloat32Array()
-	flash.resize(SoldierStore.CAPACITY)
-	var scales := PackedFloat32Array()
-	scales.resize(SoldierStore.CAPACITY)
-	fx.apply(flash, scales, w.soldier_ident)
-	var small := 0
-	for i in w.soldier_count:
-		if scales[i] < 1.0:
-			small += 1
-	assert_eq(small, knocked)
-	for k in 40:
-		fx.tick(1.0 / 60.0)
-	assert_eq(fx.refilling_count(), 0, "whole again within 0.65 s")
+	assert_eq(w.soldier_count, 300 - knocked, "the gap stays open")
+	assert_eq(w.reserve_count, 50)
+	assert_eq(fx.refilling_count(), 0)
 
 
 func test_notices_come_once_each_and_dodges_follow_the_event() -> void:

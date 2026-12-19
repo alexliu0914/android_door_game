@@ -40,7 +40,7 @@ static func add_soldiers(s: SimState, type: int, n: int) -> void:
 				SimEventBuffer.Kind.SOLDIER_LANDED,
 				s.soldiers.pos_x[i],
 				s.soldiers.pos_z[i],
-				0.0,
+				float(s.soldiers.ident[i]),
 				type
 			)
 
@@ -188,6 +188,18 @@ static func atk_factor(s: SimState) -> float:
 ## Fire-rate multiplier: weapon tier times gate bonus plus crate boost.
 static func spd_factor(s: SimState) -> float:
 	return s.battle.weapon_rate[s.weapon_tier] * (1.0 + s.spd_bonus + s.buff_spd)
+
+
+## Debug (P4-A5, SimInput.army_field): the army becomes exactly `field` squad units on the field
+## (at most a full one) and `reserve` waiting, for the boss-fight test situations.
+static func debug_set(s: SimState, field: int, reserve: int) -> void:
+	while s.soldiers.count > 0:
+		s.soldiers.remove(s.soldiers.count - 1)
+	s.reserve_by_type.fill(0)
+	var on_field := mini(field, SoldierStore.CAPACITY)
+	add_soldiers(s, s.battle.squad_unit, on_field)
+	s.reserve_by_type[s.battle.squad_unit] += reserve
+	s.formation_dirty = true
 
 
 ## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the

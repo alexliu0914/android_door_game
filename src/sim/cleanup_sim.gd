@@ -1,7 +1,8 @@
 class_name CleanupSim
 extends RefCounted
 ## Step 8: removes enemies and soldiers at 0 hp with an event each, keeps the combo count and the
-## army's peak, then checks for defeat.
+## army's peak, then checks for defeat. In the boss fight the reserve no longer fills a fallen
+## soldier's place at once: BossRefill sends it later, and once to an emptied field (P4-A5).
 
 
 static func run(s: SimState) -> void:
@@ -20,6 +21,7 @@ static func run(s: SimState) -> void:
 			e.remove(i)
 		i -= 1
 	var so := s.soldiers
+	var deaths := 0
 	i = so.count - 1
 	while i >= 0:
 		if so.hp[i] <= 0.0:
@@ -30,6 +32,7 @@ static func run(s: SimState) -> void:
 			# this loop may swap it to another index.
 			var refill := _replace_or_remove(s, i)
 			s.events.push(SimEventBuffer.Kind.SOLDIER_KILLED, x, z, float(refill), type)
+			deaths += 1
 		i -= 1
 	s.peak_soldiers = maxi(s.peak_soldiers, ArmyOps.total_soldiers(s))
 	# A boss that died this step wins the run even if the army fell in the same step.
@@ -38,7 +41,8 @@ static func run(s: SimState) -> void:
 		s.phase = SimWorld.Phase.WON
 		s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.boss_x, s.boss_z, 0.0, SimWorld.Phase.WON)
 		return
-	if so.count == 0 and ArmyOps.reserve_total(s) == 0:
+	var wiped := s.boss_active and BossRefill.run(s, deaths)
+	if wiped or (so.count == 0 and ArmyOps.reserve_total(s) == 0):
 		s.phase = SimWorld.Phase.LOST
 		s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.squad_x, 0.0, 0.0, SimWorld.Phase.LOST)
 
@@ -55,7 +59,8 @@ static func _count_combo(s: SimState) -> void:
 ## the newcomer's ident (SoldierStore.ident), or 0 when no reserve filled the place.
 static func _replace_or_remove(s: SimState, i: int) -> int:
 	var so := s.soldiers
-	var type := ArmyOps.take_refill(s, so.type_id[i])
+	# The boss fight refills late and from the rear (BossRefill, P4-A5).
+	var type := -1 if s.boss_active else ArmyOps.take_refill(s, so.type_id[i])
 	if type < 0:
 		so.remove(i)
 		s.formation_dirty = true

@@ -75,6 +75,11 @@ static func boss_moves() -> Dictionary:
 	}
 
 
+## The jump of boss_moves() as the boss's own "jump" field, for tests that edit the documents.
+static func boss_moves_doc() -> Dictionary:
+	return {"jump": boss_moves()["bosses.bosses.0.jump"]}
+
+
 static func world(
 	overrides: Dictionary = {},
 	mode: int = RunConfig.Mode.BATTLE,
