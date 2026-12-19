@@ -167,7 +167,7 @@ P2 加入的子系統與改動（完整設計見 4.9）：
 | 5 | `WeaponSim` | 套用全隊加成；同一兵種、同一欄、同一步的開火超過門檻時合併成一發（P2-6） |
 | 6 | `ProjectileSim` | 成長門會擋下並吃掉子彈；命中判定改用敵人本步的移動線段（P2-3、P2-6） |
 | 7 | `GateSim`（新） | 門隨捲動前進；門排到達軍團前緣時判定穿過哪一扇並套用效果（P2-1、P2-2） |
-| 8 | `CleanupSim` | 士兵陣亡時從預備隊補上（P2-5） |
+| 8 | `CleanupSim` | 士兵陣亡時從預備隊補上（P2-5；Boss 戰中改為延遲補兵與一次緊急增援，見 4.18） |
 
 ### 4.3 實體儲存
 
@@ -906,6 +906,50 @@ PR #8 審查的兩次修正：第一版霰彈所有彈丸共用扇形中心的�
 
 **Debug**：`SimWorld.lasting_power`（`ArmyOps.lasting_power`，不含木桶短時加成）供 bot 統計記錄 Boss 登場時的持久火力；
 `GrowthStats` 對每扇成長門記錄兩種規則的金框幀數與通過前一步的狀態（`gold_frames`、`gold_live`、`gold_spawn`）。
+
+### 4.18 P4-A5：Boss 戰延遲補兵與一次緊急增援（D32）
+
+Boss 戰（`boss_active`）以前的陣亡補位完全不變（4.9：就地替換）。Boss 戰中改為下列規則，數值在 `battle.json` 的 `boss_refill`
+（`wait` 秒、`rate` 人／秒、`rescue_max` 人），由 `BattleDef` 讀成 `boss_refill_wait`、`boss_refill_rate`、`boss_rescue_max`。
+
+**新狀態（`SimState`，全部納入 `StateHasher`；每局一個新的 `SimState`，所以重新開始、回主選單、新開一局都從初值開始）**：
+
+| 欄位 | 內容 |
+| --- | --- |
+| `boss_refill_wait` | 還要等幾步才開始補兵（整數步數；`wait` 秒換成 `roundi(wait ÷ DT)` 步） |
+| `boss_refill_credit` | 補兵累積量（人），每步加 `rate × DT`，滿 1 補 1 人 |
+| `boss_rescue_used` | 本場緊急增援是否已使用 |
+| `boss_rescue_size` | 緊急增援實際投入的人數（未使用時為 0） |
+| `front_wiped` | 這一局是因為「場上歸零、緊急增援已用盡、預備隊仍有人」而戰敗 |
+
+**`CleanupSim` 在 Boss 戰的順序**（`src/sim/boss_refill.gd` 的 `BossRefill`，只有靜態函式）：
+
+1. 移除血量歸零的敵人。
+2. 移除血量歸零的士兵：Boss 戰中不就地補位，只移除並標 `formation_dirty`，計算本步傷亡數。`SOLDIER_KILLED` 的 `value` 為 0。
+3. 更新最高人數；Boss 血量歸零則判 `WON` 並結束（Boss 與軍團同一步倒下仍判勝，也不觸發增援）。
+4. `BossRefill.run(s, 本步傷亡數)`：
+   - 本步有傷亡：`boss_refill_wait` 設為等待步數，`boss_refill_credit` 清為 0。
+   - 場上人數為 0：
+     - 預備隊為 0：不處理，交給第 5 步原有的判負。
+     - 緊急增援已使用（或 `rescue_max` 為 0）：`front_wiped = true`，回傳「戰敗」。
+     - 否則緊急增援：從預備隊取 `min(rescue_max, 預備隊)` 人（兵種規則同下），以 `ArmyOps.add_soldiers` 上場；
+       `boss_rescue_used = true`、記下 `boss_rescue_size`、重新等待、清除累積量，發出 `BOSS_RESCUE(value = 人數)`。本步不再正常補兵。
+   - 場上有人且本步沒有傷亡：正常補兵。等待步數大於 0 就減 1；否則若場上已滿（300）或預備隊為 0，累積量清為 0；
+     否則累積量加 `rate × DT`，每滿 1 就從預備隊取 1 人上場，直到場上滿或預備隊空（此時把剩餘累積量清為 0）。
+5. 第 4 步回傳戰敗，或場上與預備隊都為 0：判 `LOST`。
+
+- 兵種：延遲補兵與緊急增援不知道是補誰的位置，所以用 `ArmyOps.take_refill(s, squad_unit)`：先取基本兵，沒有再取預備隊裡任何一種。
+  每補一人都從 `reserve_by_type` 扣一人，總兵力（場上＋預備隊）不因補兵改變；預備隊為 0 時不會生成士兵。
+- 傷亡的定義是「本步有士兵被移除」，所以成功閃避或零傷亡的攻擊不重置等待。等待期間、場上滿、預備隊空都不累積額度。
+- Boss 的攻擊在步驟 4（`BossSim`）一次結算，增援在同一步的 `CleanupSim` 才上場，所以同一次攻擊不會傷到增援的士兵；
+  增援不給無敵時間、不改 Boss 的狀態、冷卻與目標。
+- 時間點：傷亡發生在第 N 步，第 N+1 步起倒數；`wait = 2`、`rate = 15` 時，第 N+120 步倒數歸零，第 N+124 步補進第一人，之後每 4 步一人。
+- 事件：`BOSS_RESCUE`（x = `squad_x`，`value` = 投入人數）。增援與補兵上場的士兵照常有 `SOLDIERS_ADDED`、`SOLDIER_LANDED`。
+- `BossReadout` 新增唯讀：`refill_wait_left`（秒）、`refilling`、`refill_rate`、`rescue_used`、`rescue_size`、`rescue_max`、`front_wiped`。
+  HUD 與戰敗畫面只讀這些與事件，不修改模擬狀態。
+
+**Debug**：`SimInput.army_field`、`army_reserve`（預設 −1，不作用）：該步把軍團設成指定的場上與預備隊人數（基本兵，`ArmyOps.debug_set`，
+由 `LevelDirector.run` 處理），供 Debug Menu 的 Boss 戰測試情境使用。正常遊玩不會送出這兩個值，所以不影響亂數、確定性與 release 行為。
 
 ## 5. 資料層
 
