@@ -1,0 +1,7 @@
+# Development-time art tools only (P4-A6.0). The game, its tests and its APK need none of these.
+# bpy is Blender as a Python module; 5.3.1 is the version the committed GLBs were exported with,
+# and it needs Python 3.13.
+bpy==5.3.1
+numpy>=2.0
+scipy>=1.14
+pillow>=10.1

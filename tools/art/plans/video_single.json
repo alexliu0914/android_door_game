@@ -1,0 +1,13 @@
+[
+	{"set": {"closeup": true, "orbit": [0, 1.5, 0.6], "orbit_speed": 90, "anim": 0},
+		"call": [["set_quality", 1], ["set_count", 1]], "snap": true,
+		"clip": "single", "frames": 120},
+	{"set": {"anim": 1, "orbit_speed": 60}, "frames": 120},
+	{"set": {"anim": 2, "orbit_speed": 0, "orbit": [60, 1.5, 0.6]}, "frames": 60},
+	{"set": {"anim": 3, "orbit": [150, 1.5, 0.9]}, "frames": 75},
+	{"set": {"anim": 3, "orbit": [300, 1.5, 0.6]}, "frames": 45},
+	{"set": {"anim": 0, "orbit": [35, 1.5, 0.6]}, "frames": 15},
+	{"call": [["flash", 0.15]], "frames": 20},
+	{"call": [["flash", 0.15]], "frames": 20},
+	{"call": [["flash", 0.15]], "frames": 25}
+]
