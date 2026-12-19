@@ -453,7 +453,10 @@ PR #10（P4-A4.5）以 merge commit 合併，main 的最終 SHA：`e50b579034917
 不做：新 Boss 技能、攻擊範圍與預警、時間狂暴、超時判負、動態調整 Boss 血量、成長系統、木桶與武器、自動瞄準、Boss 前的遊戲、
 bot 決策；`BACKLOG.md` 的 P4-A5 觀察項目；P4-A6。
 
-**狀態：READY_FOR_ACCEPTANCE（2026-12-19）。** P4A5-1～P4A5-8 完成；手機驗收清單在 `docs/acceptance/P4A5.md`，尚未驗收。
+- P4A5-9 **閃避提示文字**（v0.1.7 實機回饋）：有傷亡的閃避由「成功迴避！」改為黃色的「部分閃避」，不含人數；下一次預警出現時收起上一次的提示。
+  只改呈現，判定門檻與公式不變。
+
+**狀態：READY_FOR_ACCEPTANCE（2026-12-19）。** P4A5-1～P4A5-9 完成；手機驗收清單在 `docs/acceptance/P4A5.md`，尚未驗收。
 
 自動驗證結果（bot 試玩，不代表真人；`GAME_BALANCE.md` 第 19 節）：
 
