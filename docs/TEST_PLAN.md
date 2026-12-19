@@ -149,6 +149,15 @@ P4-A4.5 的武器取得節奏（D31）：`tests/sim/test_crate_weapon_pacing.gd`
 成長門「轉正／超過安全門／打滿」依進入射程時段的統計需要模擬層內的量測探針（記錄每扇門進入射程時的級數與實際命中傷害），
 探針不在 repo 內；`GAME_BALANCE.md` 18 說明量測方式。
 
+P4-A5 的 Boss 戰補兵與緊急增援（D32）：`tests/sim/test_boss_refill.gd`（受擊後 2 秒內不補、第 120 步結束等待、之後每 4 步一人、
+邊界步不提早也不多補、再次傷亡重新計時、零傷亡的攻擊不重置、場上上限、預備隊不足、滿編／無預備隊／等待中不累積額度、兵種的補充與扣除、
+士兵總數守恆、Boss 前的補兵逐步相同）、`tests/sim/test_boss_rescue.gd`（增援最多 90、預備隊不足 90 全部投入、恰好 90、只剩 1 人、
+無預備隊直接戰敗、只觸發一次、同一步不再正常補兵、同一次攻擊不傷到增援兵、再次全滅即使有預備隊也戰敗、Boss 與軍團同步死亡判勝、
+增援後重新等待）、`tests/sim/test_boss_refill_state.gd`（新狀態進雜湊、新局與重開歸零、相同 seed 可重現、Debug 指令預設關閉且不影響未使用它的局）、
+`tests/data/test_boss_pressure_data.gd`（三階段的衝撞／跳躍／重拳傷亡上限、範圍外不受傷、血量指數、schema 邊界）、
+`tests/view/test_boss_reserve_hud.gd`（HUD 兩行文字與顏色、只在 Boss 戰顯示、「緊急增援！ +N」、震動遵循設定、戰敗原因、Debug 軍團按鈕）、
+`tests/view/test_refill_tracking.gd`（新到的士兵依識別碼長出）。
+
 ## 5. 效能基準（L4）
 
 ### 5.1 目標裝置
