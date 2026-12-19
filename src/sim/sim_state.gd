@@ -141,7 +141,7 @@ var boss_rescue_used: bool = false
 var boss_rescue_size: int = 0
 ## D33: the first fully enraged charge that took anyone ended the ordinary refill for this fight
 ## (the reinforcement stays). boss_attack_full is locked with the warning like the rest of the
-## attack: whether the boss was fully enraged when it warned the charge under way.
+## attack: whether the charge under way was warned fully enraged and as wide as the lane.
 var boss_refill_stopped: bool = false
 var boss_attack_full: bool = false
 ## The run was lost with soldiers still in the reserve: the field emptied after the reinforcement.

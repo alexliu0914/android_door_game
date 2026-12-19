@@ -75,7 +75,6 @@ static func _warn(s: SimState, def: BossDef, kind: int, front: float) -> void:
 	var phase := s.boss_phase
 	s.boss_attack_kind = kind
 	s.boss_attack_phase = phase
-	s.boss_attack_full = kind == Kind.CHARGE and def.fully_enraged(s.boss_time)
 	s.boss_attacks += 1
 	s.boss_vx = 0.0
 	s.boss_state = STATE.TELEGRAPH
@@ -99,6 +98,11 @@ static func _warn(s: SimState, def: BossDef, kind: int, front: float) -> void:
 		Kind.SMASH:
 			BossSmash.warn(s, def)
 			event = SimEventBuffer.Kind.BOSS_SMASH_TELEGRAPH
+	s.boss_attack_full = (
+		kind == Kind.CHARGE
+		and def.fully_enraged(s.boss_time)
+		and s.boss_strip >= s.battle.lane_width
+	)
 	s.boss_warn_total = s.boss_timer
 	BossDodge.on_warn(s)
 	s.events.push(event, s.boss_target_x, s.boss_target_z, s.boss_timer, phase)

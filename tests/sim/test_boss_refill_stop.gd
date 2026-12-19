@@ -9,6 +9,8 @@ const CHARGE_HIT := SimEventBuffer.Kind.BOSS_CHARGE_HIT
 const TELEGRAPH := BossSim.State.TELEGRAPH
 ## The test boss's enraged strip covers the lane; soldiers deal no damage (BossRefillKit).
 const LANE := {"bosses.bosses.0.enrage.strip_width": 9.0}
+## The same with a trickle too slow to matter, so a lone soldier stays alone until the charge.
+const LONE := {"bosses.bosses.0.enrage.strip_width": 9.0, "battle.boss_refill.rate": 0.1}
 
 
 ## A fight with the clock at `seconds`, charges only, the boss standing still.
@@ -155,7 +157,7 @@ func test_emptied_again_after_the_stop_the_run_is_lost_with_the_reserve_untouche
 	assert_eq(w.reserve_count, 210)
 
 
-func test_a_boss_that_dies_with_the_stopping_charge_or_the_last_soldier_still_wins() -> void:
+func test_a_boss_that_dies_as_the_field_empties_after_the_stop_still_wins() -> void:
 	var w := _fight(300, 300, _full_at())
 	_next_charge(w)
 	BossRefillKit.wipe(w)
@@ -204,6 +206,24 @@ func test_a_fully_enraged_charge_that_misses_everyone_does_not_stop_the_refill()
 	assert_false(w.boss.refill_stopped)
 
 
+func test_a_fully_enraged_charge_narrower_than_the_lane_does_not_stop_the_refill() -> void:
+	var w := _fight(300, 300, _full_at(), {})
+	assert_gt(_next_charge(w), 0, "it hits the army that stands still")
+	assert_false(w.boss.refill_stopped, "only the charge nobody can dodge counts")
+	assert_gt(w.boss.refill_wait_left, 0.0)
+
+
+func test_the_stopping_charge_that_empties_the_field_brings_the_ninety_and_no_wait() -> void:
+	var w := _fight(1, 300, _full_at(), LONE)
+	var knocked := _next_charge(w)
+	assert_eq(knocked, 1)
+	assert_true(w.boss.refill_stopped)
+	assert_true(w.boss.rescue_used)
+	assert_eq(w.soldier_count, 90)
+	assert_eq(w.reserve_count, 210)
+	assert_eq(w.boss.refill_wait_left, 0.0)
+
+
 func test_debug_invincibility_does_not_stop_the_refill() -> void:
 	var w := _fight(300, 300, _full_at())
 	var input := _charges()
@@ -249,13 +269,16 @@ func test_the_debug_army_command_starts_the_ordinary_refill_afresh() -> void:
 	assert_gt(w.soldier_count, 30, "the reserve trickles in again")
 
 
-func test_a_new_run_starts_with_the_refill_running() -> void:
+func test_the_next_fight_of_a_new_run_refills_again() -> void:
 	var w := _fight(300, 300, _full_at())
 	_next_charge(w)
 	assert_true(SimTestKit.state(w).boss_refill_stopped)
-	var fresh := SimTestKit.state(SimTestKit.world())
-	assert_false(fresh.boss_refill_stopped)
-	assert_false(fresh.boss_attack_full)
+	# What "play again" does: a new SimWorld (BattleApp.start_run), here taken into its boss fight.
+	var again := _fight(300, 300, 0.0)
+	assert_false(again.boss.refill_stopped)
+	assert_false(SimTestKit.state(again).boss_attack_full)
+	assert_gt(_next_charge(again), 0)
+	assert_gt(again.boss.refill_wait_left, 0.0, "the ordinary wait runs as in any new fight")
 
 
 func test_the_stop_and_the_locked_attack_are_part_of_the_state_hash() -> void:

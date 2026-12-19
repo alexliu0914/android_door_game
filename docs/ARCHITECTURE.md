@@ -922,7 +922,7 @@ Boss 戰（`boss_active`）以前的陣亡補位完全不變（4.9：就地替�
 | `boss_rescue_size` | 緊急增援實際投入的人數（未使用時為 0） |
 | `front_wiped` | 這一局是因為「場上歸零、緊急增援已用盡、預備隊仍有人」而戰敗 |
 | `boss_refill_stopped` | D33：本場 Boss 戰的正常補兵已停止（緊急增援不受影響）；一旦為 true，本場不再恢復 |
-| `boss_attack_full` | D33：進行中的攻擊是否為「完全狂暴時預警的衝撞」。和攻擊的其他屬性一樣在預警開始時鎖定（`BossAttack._warn`），Boss 登場時清為 false |
+| `boss_attack_full` | D33：進行中的攻擊是否為「完全狂暴時預警、寬度不小於跑道的衝撞」。和攻擊的其他屬性一樣在預警開始時鎖定（`BossAttack._warn`），Boss 登場時清為 false |
 
 **`CleanupSim` 在 Boss 戰的順序**（`src/sim/boss_refill.gd` 的 `BossRefill`，只有靜態函式）：
 
@@ -941,7 +941,7 @@ Boss 戰（`boss_active`）以前的陣亡補位完全不變（4.9：就地替�
 5. 第 4 步回傳戰敗，或場上與預備隊都為 0：判 `LOST`。
 
 **完全狂暴後停止正常補兵（D33）**：衝撞結算的那一步（步驟 4 的 `BossAttack._charge`，在 `BossStrike.land` 之後）呼叫
-`BossRefill.on_charge_landed(s, 擊倒人數)`。條件是「擊倒人數大於 0」且 `boss_attack_full` 為 true；成立時
+`BossRefill.on_charge_landed(s, 擊倒人數)`。條件是「擊倒人數大於 0」且 `boss_attack_full` 為 true（預警時已完全狂暴，而且預警的寬度不小於跑道寬度）；成立時
 `boss_refill_stopped = true`，並把 `boss_refill_wait` 與 `boss_refill_credit` 清為 0。預備隊人數不變。
 
 - 判定用的是預警時鎖定的 `boss_attack_full`，不是結算當下的時間或階段：預警在完全狂暴之前開始、結算時已進入完全狂暴的衝撞不算；
