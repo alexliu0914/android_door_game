@@ -107,6 +107,8 @@ func on_event(kind: int, x: float, z: float, value: float, ival: int) -> bool:
 				Haptics.vibrate(Haptics.BOSS_PHASE)
 		k.BOSS_DODGED:
 			_sfx.play(SfxPlayer.OneShot.DODGE)
+		k.BOSS_RESCUE:
+			Haptics.vibrate(Haptics.RESCUE)
 		k.SOLDIER_KILLED:
 			_soldier_killed(x, z)
 		_:

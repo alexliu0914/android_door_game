@@ -2,7 +2,8 @@ class_name ResultPanel
 extends CanvasLayer
 ## End-of-run screen for both outcomes (P3-4, GAME_DESIGN.md 11): win or defeat, kills, most
 ## soldiers, best combo, time and the run's seed (TEST_PLAN.md 7 reproduces runs from it), with
-## a button to play the same level again with a new seed and one back to the main menu.
+## the reason when the front fell with soldiers still in the reserve (P4-A5), and a button to
+## play the same level again with a new seed and one back to the main menu.
 
 signal restart_requested
 signal menu_requested
@@ -44,7 +45,8 @@ func _ready() -> void:
 ## has_menu: whether there is a main menu to go back to (battle.tscn also runs on its own).
 func show_result(world: SimWorld, has_menu: bool = true) -> void:
 	var won := world.phase == SimWorld.Phase.WON
-	_title.text = title_text(won)
+	var wiped := world.boss.front_wiped
+	_title.text = title_text(won, wiped)
 	_title.add_theme_color_override(
 		"font_color", Color(1.0, 0.85, 0.3) if won else Color(1.0, 1.0, 1.0)
 	)
@@ -56,6 +58,8 @@ func show_result(world: SimWorld, has_menu: bool = true) -> void:
 		world.step_index * SimWorld.DT,
 		world.run_seed
 	)
+	if wiped:
+		_stats.text = front_wiped_text(world.reserve_count) + "\n" + _stats.text
 	_menu.visible = has_menu
 	visible = true
 
@@ -68,8 +72,16 @@ func stats() -> String:
 	return _stats.text
 
 
-static func title_text(won: bool) -> String:
-	return "勝利" if won else "全軍覆沒"
+## `front_wiped`: lost with soldiers still waiting, so not the whole army fell.
+static func title_text(won: bool, front_wiped: bool = false) -> String:
+	if won:
+		return "勝利"
+	return "戰敗" if front_wiped else "全軍覆沒"
+
+
+## Why a run with `reserve` soldiers still waiting was lost (BossRefill, P4-A5).
+static func front_wiped_text(reserve: int) -> String:
+	return "前線軍團全滅，緊急增援已用盡\n預備隊剩餘 %d 人未能上場" % reserve
 
 
 static func result_text(

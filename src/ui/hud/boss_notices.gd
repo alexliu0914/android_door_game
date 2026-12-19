@@ -2,19 +2,22 @@ class_name BossNotices
 extends Control
 ## Short words over the boss fight (P4-A2, GAME_DESIGN.md 7, 11): 激怒！ below half health, 狂暴！
 ## below a quarter, 極限狂暴！ at the full enrage, each at most once a run; 完美閃避！ or 成功迴避！
-## after a dodge (BOSS_DODGED); and how many the reserve just spent ("預備 -32"). The words sit in
+## after a dodge (BOSS_DODGED); 緊急增援！ +90 when the emergency reinforcement comes (BOSS_RESCUE,
+## P4-A5); and how many the reserve just spent ("預備 -32"). The words sit in
 ## the upper third, between the boss bar and the ground warnings, never over the army. A blow that
 ## crosses two thresholds comes as one phase event (BossSim.damage), so only the higher word shows.
 ## Presentation only: it reads events and the world's readouts.
 
 const RAGE_WORDS := {1: "激怒！", 2: "狂暴！"}
 const FULL_WORD := "極限狂暴！"
+const RESCUE_WORD := "緊急增援！ +%d"
 const DODGE_WORDS: PackedStringArray = ["完美閃避！", "成功迴避！"]
 const BANNER_SECONDS := 1.6
 const DODGE_SECONDS := 0.9
 const RESERVE_SECONDS := 1.2
 const BANNER_COLOR := Color(1.0, 0.45, 0.15)
 const FULL_COLOR := Color(1.0, 0.15, 0.1)
+const RESCUE_COLOR := Color(0.45, 1.0, 0.6)
 const DODGE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 1.0)]
 const RESERVE_COLOR := Color(1.0, 0.4, 0.35)
 ## Share of the screen's height the banner and the dodge word stand at.
@@ -69,6 +72,8 @@ func consume_events(events: SimEventBuffer) -> void:
 			SimEventBuffer.Kind.BOSS_ENRAGED:
 				if events.ival[i] == BossSim.Alert.FULL:
 					_announce(FULL_WORD, FULL_WORD, FULL_COLOR)
+			SimEventBuffer.Kind.BOSS_RESCUE:
+				_show_banner(RESCUE_WORD % roundi(events.value[i]), RESCUE_COLOR)
 			SimEventBuffer.Kind.BOSS_DODGED:
 				var result := clampi(events.ival[i], 0, DODGE_WORDS.size() - 1)
 				dodge.text = DODGE_WORDS[result]
@@ -99,6 +104,10 @@ func _announce(key: Variant, text: String, color: Color) -> void:
 	if _shown.has(key):
 		return
 	_shown[key] = true
+	_show_banner(text, color)
+
+
+func _show_banner(text: String, color: Color) -> void:
 	banner.text = text
 	banner.add_theme_color_override("font_color", color)
 	_banner_left = BANNER_SECONDS
