@@ -100,7 +100,6 @@ func refresh() -> void:
 	_combo.visible = not _combo.text.is_empty()
 	_refresh_bars()
 	_refresh_reserve()
-	_notices.track_reserve(_world)
 	if _perf.visible:
 		_perf.refresh()
 
@@ -163,7 +162,8 @@ static func reserve_text(
 	if reserve <= 0:
 		refill = "預備隊 0"
 	elif wait_left > 0.0:
-		refill = "補兵等待 %s 秒" % String.num(wait_left, 1)
+		# Rounded up, so the last steps of the wait never read as 0.0.
+		refill = "補兵等待 %s 秒" % String.num(ceilf(wait_left * 10.0 - 1e-4) / 10.0, 1)
 	elif refilling:
 		refill = "補兵中 +%d／秒" % roundi(rate)
 	return refill + "\n" + rescue_text(reserve, rescue_used)

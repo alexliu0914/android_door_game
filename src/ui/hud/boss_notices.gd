@@ -3,9 +3,11 @@ extends Control
 ## Short words over the boss fight (P4-A2, GAME_DESIGN.md 7, 11): 激怒！ below half health, 狂暴！
 ## below a quarter, 極限狂暴！ at the full enrage, each at most once a run; 完美閃避！ or 成功迴避！
 ## after a dodge (BOSS_DODGED); 緊急增援！ +90 when the emergency reinforcement comes (BOSS_RESCUE,
-## P4-A5); and how many the reserve just spent ("預備 -32"). The words sit in
-## the upper third, between the boss bar and the ground warnings, never over the army. A blow that
-## crosses two thresholds comes as one phase event (BossSim.damage), so only the higher word shows.
+## P4-A5). What the reserve is doing has its own HUD line (BattleHud.reserve_text), which replaced
+## the "預備 -32" word of P4-A2: with the delayed refill it would count up all fight. The words
+## sit in the upper third, between the boss bar and the ground warnings, never over the army. A
+## blow that crosses two thresholds comes as one phase event (BossSim.damage), so only the higher
+## word shows.
 ## Presentation only: it reads events and the world's readouts.
 
 const RAGE_WORDS := {1: "激怒！", 2: "狂暴！"}
@@ -14,25 +16,19 @@ const RESCUE_WORD := "緊急增援！ +%d"
 const DODGE_WORDS: PackedStringArray = ["完美閃避！", "成功迴避！"]
 const BANNER_SECONDS := 1.6
 const DODGE_SECONDS := 0.9
-const RESERVE_SECONDS := 1.2
 const BANNER_COLOR := Color(1.0, 0.45, 0.15)
 const FULL_COLOR := Color(1.0, 0.15, 0.1)
 const RESCUE_COLOR := Color(0.45, 1.0, 0.6)
 const DODGE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.25), Color(0.5, 0.9, 1.0)]
-const RESERVE_COLOR := Color(1.0, 0.4, 0.35)
 ## Share of the screen's height the banner and the dodge word stand at.
 const BANNER_AT := 0.2
 const DODGE_AT := 0.28
 
 var banner: Label
 var dodge: Label
-var reserve: Label
 
 var _banner_left: float = 0.0
 var _dodge_left: float = 0.0
-var _reserve_left: float = 0.0
-var _reserve_spent: int = 0
-var _last_reserve: int = -1
 ## Words already shown this run (keys of RAGE_WORDS, and FULL_WORD).
 var _shown := {}
 
@@ -42,10 +38,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner = _word(96)
 	dodge = _word(64)
-	reserve = UiKit.label("", 40)
-	reserve.add_theme_color_override("font_color", RESERVE_COLOR)
-	reserve.visible = false
-	add_child(reserve)
 	get_viewport().size_changed.connect(_place)
 	_place()
 
@@ -54,12 +46,8 @@ func reset() -> void:
 	_shown.clear()
 	_banner_left = 0.0
 	_dodge_left = 0.0
-	_reserve_left = 0.0
-	_reserve_spent = 0
-	_last_reserve = -1
 	banner.visible = false
 	dodge.visible = false
-	reserve.visible = false
 
 
 func consume_events(events: SimEventBuffer) -> void:
@@ -81,23 +69,11 @@ func consume_events(events: SimEventBuffer) -> void:
 				_dodge_left = DODGE_SECONDS
 
 
-## Follows the reserve during the boss fight: what it just spent shows for a moment.
-func track_reserve(world: SimWorld) -> void:
-	var now := world.reserve_count
-	if world.boss.active and _last_reserve > now:
-		_reserve_spent = (_reserve_spent if _reserve_left > 0.0 else 0) + _last_reserve - now
-		_reserve_left = RESERVE_SECONDS
-		reserve.text = "預備 -%d" % _reserve_spent
-	_last_reserve = now
-
-
 func _process(delta: float) -> void:
 	_banner_left = maxf(_banner_left - delta, 0.0)
 	_dodge_left = maxf(_dodge_left - delta, 0.0)
-	_reserve_left = maxf(_reserve_left - delta, 0.0)
 	_fade(banner, _banner_left, BANNER_SECONDS)
 	_fade(dodge, _dodge_left, DODGE_SECONDS)
-	_fade(reserve, _reserve_left, RESERVE_SECONDS)
 
 
 func _announce(key: Variant, text: String, color: Color) -> void:
@@ -140,4 +116,3 @@ func _place() -> void:
 		var label: Label = pair[0]
 		label.position = Vector2(0.0, view.y * float(pair[1]))
 		label.size = Vector2(view.x, label.size.y)
-	reserve.position = Vector2(32.0, view.y * DODGE_AT + 90.0)
