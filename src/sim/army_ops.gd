@@ -191,7 +191,8 @@ static func spd_factor(s: SimState) -> float:
 
 
 ## Debug (P4-A5, SimInput.army_field): the army becomes exactly `field` squad units on the field
-## (at most a full one) and `reserve` waiting, for the boss-fight test situations.
+## (at most a full one) and `reserve` waiting, for the boss-fight test situations. The refill and
+## the reinforcement start afresh, so one fight can show several situations.
 static func debug_set(s: SimState, field: int, reserve: int) -> void:
 	while s.soldiers.count > 0:
 		s.soldiers.remove(s.soldiers.count - 1)
@@ -200,6 +201,10 @@ static func debug_set(s: SimState, field: int, reserve: int) -> void:
 	add_soldiers(s, s.battle.squad_unit, on_field)
 	s.reserve_by_type[s.battle.squad_unit] += reserve
 	s.formation_dirty = true
+	s.boss_refill_wait = 0
+	s.boss_refill_credit = 0.0
+	s.boss_rescue_used = false
+	s.boss_rescue_size = 0
 
 
 ## The type that fills a field slot freed by a dead soldier of dead_type, taken out of the

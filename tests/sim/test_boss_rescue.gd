@@ -192,3 +192,34 @@ func _find(ev: SimEventBuffer, kind: int) -> int:
 		if ev.kind[i] == kind:
 			return i
 	return -1
+
+
+## The shipped numbers end to end, with no test override: the fully enraged boss empties a full
+## field that stands still, the reinforcement comes once and is not hit by the strike that
+## emptied the field, and the second emptied field loses the run with soldiers still waiting.
+func test_the_real_boss_empties_a_standing_army_reinforced_once_then_beats_it() -> void:
+	var w := SimWorld.new(RunConfig.new(7, RunConfig.Mode.BATTLE), DataRegistry.load_dir())
+	var input := SimInput.new()
+	input.skip_to_boss = true
+	w.step(input)
+	input = SimInput.new()
+	input.army_field = 300
+	input.army_reserve = 300
+	input.boss_time_to = w.boss.enrage_full_at
+	w.step(input)
+	var rescues := 0
+	var idle := SimInput.new()
+	var ev := SimEventBuffer.new()
+	for k in 60 * 90:
+		w.step(idle)
+		ev = w.drain_events(ev)
+		if ev.count_of(RESCUE) > 0:
+			rescues += ev.count_of(RESCUE)
+			assert_eq(w.soldier_count, 90, "all ninety stand after the step that emptied the field")
+		if w.phase != SimWorld.Phase.BOSS:
+			break
+	assert_eq(rescues, 1)
+	assert_eq(w.phase, SimWorld.Phase.LOST)
+	assert_true(w.boss.front_wiped)
+	assert_eq(w.soldier_count, 0)
+	assert_gt(w.reserve_count, 150, "most of the reserve never fought")

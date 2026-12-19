@@ -112,3 +112,19 @@ func test_the_debug_army_command_sets_the_field_and_the_reserve() -> void:
 	w.step(input)
 	assert_eq(w.soldier_count, 30)
 	assert_eq(w.reserve_count, 0)
+
+
+func test_the_debug_army_command_starts_the_refill_and_the_reinforcement_afresh() -> void:
+	var w := BossRefillKit.fight(30, 300)
+	BossRefillKit.wipe(w)
+	assert_true(w.boss.rescue_used)
+	assert_gt(w.boss.refill_wait_left, 0.0)
+	var input := BossRefillKit.safe()
+	input.army_field = 300
+	input.army_reserve = 40
+	w.step(input)
+	assert_false(w.boss.rescue_used, "the next emptied field is reinforced again")
+	assert_eq(w.boss.rescue_size, 0)
+	assert_eq(w.boss.refill_wait_left, 0.0)
+	assert_eq(w.soldier_count, 300)
+	assert_eq(w.reserve_count, 40)
