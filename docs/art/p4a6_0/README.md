@@ -1,5 +1,9 @@
 # P4-A6.0 普通步兵 3D 建模與 MultiMesh 動畫技術原型：審查報告
 
+> **第二輪（P4-A6.0-R2）的報告在 [`r2/README.md`](r2/README.md)。** 本頁是第一輪（R1）的紀錄：
+> 第一輪審查的結論是技術方向通過、美術未通過。本頁的圖是 R1 當時的畫面；
+> `tools/art/capture_previews.sh` 現在產出的是 R2 的 01～15，R1 以對照的身分出現在其中。
+
 狀態：`READY_FOR_ACCEPTANCE`（等待使用者與 Codex 的視覺審查，以及實機幀時間）。
 本原型與正式遊戲隔離：正式遊戲仍是 v0.1.7 的方塊士兵，正式 APK 不含 `prototypes/` 的任何檔案。
 
