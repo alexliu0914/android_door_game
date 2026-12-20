@@ -8,7 +8,7 @@
 # see such files at all.
 set -euo pipefail
 
-PATTERN='prototypes/|infantry_|contact_shadow|art_preview|tools/art|capture_cli|perf_cli'
+PATTERN='prototypes/|infantry_|contact_shadow|art_preview|art_r3|r3_face|tools/art|capture_cli|perf_cli'
 games=()
 prototype=""
 while (($#)); do

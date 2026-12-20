@@ -1,6 +1,7 @@
 name: Art prototype
 
 # The P4-A6.0 infantry prototype (R1 and R2): its own APK plus the review pictures and videos,
+# and the R3 master model with its Blender renders,
 # as artifacts, and a check that the game's own APKs hold none of it.
 # Apart from CI and the game's APK build, which need neither Blender nor a display.
 on:
@@ -152,4 +153,39 @@ jobs:
         with:
           name: p4a6-0-r2-infantry-previews
           path: build/art_preview
+          if-no-files-found: error
+
+  r3-master:
+    name: R3 master model (Blender, offline)
+    runs-on: ubuntu-24.04
+    # Cycles on the runner's CPU: the pictures take about an hour, the videos half an hour more.
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/art/requirements.txt
+
+      - name: Install art tools
+        run: |
+          pip install -r tools/art/requirements.txt
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg libgl1-mesa-dri libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libsm6 libice6
+
+      - name: Build and render the master model
+        run: ART_PYTHON=python tools/art/render_r3.sh build/art_r3
+
+      - name: Drop the video frames
+        run: rm -r build/art_r3/frames
+
+      - name: Upload the model, pictures and videos
+        uses: actions/upload-artifact@v7
+        with:
+          name: p4a6-0-r3-infantry-master
+          path: build/art_r3
+          include-hidden-files: false
           if-no-files-found: error
