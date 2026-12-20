@@ -4,19 +4,24 @@ extends MultiMeshInstance3D
 ## 16 (no instance colour), but a MultiMesh without instance colours hands the shader garbage in
 ## COLOR, and the soldier's colours are vertex colours; with instance colours on, COLOR is the
 ## vertex colour times the instance colour, which stays white here. The custom data is the hit
-## flash, as in the game, then the step phase, the run amount and the recoil that
-## shaders/infantry_proto.gdshader animates the vertices with.
+## flash, as in the game, then the step phase, the run amount and the recoil that the vertex
+## shader animates with. R1 and R2 share this layout and differ in mesh and shader.
 
 const STRIDE := 20
 const COLOR_AT := 12
 const CUSTOM_AT := 16
-const SHADER := preload("res://prototypes/infantry/shaders/infantry_proto.gdshader")
+## Soldiers stand on the lane (9 m wide, drawn to 120 m ahead) and never leave it; the margin
+## covers a model at full size leaning, kicking and swaying. One box for the whole army, so no
+## soldier is culled on its own at the edge of the screen.
+const BOUNDS := AABB(Vector3(-20.0, -5.0, -120.0), Vector3(40.0, 20.0, 160.0))
 
 var _buffer := PackedFloat32Array()
 var _capacity: int = 0
+var _materials: Array[ShaderMaterial] = []
 
 
-func setup(mesh_resource: Mesh, capacity: int, waist_y: float) -> void:
+## One material per shader; `params` are set on all of them. The first one is shown.
+func setup(mesh_resource: Mesh, capacity: int, shaders: Array[Shader], params: Dictionary) -> void:
 	_capacity = capacity
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -26,13 +31,16 @@ func setup(mesh_resource: Mesh, capacity: int, waist_y: float) -> void:
 	mm.visible_instance_count = 0
 	mm.mesh = mesh_resource
 	multimesh = mm
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	material.set_shader_parameter("waist_y", waist_y)
+	for shader in shaders:
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		_materials.append(material)
+	for key: String in params:
+		set_param(key, params[key])
 	# One material for the whole soldier: the GLB's own material is not used, the colours come
 	# from the vertices.
-	material_override = material
-	custom_aabb = AABB(Vector3(-20.0, -5.0, -120.0), Vector3(40.0, 20.0, 160.0))
+	material_override = _materials[0]
+	custom_aabb = BOUNDS
 	_buffer.resize(capacity * STRIDE)
 	for i in capacity:
 		var o := i * STRIDE
@@ -44,11 +52,26 @@ func setup(mesh_resource: Mesh, capacity: int, waist_y: float) -> void:
 
 
 func set_model(mesh_resource: Mesh) -> void:
-	multimesh.mesh = mesh_resource
+	if multimesh.mesh != mesh_resource:
+		multimesh.mesh = mesh_resource
+
+
+func use_material(index: int) -> void:
+	material_override = _materials[index]
+
+
+func set_param(key: String, value: Variant) -> void:
+	for material in _materials:
+		material.set_shader_parameter(key, value)
 
 
 func set_animated(on: bool) -> void:
-	(material_override as ShaderMaterial).set_shader_parameter("animate", on)
+	set_param("animate", on)
+
+
+## The buffer handed to the MultiMesh last, for tests.
+func buffer() -> PackedFloat32Array:
+	return _buffer
 
 
 ## One entry per soldier in every array; the feet stand on y = 0. `scale` sizes the whole model

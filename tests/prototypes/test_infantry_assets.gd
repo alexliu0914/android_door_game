@@ -1,9 +1,9 @@
 extends GutTest
-## The P4-A6.0 infantry models as Godot imports them: size, origin, single surface, colours and
-## the animation masks the vertex shader relies on. tools/art/build_infantry.py checks the same
-## geometry before export; this checks that it survives the GLB and the importer.
+## The R1 infantry models of P4-A6.0 as Godot imports them: size, origin, single surface,
+## colours and the animation masks the vertex shader relies on. tools/art/build_infantry.py
+## checks the same geometry before export; this checks it survives the GLB and the importer.
 
-const Stage := preload("res://prototypes/infantry/infantry_stage.gd")
+const Models := preload("res://prototypes/infantry/infantry_models.gd")
 const PART_COUNT := 5
 const LEG_PARTS: Array[int] = [1, 2]
 
@@ -11,16 +11,16 @@ var _stats: Dictionary
 
 
 func before_all() -> void:
-	_stats = JSON.parse_string(FileAccess.get_file_as_string(Stage.STATS_PATH))
+	_stats = Models.read_stats()
 
 
 func _arrays(quality: String) -> Array:
-	return Stage.load_mesh(quality).surface_get_arrays(0)
+	return Models.load_mesh("infantry_" + quality).surface_get_arrays(0)
 
 
 func test_each_model_is_one_surface_with_the_built_triangle_count() -> void:
-	for quality in Stage.QUALITIES:
-		var mesh := Stage.load_mesh(quality)
+	for quality in Models.R1_QUALITIES:
+		var mesh := Models.load_mesh("infantry_" + quality)
 		var built: Dictionary = _stats["models"][quality]
 		assert_eq(mesh.get_surface_count(), 1, "%s: one surface, so one draw call" % quality)
 		var indices: PackedInt32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
@@ -38,8 +38,8 @@ func test_each_model_is_one_surface_with_the_built_triangle_count() -> void:
 
 func test_models_stand_on_the_origin_and_fit_their_formation_slot() -> void:
 	var spacing := DataRegistry.load_dir().battle.formation_spacing
-	for quality in Stage.QUALITIES:
-		var box := Stage.load_mesh(quality).get_aabb()
+	for quality in Models.R1_QUALITIES:
+		var box := Models.load_mesh("infantry_" + quality).get_aabb()
 		assert_almost_eq(box.position.y, 0.0, 0.001, "%s feet on the ground" % quality)
 		assert_almost_eq(box.end.y, 0.9, 0.01, "%s is 0.9 m tall" % quality)
 		assert_almost_eq(box.get_center().x, 0.0, 0.03, "%s centred" % quality)
@@ -50,7 +50,7 @@ func test_models_stand_on_the_origin_and_fit_their_formation_slot() -> void:
 
 func test_animation_masks_survive_the_import() -> void:
 	var hip: Array = _stats["pivots"]["leg_l"]
-	for quality in Stage.QUALITIES:
+	for quality in Models.R1_QUALITIES:
 		var arrays := _arrays(quality)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
@@ -81,7 +81,7 @@ func test_animation_masks_survive_the_import() -> void:
 
 func test_vertex_colours_carry_the_palette() -> void:
 	var palette: Dictionary = _stats["palette_srgb"]
-	for quality in Stage.QUALITIES:
+	for quality in Models.R1_QUALITIES:
 		var colors: PackedColorArray = _arrays(quality)[Mesh.ARRAY_COLOR]
 		assert_gt(colors.size(), 0, "%s has vertex colours" % quality)
 		for wanted: String in ["helmet", "stripe", "uniform", "skin", "pack", "boot", "gun"]:
