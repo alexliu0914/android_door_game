@@ -1,6 +1,7 @@
 name: Art prototype
 
-# The P4-A6.0 infantry prototype: its own APK plus the review pictures and videos, as artifacts.
+# The P4-A6.0 infantry prototype (R1 and R2): its own APK plus the review pictures and videos,
+# as artifacts, and a check that the game's own APKs hold none of it.
 # Apart from CI and the game's APK build, which need neither Blender nor a display.
 on:
   push:
@@ -25,7 +26,7 @@ jobs:
   apk:
     name: Prototype APKs
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -68,6 +69,13 @@ jobs:
           tools/art/export_prototype_apk.sh --release "build/android/$base-release.apk"
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
+      - name: Game APKs hold no prototype file
+        run: |
+          tools/export_android.sh "$RUNNER_TEMP/game-debug.apk"
+          tools/export_android.sh --release "$RUNNER_TEMP/game-release.apk"
+          tools/art/check_apk_isolation.sh "$RUNNER_TEMP/game-debug.apk" "$RUNNER_TEMP/game-release.apk" \
+            --prototype "build/android/${{ steps.export.outputs.base }}-release.apk"
+
       - name: Upload prototype APKs
         uses: actions/upload-artifact@v7
         with:
@@ -87,9 +95,14 @@ jobs:
   previews:
     name: Review pictures and videos
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+
+      - name: Fetch the concept art for picture 04
+        # The art reference lives in its own branch (PR #12) until it is merged; without it the
+        # picture is skipped.
+        run: git fetch --depth 1 origin docs/p4a6-art-reference:refs/remotes/origin/docs/p4a6-art-reference || true
 
       - uses: actions/setup-python@v7
         with:
@@ -118,12 +131,13 @@ jobs:
           python tools/art/build_infantry.py --out "$RUNNER_TEMP/models"
           python - "$RUNNER_TEMP/models/infantry_stats.json" <<'PY'
           import json, sys
-          built = json.load(open(sys.argv[1]))["models"]
-          kept = json.load(open("prototypes/infantry/models/infantry_stats.json"))["models"]
-          for name in kept:
-              for key in ("triangles", "vertices", "bounds_min", "bounds_max"):
-                  assert built[name][key] == kept[name][key], (name, key, built[name][key])
-          print("rebuilt models match infantry_stats.json")
+          built = json.load(open(sys.argv[1]))
+          kept = json.load(open("prototypes/infantry/models/infantry_stats.json"))
+          for models, again in ((kept["models"], built["models"]), (kept["r2"]["models"], built["r2"]["models"])):
+              for name in models:
+                  for key in ("triangles", "vertices", "bounds_min", "bounds_max"):
+                      assert again[name][key] == models[name][key], (name, key, again[name][key])
+          print("rebuilt R1 and R2 models match infantry_stats.json")
           PY
 
       - name: Render (software rasteriser; shows the drawing, not phone speed)
@@ -132,11 +146,10 @@ jobs:
           xvfb-run -a -s "-screen 0 1080x2316x24" ~/.cache/battle-evolution/godot/*/godot --path . \
             --rendering-driver opengl3 --resolution 1080x2316 -s prototypes/infantry/perf_cli.gd -- \
             --out "$PWD/build/art_preview/perf_software_renderer.json" | tee build/art_preview/perf.txt
-          rm -rf build/art_preview/raw
 
       - name: Upload pictures and videos
         uses: actions/upload-artifact@v7
         with:
-          name: p4a6-0-infantry-previews
+          name: p4a6-0-r2-infantry-previews
           path: build/art_preview
           if-no-files-found: error
