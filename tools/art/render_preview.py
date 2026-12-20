@@ -1,9 +1,11 @@
-"""Renders the front, side and back views of one infantry model with Cycles (P4-A6.0).
+"""Renders the front, side and back views of the R1 and R2 infantry with Cycles.
 
-    python tools/art/render_preview.py [--quality standard] [--out build/art_preview] [--samples 64]
+    python tools/art/render_preview.py [--quality standard] [--out build/art_preview/raw]
+        [--samples 64] [--sets r1,r2]
 
-Writes 01_infantry_front.png, 02_infantry_side.png and 03_infantry_back.png. These are Blender
-renders for judging the shape; how the model looks in the game is judged from the Godot captures.
+Writes cycles_<set>_<front|side|back>.png. These are Blender renders for judging the shape; how
+the model looks in the game is judged from the Godot captures. tools/art/compose_previews.py lays
+them out as the review pictures.
 """
 
 from __future__ import annotations
@@ -15,16 +17,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import export_glb  # noqa: E402
 import infantry_parts as parts  # noqa: E402
+import infantry_r2 as r2  # noqa: E402
 
 # Camera positions in Blender space, where the soldier faces +Y.
 VIEWS = {
-    "01_infantry_front": Vector((0.0, 4.0, 0.0)),
-    "02_infantry_side": Vector((4.0, 0.0, 0.0)),
-    "03_infantry_back": Vector((0.0, -4.0, 0.0)),
+    "front": Vector((0.0, 4.0, 0.0)),
+    "side": Vector((4.0, 0.0, 0.0)),
+    "back": Vector((0.0, -4.0, 0.0)),
 }
 BACKDROP = (0.6, 0.6, 0.62, 1.0)
 
@@ -63,32 +67,43 @@ def _setup(samples: int, size: int) -> bpy.types.Object:
     return camera
 
 
+def _build(model_set: str, quality: str) -> dict:
+    if model_set == "r2":
+        mesh = r2.build_soldier(r2.qualities()[quality])
+        # No baked occlusion here: Cycles shades the model itself.
+        mesh["ao"] = np.ones(len(mesh["pos"]))
+        return mesh
+    return parts.build_soldier(parts.QUALITIES[quality])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quality", default="standard", choices=sorted(parts.QUALITIES))
-    parser.add_argument("--out", default="build/art_preview")
+    parser.add_argument("--quality", default="standard", choices=("lite", "standard"))
+    parser.add_argument("--out", default="build/art_preview/raw")
     parser.add_argument("--samples", type=int, default=64)
     parser.add_argument("--size", type=int, default=1024)
+    parser.add_argument("--sets", default="r1,r2")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    camera = _setup(args.samples, args.size)
-    export_glb.to_object(parts.build_soldier(parts.QUALITIES[args.quality]), "infantry")
     target = Vector((0.0, 0.0, 0.45))
-    for name, offset in VIEWS.items():
-        for obj in [o for o in bpy.data.objects if o.type == "LIGHT"]:
-            bpy.data.objects.remove(obj)
-        camera.location = target + offset
-        camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
-        # The key light comes from over the camera's left shoulder in every view.
-        yaw = camera.rotation_euler.z
-        _light("key", 2.4, (0.9, 0.0, yaw - 0.6))
-        _light("fill", 0.6, (1.2, 0.0, yaw + 1.2))
-        bpy.context.scene.render.filepath = str(out / f"{name}.png")
-        bpy.ops.render.render(write_still=True)
-        print(f"wrote {out / name}.png")
+    for model_set in args.sets.split(","):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        camera = _setup(args.samples, args.size)
+        export_glb.to_object(_build(model_set, args.quality), "infantry")
+        for name, offset in VIEWS.items():
+            for obj in [o for o in bpy.data.objects if o.type == "LIGHT"]:
+                bpy.data.objects.remove(obj)
+            camera.location = target + offset
+            camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+            # The key light comes from over the camera's left shoulder in every view.
+            yaw = camera.rotation_euler.z
+            _light("key", 2.4, (0.9, 0.0, yaw - 0.6))
+            _light("fill", 0.6, (1.2, 0.0, yaw + 1.2))
+            path = out / f"cycles_{model_set}_{name}.png"
+            bpy.context.scene.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True)
+            print(f"wrote {path}")
     return 0
 
 

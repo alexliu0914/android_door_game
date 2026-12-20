@@ -20,6 +20,11 @@ PALETTE_SRGB = {
     "gun": "#303746",
     "metal": "#B8C5D5",
     "gold": "#F2C230",
+    # R2 shading steps: a second tone of the gun, the pack and the boots.
+    "gun_light": "#4B566C",
+    "pack_dark": "#BD8232",
+    "pack_light": "#E8B062",
+    "sole": "#3F2719",
 }
 
 # Animation parts, written to UV.x. The vertex shader moves each part as a rigid group about the

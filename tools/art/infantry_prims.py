@@ -152,16 +152,35 @@ class MeshBuilder:
     def __init__(self) -> None:
         self._chunks: list[dict] = []
 
-    def add(self, prim, color, part: int, weight=0.0, smooth: float = 40.0, name: str = "") -> None:
-        """color: one RGB, or one per triangle. weight: a number, or a function of the positions
-        giving one per vertex (0..1, how far along the part a vertex is). smooth: faces meeting
-        at less than this many degrees share a normal."""
+    @staticmethod
+    def _per_vertex(value, pos: Vec) -> Vec:
+        if callable(value):
+            value = value(pos)
+        if np.ndim(value) == 0:
+            return np.full(len(pos), float(value))
+        return np.clip(np.asarray(value, dtype=np.float64), 0.0, 1.0)
+
+    def add(
+        self,
+        prim,
+        color,
+        part: int,
+        weight=0.0,
+        smooth: float = 40.0,
+        name: str = "",
+        weight2=0.0,
+        gloss: float = 0.0,
+    ) -> None:
+        """color: one RGB, or one per triangle. weight: a number, one per vertex, or a function
+        of the positions giving one per vertex (0..1, how far along the part a vertex is).
+        weight2: a second such weight (R2: how far below the knee). gloss: 1 on surfaces that
+        take a highlight. smooth: faces meeting at less than this many degrees share a normal."""
         pos, tris = prim
         pos = np.asarray(pos, dtype=np.float64)
         col = np.asarray(color, dtype=np.float64)
         if col.ndim == 1:
             col = np.tile(col, (len(tris), 1))
-        w = weight(pos) if callable(weight) else np.full(len(pos), float(weight))
+        w = self._per_vertex(weight, pos)
         self._chunks.append(
             {
                 "pos": pos,
@@ -169,13 +188,16 @@ class MeshBuilder:
                 "col": col,
                 "part": part,
                 "weight": np.clip(w, 0.0, 1.0),
+                "weight2": self._per_vertex(weight2, pos),
+                "gloss": float(gloss),
                 "smooth": smooth,
                 "name": name,
             }
         )
 
     def build(self) -> dict:
-        out = {k: [] for k in ("pos", "nrm", "col", "part", "weight", "tris", "tri_name")}
+        keys = ("pos", "nrm", "col", "part", "weight", "weight2", "gloss", "tris", "tri_name")
+        out = {k: [] for k in keys}
         lookup: dict[tuple, int] = {}
         dropped = 0
         for chunk in self._chunks:
@@ -216,12 +238,15 @@ class MeshBuilder:
                 p = pos[corner]
                 c = chunk["col"][f]
                 wgt = float(chunk["weight"][corner])
+                wgt2 = float(chunk["weight2"][corner])
                 key = (
                     tuple(np.round(p, 5)),
                     tuple(np.round(n, 3)),
                     tuple(np.round(c, 4)),
                     chunk["part"],
                     round(wgt, 3),
+                    round(wgt2, 3),
+                    chunk["gloss"],
                 )
                 idx = lookup.get(key)
                 if idx is None:
@@ -232,6 +257,8 @@ class MeshBuilder:
                     out["col"].append(c)
                     out["part"].append(chunk["part"])
                     out["weight"].append(wgt)
+                    out["weight2"].append(wgt2)
+                    out["gloss"].append(chunk["gloss"])
                 ids.append(idx)
             out["tris"].append(ids)
             out["tri_name"].append(chunk["name"])

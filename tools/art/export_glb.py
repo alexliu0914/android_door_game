@@ -4,7 +4,10 @@ render_preview.py that needs bpy.
 Vertex data in the GLB:
     COLOR_0     linear RGB from the palette
     TEXCOORD_0  (animation part id, how far along the part: 0 at its joint, 1 at its end)
-    TEXCOORD_1  (y, z) of the part's joint, in metres
+    TEXCOORD_1  R1: (y, z) of the part's joint, in metres
+                R2: (ambient occlusion 0..1, plus 2 where the surface is glossy;
+                     second weight: 0 above the knee, 1 below). R2 joints are shader uniforms.
+A mesh with an "ao" array is written in the R2 layout.
 """
 
 from __future__ import annotations
@@ -50,8 +53,11 @@ def to_object(mesh: dict, name: str) -> bpy.types.Object:
     me.color_attributes.render_color_index = 0
     # The exporter writes v as 1 - v, so the values are stored flipped to arrive unchanged.
     part_uv = np.stack([mesh["part"].astype(float), 1.0 - mesh["weight"]], axis=1)
-    pivots = np.array([PIVOTS[int(p)] for p in mesh["part"]])
-    pivot_uv = np.stack([pivots[:, 0], 1.0 - pivots[:, 1]], axis=1)
+    if "ao" in mesh:
+        pivot_uv = np.stack([mesh["ao"] + 2.0 * mesh["gloss"], 1.0 - mesh["weight2"]], axis=1)
+    else:
+        pivots = np.array([PIVOTS[int(p)] for p in mesh["part"]])
+        pivot_uv = np.stack([pivots[:, 0], 1.0 - pivots[:, 1]], axis=1)
     corner_vertex = np.zeros(len(me.loops), dtype=np.int64)
     me.loops.foreach_get("vertex_index", corner_vertex)
     for layer_name, values in (("UVMap", part_uv), ("UVPivot", pivot_uv)):

@@ -43,7 +43,11 @@
 		"glove": "#25334D",
 		"gun": "#303746",
 		"metal": "#B8C5D5",
-		"gold": "#F2C230"
+		"gold": "#F2C230",
+		"gun_light": "#4B566C",
+		"pack_dark": "#BD8232",
+		"pack_light": "#E8B062",
+		"sole": "#3F2719"
 	},
 	"models": {
 		"lite": {
@@ -126,6 +130,122 @@
 				"head": 562
 			},
 			"glb_bytes": 109512
+		}
+	},
+	"r2": {
+		"height": 0.865,
+		"waist_y": 0.25,
+		"hip_y": 0.255,
+		"knee_y": 0.165,
+		"shoulder_y": 0.435,
+		"neck_y": 0.48,
+		"carry_pivot": [
+			0.0,
+			-0.13
+		],
+		"muzzle": [
+			0.05,
+			0.3883,
+			-0.4031
+		],
+		"stripe_half": 0.04,
+		"stripe_narrow": 0.85,
+		"parts": [
+			"torso",
+			"leg_l",
+			"leg_r",
+			"arms",
+			"head",
+			"pack"
+		],
+		"models": {
+			"lite": {
+				"triangles": 544,
+				"vertices": 732,
+				"budget": [
+					400,
+					550
+				],
+				"in_budget": true,
+				"bounds_min": [
+					-0.2164,
+					0.0,
+					-0.3741
+				],
+				"bounds_max": [
+					0.2175,
+					0.8596,
+					0.26
+				],
+				"vertices_per_part": {
+					"torso": 82,
+					"leg_l": 47,
+					"leg_r": 47,
+					"arms": 275,
+					"head": 185,
+					"pack": 96
+				},
+				"ao_min": 0.3,
+				"glb_bytes": 40504
+			},
+			"standard": {
+				"triangles": 1098,
+				"vertices": 1386,
+				"budget": [
+					800,
+					1100
+				],
+				"in_budget": true,
+				"bounds_min": [
+					-0.214,
+					0.0,
+					-0.4043
+				],
+				"bounds_max": [
+					0.2159,
+					0.8596,
+					0.26
+				],
+				"vertices_per_part": {
+					"torso": 180,
+					"leg_l": 102,
+					"leg_r": 102,
+					"arms": 398,
+					"head": 354,
+					"pack": 250
+				},
+				"ao_min": 0.3,
+				"glb_bytes": 75332
+			},
+			"standard_narrow": {
+				"triangles": 1098,
+				"vertices": 1386,
+				"budget": [
+					800,
+					1100
+				],
+				"in_budget": true,
+				"bounds_min": [
+					-0.214,
+					0.0,
+					-0.4043
+				],
+				"bounds_max": [
+					0.2159,
+					0.8611,
+					0.26
+				],
+				"vertices_per_part": {
+					"torso": 180,
+					"leg_l": 102,
+					"leg_r": 102,
+					"arms": 398,
+					"head": 354,
+					"pack": 250
+				},
+				"ao_min": 0.3,
+				"glb_bytes": 75348
+			}
 		}
 	},
 	"bpy_version": "5.3.1"
