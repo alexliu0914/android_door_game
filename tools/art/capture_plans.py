@@ -127,8 +127,8 @@ def turntable() -> list[dict]:
 
 
 def run_close(model: int, name: str) -> list[dict]:
-    light = LIGHT_C if model == R2 else LIGHT_A
-    plan = _clip(name, model, light, 1.0, 1, closeup=True, orbit=[75, 1.5, 0.5], anim=RUN)
+    # R1 has only the game's light, so both run under it.
+    plan = _clip(name, model, LIGHT_A, 1.0, 1, closeup=True, orbit=[75, 1.5, 0.5], anim=RUN)
     return plan + [{"frames": 120}, {"set": {"orbit": [20, 1.5, 0.6]}, "frames": 120}]
 
 
