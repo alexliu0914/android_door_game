@@ -513,6 +513,17 @@ bot 決策；`BACKLOG.md` 的 P4-A5 觀察項目；P4-A6。
 
 報告：`docs/art/p4a6_0/r2/README.md`。
 
+**第三輪 P4-A6.0-R3（同一個 PR，`READY_FOR_ACCEPTANCE`）。** R2 實機審查（Adreno 740、R2 Standard、300 人、縮放 0.85、光照 C、
+跑步射擊：120 FPS，P50／P95／P99 8.3 ms）：技術驗證通過，美術未通過（像積木、頭盔過大、材質廉價、與概念圖差距大）。
+R3 改走「高品質母模型優先」：先用 Blender Python 把造型做到接近新的參考圖，美術通過後才做遊戲用的減面版本。範圍：
+
+1. 依 `docs/art/reference/r3/` 的兩張參考圖重新建模（不延續 R2 的低模），取消面數、材質數與 draw call 限制。
+2. 完整材質、臉部貼圖、獨立武器；A-pose、持槍、跑步、射擊四個姿勢。
+3. Blender Cycles 離線算圖：灰模、上色、特寫、R2 對照、概念圖對照、遊戲相機 1／10／30 人、三支展示影片。
+4. `.blend`、`.glb`、貼圖與全部圖片影片放在 GitHub Actions artifact，不進 repo、不進任何 APK。
+
+報告：`docs/art/p4a6_0/r3/README.md`。R3 不做：減面、LOD、貼圖烘焙、MultiMesh 動畫、接進原型 APK 或正式遊戲。
+
 不做：替換正式 `SoldierMesh`、修改 `EntityRenderer`／sim／平衡／相機／隊形、其他兵種、敵人、Boss、場景、UI。
 審查通過後的整合屬於 P4-A6.1，另行開工。
 

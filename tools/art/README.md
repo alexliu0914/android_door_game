@@ -1,5 +1,8 @@
 # tools/art：普通步兵程序化建模（P4-A6.0，含第二輪 R2）
 
+> 第三輪 R3 的高品質母模型是另一套腳本，在 `tools/art/r3/`，說明見 `tools/art/r3/README.md`。
+> 本檔以下描述 R1 與 R2 的遊戲用低模流程，R3 沒有改動它們。
+
 開發期工具。遊戲本體、測試、`tools/check.sh` 與 APK 建置都不需要這裡的任何東西；
 Blender（`bpy`）只在重建模型或算 Cycles 三視圖時才用到。
 
