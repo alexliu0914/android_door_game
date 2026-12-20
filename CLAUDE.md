@@ -119,6 +119,6 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 | 檢查正式 APK 不含原型檔案（`--prototype` 另外確認原型 APK 裡找得到） | `tools/art/check_apk_isolation.sh <game.apk> [...] [--prototype <proto.apk>]` | P4-A6.0 | 可用 |
 | 匯出獨立的美術原型 APK（package `com.personal.battleevolution.artproto`，不影響正式遊戲與存檔） | `tools/art/export_prototype_apk.sh [--release] [輸出路徑]` | P4-A6.0 | 可用 |
 | 建立 R3 步兵母模型（`.blend`、`.glb`、臉部貼圖、統計，並檢查幾何；輸出在 `build/art_r3/model/`，不是遊戲資產） | `python tools/art/build_r3.py [--out 資料夾] [--poses a_pose,hold,run,shoot]` | P4-A6.0-R3 | 可用 |
-| R3 母模型的全部審查圖與影片（Blender Cycles 離線算圖，CPU 約 70 分鐘；`--quick` 約 10 分鐘） | `tools/art/render_r3.sh [--quick] [--no-video] [輸出資料夾]` | P4-A6.0-R3 | 可用 |
+| R3 母模型的全部審查圖與影片（Blender Cycles 離線算圖，4 核 CPU 約 130 分鐘，其中影片約 70 分鐘；`--quick` 約 40 分鐘） | `tools/art/render_r3.sh [--quick] [--no-video] [輸出資料夾]` | P4-A6.0-R3 | 可用 |
 
 格式與 lint 需要 `pip install -r requirements-dev.txt`（gdtoolkit）。

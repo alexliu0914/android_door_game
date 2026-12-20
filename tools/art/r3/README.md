@@ -35,8 +35,8 @@ python3.13 -m venv .venv-art && source .venv-art/bin/activate
 pip install -r tools/art/requirements.txt        # bpy 5.3.1（需要 Python 3.13）、numpy、scipy、pillow
 
 python tools/art/build_r3.py                     # → build/art_r3/model/（約 20 秒）
-tools/art/render_r3.sh                           # 全部圖與影片 → build/art_r3/（4 核 CPU 約 70 分鐘）
-tools/art/render_r3.sh --quick --no-video        # 快速看一眼（約 10 分鐘）
+tools/art/render_r3.sh                           # 全部圖與影片 → build/art_r3/（4 核 CPU 約 130 分鐘，影片佔 70 分鐘）
+tools/art/render_r3.sh --quick --no-video        # 只要靜態圖、低取樣（約 15 分鐘）
 python tools/art/render_r3.py --only 05_R3_front,09_R3_face_closeup   # 只重算指定的圖
 python -m r3.face_tex face.png                   # 在 tools/art/ 底下執行，只重畫臉部貼圖
 ```
@@ -81,6 +81,6 @@ artifact `p4a6-0-r3-infantry-master`。
 ## 已知限制
 
 - GLB 是「套用修改器後的靜態姿勢」，沒有骨架與動畫；每個姿勢一個檔。
-- 約 28 萬三角面、66 個物件、23 個材質：不能直接放進遊戲。
+- 約 29 萬三角面、66 個物件、23 個材質：不能直接放進遊戲。
 - 手是連指手套，沒有分開的手指；握槍是手套包住握把的近似。
 - 披肩是剛性的，手臂抬起時靠 `cape_lift` 把前片抬高避免穿插，沒有布料模擬。

@@ -159,7 +159,7 @@ jobs:
     name: R3 master model (Blender, offline)
     runs-on: ubuntu-24.04
     # Cycles on the runner's CPU: the pictures take about an hour, the videos half an hour more.
-    timeout-minutes: 170
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
 
