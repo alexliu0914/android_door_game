@@ -1,11 +1,13 @@
 """Pictures of the animated soldier: quick contact sheets for review, and clips as PNG frames or MP4.
 
   python game/render_anim.py --blend rig.blend --clips Run,RunShoot --views sideL,back,front,game --sheet out.jpg
-  python game/render_anim.py --blend rig.blend --clips RunShoot --views game --mp4 out.mp4 [--loops 3] [--cycles 24]
+  python game/render_anim.py --blend rig.blend --clips RunShoot --views game --mp4 --out folder [--loops 3]
+  python game/render_anim.py --blend rig.blend --clips RunShoot --views front,sideL,back,game --cycles 16 --threads 2 --out folder
 
 EEVEE does not start without a GPU here and Workbench needs minutes for two million triangles, so the default is a
 point renderer: the subdivided model has a point every 1 to 3 mm, which is closer than the pixels of a review picture.
-It draws a frame in about half a second. --cycles N path-traces the same scene with its real materials instead.
+It draws a frame in about half a second. --cycles N path-traces the same scene with its real materials instead,
+with all views in one film.
 The ground's ticks move at the clip's own treadmill speed: a planted foot has to stay between two ticks.
 """
 
@@ -118,8 +120,8 @@ def _axes(view: str) -> tuple:
     return right, np.cross(toward, right), toward
 
 
-def _ground(view: str, size: int, scroll: float) -> np.ndarray:
-    """Backdrop with a floor whose ticks have moved by scroll metres to the rear (+Y)."""
+def _ground(view: str, size: int, scroll: float, shade: bool = True) -> np.ndarray:
+    """Backdrop with a floor whose ticks have moved by scroll metres to the rear (+Y). shade: a blob for want of a shadow."""
     right, up, toward = _axes(view)
     s = ((np.arange(size) + 0.5) / size - 0.5) * SPAN
     x, y = np.meshgrid(s, -s)
@@ -131,7 +133,8 @@ def _ground(view: str, size: int, scroll: float) -> np.ndarray:
     line = ((spot[..., 1] - scroll) / 0.10 % 1.0) < 0.08
     image[inside] = FLOOR
     image[inside & line] = FLOOR * 0.72
-    image[inside & (np.hypot(spot[..., 0], spot[..., 1] * 0.9) < 0.15)] *= 0.86
+    if shade:
+        image[inside & (np.hypot(spot[..., 0], spot[..., 1] * 0.9) < 0.15)] *= 0.86
     return image
 
 
@@ -192,30 +195,100 @@ def film(cloud: Cloud, name: str, view: str, out: Path, size: int, loops: int) -
         encode(work, out, loops)
 
 
-def trace(name: str, view: str, out: Path, size: int, samples: int, loops: int, keys: list | None = None) -> None:
-    """The open rig file path-traced frame by frame, with the materials and lamps of the approved pictures."""
-    import r5_main
-    from bust import studio
+FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
+MADE = "Blender 離線算圖（高模，不是遊戲畫面）"
+CLIP_NAMES = {"Idle": "待機", "Run": "跑步", "Shoot": "站立射擊", "RunShoot": "跑步射擊", "Hit": "受擊", "Defeat": "倒下",
+              "Aim": "瞄準", "AimKick": "瞄準後座", "RunAim": "跑步瞄準", "RunAimKick": "跑步瞄準後座"}
+VIEW_NAMES = {"front": "正面", "sideL": "左側面", "side": "右側面", "back": "正後方", "game": "遊戲鏡頭角度", "q45": "左前方", "q45r": "右前方",
+              "back45": "左後方", "back45r": "右後方", "top": "俯視"}
+
+
+class Studio:
+    """The open rig file path-traced with the materials and lamps of the approved pictures. The scene stays loaded, so after
+    the first picture only the soldier's new pose has to be prepared."""
+
+    def __init__(self, size: tuple, samples: int, threads: int = 0) -> None:
+        from bust import studio
+
+        self.arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+        for obj in bpy.data.objects:
+            obj.hide_render = obj is self.arm or obj.name.startswith("infantry_r5_")
+        studio.setup(samples=samples, size=size, lighting="R5")
+        render = bpy.context.scene.render
+        render.threads_mode, render.threads = ("FIXED", threads) if threads else ("AUTO", 1)
+        self.studio, self.size, self.cameras = studio, size, {}
+
+    def shoot(self, view: str | tuple, path: Path):
+        """RGBA picture with only the soldier and his shadow. view: a name, or (azimuth, elevation, target, metres across)."""
+        from PIL import Image
+
+        if view not in self.cameras:
+            az, el, target, span = view if isinstance(view, tuple) else (*VIEWS[view], CENTRE, SPAN)
+            self.cameras[view] = self.studio.camera(az, el, target=target, ortho=span)
+        scene = bpy.context.scene
+        scene.camera, scene.render.filepath = self.cameras[view], str(path)
+        bpy.ops.render.render(write_still=True)
+        return Image.open(path).convert("RGBA")
+
+
+def trace(name: str, views: list, out: Path, size: int, samples: int, loops: int, threads: int, only: int = -1) -> None:
+    """A clip as a film with the views in a grid (and all its frames on one page), or with only its picture as PNG. The frames stay in a folder beside
+    the film, so a stopped run goes on where it was."""
+    from PIL import Image
+
     from game import clips
 
-    arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-    for obj in bpy.data.objects:
-        obj.hide_render = obj is arm or obj.name.startswith("infantry_r5_")
-    studio.setup(samples=samples, size=(size, size), lighting="R5")
-    bpy.context.scene.render.film_transparent = False
-    if view in r5_main.VIEWS:
-        r5_main.camera(view)
-    else:
-        studio.camera(*VIEWS[view], target=CENTRE, ortho=SPAN)
     clip, posed = clips.CLIPS[name], clips.deltas(name)
-    with tempfile.TemporaryDirectory(dir=out.parent) as work:
-        for i, k in enumerate(keys or range(clip.frames if clip.loop else clip.frames + 1)):
-            sk.set_pose(arm, posed[k])
-            studio.render(f"{work}/{i:04d}.png")
-        if keys:
-            Path(f"{work}/0000.png").replace(out.with_suffix(".png"))
-        else:
-            encode(work, out, loops)
+    work = out.with_suffix("")
+    work.mkdir(parents=True, exist_ok=True)
+    booth = None
+    for k in [only] if only >= 0 else range(clip.frames if clip.loop else clip.frames + 1):
+        page = work / f"{k:04d}.png"
+        if page.exists() and only < 0:
+            continue
+        booth = booth or Studio((size, size), samples, threads)
+        sk.set_pose(booth.arm, posed[k])
+        cells = []
+        for view in views:
+            soldier = booth.shoot(view, work / "cell.png")
+            floor = Image.fromarray(_ground(view, size * 2, clip.speed * k / sk.FPS, False).astype(np.uint8)).resize((size, size), Image.LANCZOS)
+            cells.append(Image.alpha_composite(floor.convert("RGBA"), soldier).convert("RGB"))
+        done = _grid(name, views, cells, size)
+        done.save(out.with_suffix(".png") if only >= 0 else page)
+        print(f"traced {name} {k}", flush=True)
+    if only < 0:
+        encode(str(work), out, loops)
+        _contact(work).save(out.with_name(f"{out.stem}_frames.jpg"), quality=90)
+
+
+def _contact(work: Path):
+    """Every frame of a finished film on one page, numbered."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    pages = [Image.open(p).convert("RGB") for p in sorted(work.glob("[0-9]*.png"))]
+    w, h, cols = 480, round(480 * pages[0].height / pages[0].width), 6 if len(pages) > 15 else 5
+    sheet = Image.new("RGB", (cols * w, -(-len(pages) // cols) * h), "white")
+    d = ImageDraw.Draw(sheet)
+    for i, page in enumerate(pages):
+        x, y = i % cols * w, i // cols * h
+        sheet.paste(page.resize((w, h), Image.LANCZOS), (x, y))
+        d.text((x + w - 14, y + 2), f"第 {i} 格", fill="#FFC34D", font=ImageFont.truetype(FONT, 20), anchor="ra")
+    return sheet
+
+
+def _grid(name: str, views: list, cells: list, size: int):
+    from PIL import Image, ImageDraw, ImageFont
+
+    cols, head = 1 if len(cells) == 1 else 2, 56
+    page = Image.new("RGB", (cols * size, head + -(-len(cells) // cols) * size), "#1D2433")
+    d = ImageDraw.Draw(page)
+    d.text((14, 6), f"{name}　{CLIP_NAMES[name]}", fill="white", font=ImageFont.truetype(FONT, 24))
+    d.text((14, 35), MADE, fill="#C9D0DC", font=ImageFont.truetype(FONT, 15))
+    for i, (view, cell) in enumerate(zip(views, cells)):
+        x, y = i % cols * size, head + i // cols * size
+        page.paste(cell, (x, y))
+        d.text((x + 12, y + 10), VIEW_NAMES[view], fill="#1D2433", font=ImageFont.truetype(FONT, 22))
+    return page
 
 
 def encode(work: str, out: Path, loops: int, fps: int = sk.FPS) -> None:
@@ -248,14 +321,14 @@ def main() -> None:
     ap.add_argument("--mp4", action="store_true")
     ap.add_argument("--cycles", type=int, default=0, help="samples; path-traces the MP4 instead of drawing points")
     ap.add_argument("--still", type=int, default=-1, help="with --cycles: only this key, as a PNG")
+    ap.add_argument("--threads", type=int, default=0, help="with --cycles: CPU threads, 0 for all")
     a = ap.parse_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if a.cycles:
         open_rest(a.blend)
         for name in a.clips.split(","):
-            for view in a.views.split(","):
-                trace(name, view, out / f"{name}_{view}.mp4", a.size, a.cycles, a.loops, [a.still] if a.still >= 0 else None)
+            trace(name, a.views.split(","), out / f"{name}_traced.mp4", a.size, a.cycles, a.loops, a.threads, a.still)
         return
     cloud = load(a.blend).thin(0.45 * SPAN / a.size)
     for name in a.clips.split(","):
