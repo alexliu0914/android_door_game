@@ -173,7 +173,9 @@ func render(alpha: float, events: SimEventBuffer = null) -> void:
 ## caller.
 func consume_events(events: SimEventBuffer, delta: float) -> void:
 	for i in events.count:
-		_on_event(events, i)
+		# A full volley is 300 of these in a frame; the army has taken them (ArmyView.take).
+		if events.kind[i] != SimEventBuffer.Kind.SHOT_FIRED:
+			_on_event(events, i)
 	if _world != null and _world.shots_fired != _last_shots:
 		_last_shots = _world.shots_fired
 		_sfx.shots_fired()

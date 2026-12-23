@@ -92,11 +92,13 @@ func _ready() -> void:
 
 
 ## A flash at a gun's mouth whose shot leaves along (drift, -1); `size` 1 is a rifle's.
-func muzzle(at: Vector3, drift: float = 0.0, size: float = 1.0) -> void:
+## False once this frame has all the flashes it may have.
+func muzzle(at: Vector3, drift: float = 0.0, size: float = 1.0) -> bool:
 	if _muzzles_this_frame >= MUZZLE_PER_FRAME:
-		return
+		return false
 	_muzzles_this_frame += 1
 	_muzzle.spawn(at, Vector3.ZERO, MUZZLE_LIFE, Vector2(size, size), 0.4, MUZZLE_COLOR, drift)
+	return true
 
 
 ## Muzzle flashes stay on their guns while the squad slides sideways.

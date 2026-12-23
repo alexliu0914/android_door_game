@@ -226,20 +226,20 @@ func _animate() -> void:
 ## Every shot kicks the figure nearest to the soldier who fired; one that fires for several
 ## soldiers in the same frame kicks once and has one flash.
 func _fire(world: SimWorld) -> void:
+	if _shots.is_empty():
+		return
 	var frame := mapper.frame
 	var figures := mapper.figures
-	for shot in _shots:
-		var type := int(shot.z)
-		var slot := mapper.shooter_near(shot.x, shot.y, type, world.squad_x)
-		if slot < 0 or slot >= frame.standing or frame.size[slot] < SHOOTS_FROM:
-			continue
-		if frame.kick[slot] == 1.0:
+	var room := true
+	for slot in mapper.shooters(_shots, world.squad_x):
+		if slot >= frame.standing or frame.size[slot] < SHOOTS_FROM:
 			continue
 		frame.kick[slot] = 1.0
 		# The next frames go on from here (ArmyFrame.fill).
 		figures.kick[figures.slot_figure[slot]] = 1.0
-		var drift := -tan(frame.turn[slot])
-		_vfx.muzzle(_muzzle_of(slot), drift, FAN_FLASH if _fans[type] == 1 else 1.0)
+		if room:
+			var size := FAN_FLASH if _fans[frame.kind[slot]] == 1 else 1.0
+			room = _vfx.muzzle(_muzzle_of(slot), -tan(frame.turn[slot]), size)
 
 
 ## The mouth of figure `slot`'s gun as this frame draws it, in lane coordinates.

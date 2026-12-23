@@ -280,7 +280,7 @@ func test_a_wiped_out_army_leaves_nobody_standing() -> void:
 	_frames(made[0], army, watch, 2.0)
 	assert_eq([army.frame.standing, army.frame.count], [0, 0])
 	assert_eq(watch.falls, ArmyGrid.drawn_count(80))
-	assert_eq(army.shooter_near(0.0, 0.0, 0, 0.0), ArmyFigures.NOBODY)
+	assert_eq(army.shooters(PackedVector3Array([Vector3.ZERO]), 0.0).size(), 0)
 
 
 static func _places(army: ArmyMapper) -> Dictionary:

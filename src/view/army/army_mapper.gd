@@ -51,6 +51,8 @@ var _touched := PackedInt32Array()
 var _lost := PackedInt32Array()
 var _lost_x := PackedFloat32Array()
 var _lost_z := PackedFloat32Array()
+## By slot: 1 for a figure that fires in this frame.
+var _fires := PackedByteArray()
 
 
 func _init(army_rules: ArmyRules) -> void:
@@ -60,6 +62,7 @@ func _init(army_rules: ArmyRules) -> void:
 	bodies = ArmyBodies.new()
 	frame = ArmyFrame.new(figures, rules)
 	_links = ArmyLinks.new(figures, roster, rules.grid)
+	_fires.resize(ArmyGrid.CAPACITY)
 
 
 ## A new run: its first squad stands there from the start instead of growing in.
@@ -95,18 +98,30 @@ func update(world: SimWorld, alpha: float, delta: float, ground: float, cue: Cue
 	frame.fill(bodies, delta)
 
 
-## The slot whose figure stands for shots fired by a `type` soldier at (x, z), squad middle at
-## squad_x: the nearest one of that type; NOBODY when none stands.
-func shooter_near(x: float, z: float, type: int, squad_x: float) -> int:
+## The slots whose figures stand for shots, each once: for every shot (x, z, unit type) the nearest
+## one of its type. squad_x is the real squad's middle. Called with up to 300 shots in a frame, so
+## it ends as soon as every figure fires.
+func shooters(shots: PackedVector3Array, squad_x: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
 	if figures.count == 0:
-		return NOBODY
+		return out
+	_fires.fill(0)
 	var strip := frame.wall_strip(_gap)
-	var at := x
-	if x > strip.y:
-		at += x - strip.y
-	elif x < strip.x:
-		at += x - strip.x
-	return _links.nearest(at - squad_x, z, type)
+	for shot in shots:
+		# Undo the squeeze at a wall (ArmyFrame.walk).
+		var at := shot.x
+		if at > strip.y:
+			at += at - strip.y
+		elif at < strip.x:
+			at += at - strip.x
+		var slot := _links.nearest(at - squad_x, shot.y, int(shot.z))
+		if slot == NOBODY or _fires[slot] == 1:
+			continue
+		_fires[slot] = 1
+		out.append(slot)
+		if out.size() == figures.count:
+			break
+	return out
 
 
 ## Metres between each real soldier and the figure that stands for it, by roster index (tests and
@@ -259,7 +274,8 @@ func _let_fall(type: int, due: int, blow: ArmyBlow) -> int:
 		if blow != null:
 			rank = blow.rank(figures.last_x[h], figures.last_z[h])
 		var entry := Vector2(rank, slot)
-		if not order.has(entry):
+		# Several of the dead may have shared a slot.
+		if blow != null or not order.has(entry):
 			order.append(entry)
 	order.sort()
 	var struck := mini(due, order.size())
