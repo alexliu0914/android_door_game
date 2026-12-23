@@ -37,39 +37,39 @@ const GOLDEN := 0.6180339887
 ## A figure so far outside the warned area may still fall for a soldier inside it.
 const MARGIN := 0.25
 
-var _kind: BossAttack.Kind = BossAttack.Kind.CHARGE
+var kind: BossAttack.Kind = BossAttack.Kind.CHARGE
 ## The warned area as the sim locked it (BossStrike): its middle across the lane, the landing point
 ## of a jump, half its width or its radius, and for a smash where it begins and ends.
-var _at := Vector2.ZERO
-var _reach: float = INF
-var _near: float = -INF
-var _far: float = INF
+var at := Vector2.ZERO
+var reach: float = INF
+var near: float = -INF
+var far: float = INF
 
 
 ## The attack that has just landed; the readouts keep its area until the boss has recovered.
 static func landed(boss: BossReadout) -> ArmyBlow:
 	var out := ArmyBlow.new()
-	out._kind = boss.attack_kind as BossAttack.Kind
-	out._at = Vector2(boss.target_x, 0.0)
-	match out._kind:
+	out.kind = boss.attack_kind as BossAttack.Kind
+	out.at = Vector2(boss.target_x, 0.0)
+	match out.kind:
 		BossAttack.Kind.JUMP:
-			out._at.y = boss.target_z
-			out._reach = boss.jump_radius
+			out.at.y = boss.target_z
+			out.reach = boss.jump_radius
 		BossAttack.Kind.SMASH:
-			out._reach = boss.smash_width * 0.5
-			out._near = boss.target_z
-			out._far = boss.target_z + boss.smash_depth
+			out.reach = boss.smash_width * 0.5
+			out.near = boss.target_z
+			out.far = boss.target_z + boss.smash_depth
 		_:
-			out._reach = boss.strip_width * 0.5
+			out.reach = boss.strip_width * 0.5
 	return out
 
 
 ## Metres from this place to the warned area, 0 inside it.
 func outside(x: float, z: float) -> float:
-	if _kind == BossAttack.Kind.JUMP:
-		return maxf(Vector2(x, z).distance_to(_at) - _reach, 0.0)
-	var aside := maxf(absf(x - _at.x) - _reach, 0.0)
-	return Vector2(aside, maxf(maxf(_near - z, z - _far), 0.0)).length()
+	if kind == BossAttack.Kind.JUMP:
+		return maxf(Vector2(x, z).distance_to(at) - reach, 0.0)
+	var aside := maxf(absf(x - at.x) - reach, 0.0)
+	return Vector2(aside, maxf(maxf(near - z, z - far), 0.0)).length()
 
 
 func hits(x: float, z: float) -> bool:
@@ -85,7 +85,7 @@ func rank(x: float, z: float) -> float:
 
 ## How far into the army the blow reaches this place, in metres: those with the least fall first.
 func depth_of(x: float, z: float) -> float:
-	return Vector2(x, z).distance_to(_at) if _kind == BossAttack.Kind.JUMP else z
+	return Vector2(x, z).distance_to(at) if kind == BossAttack.Kind.JUMP else z
 
 
 ## Throws n of `bodies` from `first` on. `half` is how far the standing figures reach to either
@@ -98,20 +98,20 @@ func throw(
 		order.append(first + k)
 	# From left to right, so nobody flies through another.
 	order.sort_custom(func(a: int, b: int) -> bool: return bodies.x[a] < bodies.x[b])
-	var left := maxf(_at.x - CLEAR + edge, 0.0)
-	var right := maxf(edge - _at.x - CLEAR, 0.0)
+	var left := maxf(at.x - CLEAR + edge, 0.0)
+	var right := maxf(edge - at.x - CLEAR, 0.0)
 	var to_left := roundi(n * left / maxf(left + right, 1e-3))
-	var far := FAR_Z + FAR_Z_EACH * n + FAR_Z_IN_CROWD * maxi(n - CROWD, 0)
-	far = maxf(far, FURTHEST_Z)
+	var furthest := FAR_Z + FAR_Z_EACH * n + FAR_Z_IN_CROWD * maxi(n - CROWD, 0)
+	furthest = maxf(furthest, FURTHEST_Z)
 	for k in n:
 		var goes_left := k < to_left
 		var out := (
 			(to_left - k - 0.5) / to_left if goes_left else (k - to_left + 0.5) / (n - to_left)
 		)
-		var x := _at.x - CLEAR - out * left if goes_left else _at.x + CLEAR + out * right
+		var x := at.x - CLEAR - out * left if goes_left else at.x + CLEAR + out * right
 		x = clampf(x, -edge, edge)
-		var near := BESIDE_Z if absf(x - squad_x) > half + BESIDE_GAP else FRONT_Z
-		var z := lerpf(far, near, _dice(bodies.id[order[k]], 0))
+		var closest := BESIDE_Z if absf(x - squad_x) > half + BESIDE_GAP else FRONT_Z
+		var z := lerpf(furthest, closest, _dice(bodies.id[order[k]], 0))
 		_send(bodies, order[k], Vector2(x, z))
 
 
