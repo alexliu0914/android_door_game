@@ -35,11 +35,19 @@ const PACE_STEP := 0.7548776662
 const REPLAY_STEP := 0.5698402910
 ## Showing Hit or Defeat on everybody: seconds from one start to the next.
 const HIT_EVERY := 0.9
-const DEFEAT_EVERY := 1.9
+const DEFEAT_EVERY := 2.2
+## Before it falls the next one grows in and is seen standing.
+const DEFEAT_AFTER := 0.5
 const FLASH_SECONDS := 0.10
 const FLASH := 0.55
 ## A figure smaller than this has not really arrived and fires no visible shot.
 const SHOOTS_FROM := 0.4
+## How far a shot throws a soldier back, in metres. Every man of a small squad and a volley show it
+## in full; in a crowd that fires at random as much would shimmer, so there it is less.
+const RECOIL := 0.06
+const RECOIL_IN_CROWD := 0.03
+const SQUAD_FIGURES := 40.0
+const CROWD_FIGURES := 150.0
 ## R2 has no skeleton: its step pace (infantry_stage.gd), and how it falls over backwards.
 const R2_RUN_PACE := 2.3
 const R2_IDLE_PACE := 0.3
@@ -150,6 +158,10 @@ func draw(army: Army, delta: float) -> void:
 	_fill_standing(army)
 	_fill_fallen(army)
 	if shows_r5():
+		var crowd := 0.0
+		if not army.real.volley:
+			crowd = smoothstep(SQUAD_FIGURES, CROWD_FIGURES, float(drawn))
+		_r5.recoil = lerpf(RECOIL, RECOIL_IN_CROWD, crowd)
 		_r5.draw(drawn, _x, _z, _flash, _phase, _kick, _size, _once, _once_frame)
 	else:
 		_draw_r2()
@@ -176,6 +188,7 @@ func fire(army: Army, bullets: Bullets) -> void:
 		if not calm.is_empty():
 			var frame := roundi(_phase[i] * (calm.size() - 1))
 			at = calm[frame].lerp(kicked[frame], _kick[i])
+			at.z += _r5.recoil_at(at.y, _kick[i])
 		bullets.fire(Vector3(_x[i] + at.x * size, at.y * size, _z[i] + at.z * size))
 
 
@@ -240,12 +253,15 @@ func _replay(ids: PackedInt32Array) -> void:
 			0.0 if in_step else fposmod((ids[i] - _first_id) * REPLAY_STEP, 1.0) * every
 		)
 		var since := fposmod(_clock + head_start, every)
-		_once_frame[i] = since * FPS
-		_once[i] = Renderer.ONCE_DEFEAT if falls else Renderer.ONCE_HIT
-		_flash[i] = FLASH if since < FLASH_SECONDS else 0.0
 		if falls:
 			# The next one grows in where the last one lay.
 			_size[i] *= minf(minf(since, every - since) * 8.0 + 0.001, 1.0)
+			since -= DEFEAT_AFTER
+		_flash[i] = FLASH if since >= 0.0 and since < FLASH_SECONDS else 0.0
+		_once_frame[i] = maxf(since, 0.0) * FPS
+		_once[i] = Renderer.ONCE_DEFEAT if falls else Renderer.ONCE_HIT
+		if since < 0.0:
+			_once[i] = Renderer.ONCE_NONE
 
 
 func _fill_fallen(army: Army) -> void:

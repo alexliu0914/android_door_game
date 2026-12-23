@@ -16,6 +16,10 @@ func join(army: Army) -> void:
 	army.ground_speed = _registry.battle.scroll_speed if running else 0.0
 
 
+func joined() -> bool:
+	return _joined
+
+
 ## The player steers from here on.
 func let_go() -> void:
 	_path.clear()

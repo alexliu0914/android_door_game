@@ -30,7 +30,7 @@ output="$(realpath -m "${output_arg:-$REPO_ROOT/build/android/be-art-prototype-$
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-tar -C "$REPO_ROOT" --exclude=./.git --exclude=./.godot --exclude=./build -cf - . | tar -C "$stage" -xf -
+tar -C "$REPO_ROOT" --exclude=./.git --exclude=./.godot --exclude=./build --exclude=./tools/art/r5/out -cf - . | tar -C "$stage" -xf -
 
 sed -i \
 	-e 's|^config/name=.*|config/name="BE Art Prototype"|' \

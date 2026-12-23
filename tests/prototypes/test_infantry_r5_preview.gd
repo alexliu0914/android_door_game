@@ -125,12 +125,28 @@ func test_choices_stay_lit_across_tabs() -> void:
 	assert_false(_button("R5 Standard").button_pressed)
 
 
+## The wrapped notes and the page's height depend on each other. Once that went round for ever
+## inside a frame, when a page was a little too high for its place, and took the app down.
+func test_pages_settle_at_any_height() -> void:
+	var menu := _preview.menu()
+	_preview.open_menu(true)
+	var changes := [0]
+	for page in menu._pages:
+		page.minimum_size_changed.connect(func() -> void: changes[0] += 1)
+	for most in range(200, 800, 40):
+		menu.fit(most)
+		for tab in Menu.TABS.size():
+			menu.open_tab(tab)
+			await wait_process_frames(1)
+			assert_gt(menu._pages[tab].size.x, 900.0, "tab %d keeps its width at %d" % [tab, most])
+	assert_lt(changes[0], 200)
+
+
 func test_buttons_are_big_enough_for_a_thumb() -> void:
 	for found in _preview.find_children("*", "Button", true, false):
 		assert_gte((found as Button).custom_minimum_size.y, 72.0, (found as Button).text)
 
 
-## Every figure's place and step phase, by its id.
 func test_missing_models_leave_r2_and_a_message() -> void:
 	_open(false)
 	assert_eq(_stage.model, Models.Model.R2)
@@ -139,16 +155,17 @@ func test_missing_models_leave_r2_and_a_message() -> void:
 	assert_string_contains(_stage.models.problem(Models.Model.LITE), "infantry_r5_lite.glb")
 	assert_true(_button("R5 Lite（缺檔）").disabled)
 	_play(5)
-	assert_eq(_stage.troops.r2().multimesh.visible_instance_count, 30)
+	assert_eq(_stage.troops.r2().multimesh.visible_instance_count, 61, "100 in C2")
 	assert_true(_preview.hud().lines({"frames": 0}).size() > 5)
 
 
-func test_hidden_panels_come_back_with_a_touch() -> void:
-	_preview.set_ui_visible(false)
-	var touch := InputEventScreenTouch.new()
-	touch.pressed = true
-	_preview._unhandled_input(touch)
-	assert_true(_preview.ui_visible())
+func test_the_first_picture() -> void:
+	assert_eq(_stage.model, Models.Model.STANDARD)
+	assert_eq([_stage.army.real_count(), _stage.army.mode()], [100, Rules.Mode.C2])
+	assert_eq([_stage.env, _stage.anim], [Stage.Env.ISLAND, Troops.Anim.RUN_SHOOT])
+	assert_eq(_stage.view, Stage.View.GAME)
+	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_2X)
+	assert_string_contains("".join(_preview.hud().lines({"frames": 0})), "反鋸齒 2×")
 
 
 func test_back_closes_one_thing_at_a_time() -> void:
@@ -165,11 +182,13 @@ func test_back_closes_one_thing_at_a_time() -> void:
 func test_the_old_prototype_opens_and_closes() -> void:
 	_press("開啟舊版")
 	assert_false(_stage.visible)
+	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_DISABLED)
 	await wait_process_frames(2)
 	assert_true(_preview.go_back())
 	await wait_process_frames(2)
 	assert_true(_stage.visible)
 	assert_true(_stage.camera.current)
+	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_2X)
 
 
 func test_capture_arguments() -> void:

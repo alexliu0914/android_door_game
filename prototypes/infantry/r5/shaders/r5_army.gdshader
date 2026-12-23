@@ -27,6 +27,10 @@ uniform vec4 clip_was = vec4(0.0, 1.0, 0.0, 1.0);
 uniform float fade = 1.0;
 uniform bool animate = true;
 uniform bool between_frames = true;
+// Metres a shot throws the upper body back on top of the clip, whose own recoil is lost at the
+// size a soldier has on the phone. The feet stay where they are.
+uniform float recoil = 0.0;
+uniform vec2 recoil_heights = vec2(0.15, 0.6);
 
 uniform sampler2D base_map : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap, repeat_disable;
@@ -144,6 +148,7 @@ void vertex() {
 		m += (bone_pose(slot.g, rows, kick, once) - m) * (1.0 - CUSTOM0.b);
 	}
 	VERTEX = (vec4(v, 1.0) * m).xyz;
+	VERTEX.z += recoil * kick * smoothstep(recoil_heights.x, recoil_heights.y, VERTEX.y);
 	// The blended matrix, not its inverse transpose: the bones never stretch, and the engine
 	// normalises all three.
 	NORMAL = (vec4(NORMAL, 0.0) * m).xyz;

@@ -22,7 +22,13 @@ const ROW_FROM_Z := -38.0
 const GONE_Z := -90.0
 
 ## False leaves the ground free of warnings and strike flashes.
-var warnings_on: bool = true
+var warnings_on: bool = true:
+	set(on):
+		warnings_on = on
+		if not on and _lane != null:
+			# The steps below only stop renewing them, so one under way would stay.
+			_lane.warn_charge(_aim_x, _size, -1.0)
+			_lane.warn_circle(_aim_x, _boss.jump_reach, _size, -1.0)
 var busy: bool = false
 
 var _lane: Lane
@@ -43,7 +49,10 @@ var _robot_x := PackedFloat32Array()
 var _robot_z := PackedFloat32Array()
 
 
+## What is under way goes on here: advance() puts it on the new road.
 func set_lane(lane: Lane) -> void:
+	if _lane != null:
+		_lane.clear()
 	_lane = lane
 	_boss = lane.registry.bosses[lane.registry.levels[0].boss]
 
@@ -69,6 +78,8 @@ func enter_boss(charges: bool) -> void:
 func start_busy() -> void:
 	clear()
 	busy = true
+	# Its attacks go down the middle, wherever the last scenario aimed.
+	_aim_x = 0.0
 	_round = 0.0
 	_row = ROW_FROM_Z
 	_robot_x.resize(ROBOTS)

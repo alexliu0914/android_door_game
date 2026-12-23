@@ -7,6 +7,11 @@ extends RefCounted
 const TARGET_MEAN := 60.0
 const TARGET_LOWEST := 50.0
 const TARGET_P95 := 20.0
+## Judged as the table prints them, whole FPS and tenths of a millisecond: a screen that runs at 60
+## Hz really shows 59.9 or so and would fail without having missed a frame.
+const MSAA_NAMES: Array[String] = ["關", "2×", "4×", "8×"]
+const FPS_STEP := 1.0
+const MS_STEP := 0.1
 
 var _times := PackedFloat64Array()
 var _count: int = 0
@@ -92,12 +97,20 @@ static func drawn(viewport: Viewport) -> Vector3i:
 	)
 
 
+static func mean_passes(result: Dictionary) -> bool:
+	return snappedf(result["mean"], FPS_STEP) >= TARGET_MEAN
+
+
+static func lowest_passes(result: Dictionary) -> bool:
+	return snappedf(result["lowest"], FPS_STEP) >= TARGET_LOWEST
+
+
+static func p95_passes(result: Dictionary) -> bool:
+	return snappedf(result["p95"], MS_STEP) <= TARGET_P95
+
+
 static func passes(result: Dictionary) -> bool:
-	return (
-		result["mean"] >= TARGET_MEAN
-		and result["lowest"] >= TARGET_LOWEST
-		and result["p95"] <= TARGET_P95
-	)
+	return mean_passes(result) and lowest_passes(result) and p95_passes(result)
 
 
 func _in_order() -> PackedFloat64Array:

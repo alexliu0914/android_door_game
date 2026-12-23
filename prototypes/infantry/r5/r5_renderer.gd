@@ -27,12 +27,23 @@ const ONCE_CLIPS: Array[String] = ["", "Hit", "Defeat"]
 ## Frames a one-shot takes to blend in, and a hit to blend out again.
 const ONCE_IN := 1.5
 const HIT_OUT := 3.0
+## Heights between which the push grows from nothing (the feet) to all of it (the arms and up).
+const RECOIL_FROM := 0.15
+const RECOIL_FULL := 0.6
 ## As in the older prototype: the lane, with room for a soldier leaning or falling. One box for
 ## the whole army, so nobody is culled alone at the edge of the screen.
 const BOUNDS := AABB(Vector3(-20.0, -5.0, -120.0), Vector3(40.0, 20.0, 160.0))
 
 ## Size of every soldier about its feet, on top of its own `size` in draw().
 var model_scale: float = 1.0
+## Metres a shot throws the upper body back, on top of the clips: at the game's camera a soldier is
+## 60 to 90 pixels tall and the clips' recoil is about one of them. Only drawn; nobody's place
+## changes.
+var recoil: float = 0.0:
+	set(metres):
+		if metres != recoil:
+			recoil = metres
+			set_param("recoil", metres)
 
 var _bank: Bank
 var _capacity: int = 0
@@ -68,6 +79,7 @@ func setup(bank: Bank, capacity: int) -> void:
 	# Contact shadows ground the soldiers; a second pass over the army would double its cost.
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_buffer.resize(capacity * STRIDE)
+	set_param("recoil_heights", Vector2(RECOIL_FROM, RECOIL_FULL))
 	set_bank(bank)
 
 
@@ -177,6 +189,11 @@ func draw(
 			_buffer[o + COLOR_AT + 2] = 0.0
 	multimesh.buffer = _buffer
 	multimesh.visible_instance_count = count
+
+
+## How far a shot moves a point at height `y` towards the rear, as the shader does it.
+func recoil_at(y: float, kick: float) -> float:
+	return recoil * kick * smoothstep(RECOIL_FROM, RECOIL_FULL, y)
 
 
 ## Weight of a one-shot clip at a frame. A hit gives the pose back at its end, a defeat keeps it.

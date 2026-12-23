@@ -8,6 +8,8 @@ extends RefCounted
 const DT := SimState.DT
 ## Nearest the lane's middle line a front contact is looked for, in metres to either side.
 const CONTACT_HALF_WIDTH := 0.25
+## Irrational step for the head start of each soldier's first shot, by its number.
+const SHOT_STEP := 0.7548776662
 
 var state: SimState
 var soldiers: SoldierStore
@@ -17,6 +19,8 @@ var link := PackedInt32Array()
 ## Fastest the squad follows its target, in metres per second (InputAdapter.key_speed).
 var slide_speed: float = 8.0
 var firing: bool = true
+## Everybody shoots at the same moment; set with set_volley().
+var volley: bool = false
 ## Soldiers that fired since the caller last cleared the count.
 var shots := PackedInt32Array()
 var shot_count: int = 0
@@ -75,6 +79,7 @@ func add(n: int) -> void:
 	ArmyOps.add_soldiers(state, state.battle.squad_unit, n)
 	for i in range(first, soldiers.count):
 		link[i] = -1
+	_wind_timers(first)
 
 
 ## Takes soldier i away; the last one moves into its place. Returns the index that moved, or i.
@@ -87,13 +92,29 @@ func remove(i: int) -> int:
 	return last
 
 
-## As CleanupSim does while the reserve lasts: a new soldier on the fallen one's place.
+## The game lets every newcomer shoot at once, which keeps a squad that arrived together firing
+## together. Here each has its own head start instead, or the first one's time for volleys.
+func set_volley(on: bool) -> void:
+	if on == volley:
+		return
+	volley = on
+	_wind_timers(0)
+
+
+func _wind_timers(first: int) -> void:
+	var cooldown := state.unit_cooldown[state.battle.squad_unit]
+	for i in range(first, soldiers.count):
+		var own := cooldown * fposmod(soldiers.ident[i] * SHOT_STEP, 1.0)
+		soldiers.fire_timer[i] = soldiers.fire_timer[0] if volley else own
+
+
+## As CleanupSim does while the reserve lasts: a new soldier on the fallen one's place. It goes on
+## in the fallen one's firing rhythm, where the game's would shoot at once.
 func refill(i: int) -> bool:
 	var type := ArmyOps.take_refill(state, soldiers.type_id[i])
 	if type < 0:
 		return false
 	soldiers.hp[i] = state.registry.units[type].hp
-	soldiers.fire_timer[i] = 0.0
 	soldiers.renew(i)
 	return true
 

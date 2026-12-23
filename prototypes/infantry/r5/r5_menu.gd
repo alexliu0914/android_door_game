@@ -30,6 +30,7 @@ func setup(stage: Stage) -> void:
 	_build_scenery(_pages[3])
 	_build_scenarios(_pages[4])
 	_build_tests(_pages[5])
+	_let_drags_through()
 	open_tab(0)
 
 
@@ -210,7 +211,7 @@ func _build_scenery(page: VBoxContainer) -> void:
 	_choices(
 		page,
 		"反鋸齒",
-		["關（同遊戲）", "MSAA 2×", "MSAA 4×"],
+		["關（同遊戲）", "MSAA 2×（預設）", "MSAA 4×"],
 		func() -> int: return MSAA.find(get_viewport().msaa_3d) if is_inside_tree() else 0,
 		func(i: int) -> void: get_viewport().msaa_3d = MSAA[i]
 	)

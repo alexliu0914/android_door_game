@@ -30,8 +30,7 @@ static func of(kind: Kind) -> Array[Dictionary]:
 ## Puts the stage where the entry wants it. Its model must be there.
 static func apply(entry: Dictionary, stage: Stage) -> void:
 	stage.view = Stage.View.GAME
-	stage.volleys = false
-	stage.troops.in_step = false
+	stage.set_volleys(false)
 	stage.bullets_on = true
 	stage.animated = entry["animated"]
 	stage.between_frames = true
@@ -65,7 +64,7 @@ static func _eight() -> Array[Dictionary]:
 		_entry("R5 Standard C2（畫 150）", standard, Rules.Mode.C2),
 		_entry("R5 Lite C4（畫 150）", lite, Rules.Mode.C4),
 		_entry("R5 Standard C4（畫 150）", standard, Rules.Mode.C4),
-		_heaviest("最重：海島＋300 全數＋陰影＋預警"),
+		_heaviest("最重：海島 300 全數"),
 	]
 	return out
 

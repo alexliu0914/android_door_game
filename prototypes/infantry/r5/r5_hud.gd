@@ -79,7 +79,8 @@ func lines(times: Dictionary) -> PackedStringArray:
 		"動畫貼圖 %s　士兵貼圖 %s　全部貼圖 %s" % [_bytes(cost["bones"]), _bytes(cost["maps"]), _bytes(textures)]
 	)
 	var free: int = OS.get_memory_info().get("available", -1)
-	out.append("可用記憶體 %s　程式 %.1f ms" % [_bytes(free), s.step_usec / 1000.0])
+	var smooth := Stats.MSAA_NAMES[get_viewport().msaa_3d]
+	out.append("可用記憶體 %s　程式 %.1f ms　反鋸齒 %s" % [_bytes(free), s.step_usec / 1000.0, smooth])
 	if s.plan.mode == Rules.Mode.C4 and s.view == Stage.View.GAME:
 		var at := s.plan.plan
 		var values := [at.pitch, at.requested, at.applied, at.reachable]

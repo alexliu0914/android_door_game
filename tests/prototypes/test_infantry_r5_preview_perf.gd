@@ -11,6 +11,7 @@ const PREVIEW := "res://prototypes/infantry/r5/r5_preview.tscn"
 const Rules := preload("res://prototypes/infantry/r5/r5_rules.gd")
 const Stage := preload("res://prototypes/infantry/r5/r5_stage.gd")
 const Stats := preload("res://prototypes/infantry/r5/r5_perf_stats.gd")
+const Table := preload("res://prototypes/infantry/r5/r5_perf_table.gd")
 
 var _bank: Bank
 var _preview: Preview
@@ -104,6 +105,16 @@ func test_targets() -> void:
 		assert_false(Stats.passes(bad), key)
 
 
+func test_a_screen_that_holds_60_hz_passes() -> void:
+	for hz: float in [59.94, 60.0]:
+		var stats := Stats.new(2000)
+		for i in 1200:
+			stats.add(1000.0 / hz + (0.3 if i % 2 == 0 else -0.3))
+		assert_true(Stats.passes(stats.summary()), "%s Hz" % hz)
+	assert_false(Stats.passes({"mean": 59.4, "lowest": 58.0, "p95": 17.0}))
+	assert_false(Stats.passes({"mean": 61.0, "lowest": 58.0, "p95": 20.1}))
+
+
 func test_the_eight_cases_set_the_stage() -> void:
 	_adopt()
 	var stage := _preview.stage()
@@ -176,15 +187,71 @@ func test_missing_models_are_rows_without_numbers() -> void:
 	DirAccess.remove_absolute(perf.saved_to)
 
 
-func test_stopping_and_coming_back() -> void:
+func test_stopping_before_the_first_row_reports_nothing() -> void:
 	_adopt()
 	var perf := _preview.perf()
 	perf.warm_seconds = 5.0
 	perf.start(Cases.Kind.CASES, _preview.stage())
 	await wait_process_frames(3)
-	perf.resume()
-	assert_true(perf.is_running(), "the case starts over")
 	assert_true(_preview.go_back(), "the back button stops a test")
 	assert_false(perf.is_running())
 	assert_true(perf.last_report.is_empty())
 	assert_false(_preview.table().visible)
+
+
+func test_stopping_keeps_the_finished_rows() -> void:
+	_adopt()
+	var perf := _preview.perf()
+	perf.start(Cases.Kind.SOAK, _preview.stage())
+	while perf._rows.size() < 2:
+		await wait_process_frames(1)
+	assert_true(_preview.go_back())
+	assert_false(perf.is_running())
+	assert_eq((perf.last_report["rows"] as Array).size(), 2)
+	assert_true(perf.last_report["stopped"])
+	assert_true(_preview.table().visible)
+	assert_string_contains("".join(Table.warnings(perf.last_report)), "2 / 10")
+	DirAccess.remove_absolute(perf.saved_to)
+
+
+## The time away must count for nothing: no sample, no part of the row, and a phone that cooled
+## down warms up again, also in the middle of the endurance test.
+func test_coming_back_starts_the_row_over() -> void:
+	_adopt()
+	var perf := _preview.perf()
+	perf.start(Cases.Kind.SOAK, _preview.stage())
+	perf.soak_seconds = 0.4
+	while perf._rows.size() < 1 or perf._stats.size() < 3:
+		await wait_process_frames(1)
+	assert_eq(perf._warm, 0.0, "later rows go on without a warm-up")
+	perf.warm_seconds = 0.2
+	_preview.notification(NOTIFICATION_APPLICATION_PAUSED)
+	var samples := perf._stats.size()
+	OS.delay_msec(500)
+	await wait_process_frames(2)
+	assert_eq([perf._rows.size(), perf._stats.size()], [1, samples], "nothing is timed meanwhile")
+	_preview.notification(NOTIFICATION_APPLICATION_RESUMED)
+	assert_eq(perf._stats.size(), 0)
+	assert_almost_eq(perf._left, 0.4, 0.001)
+	assert_gt(perf._warm, 0.0)
+	while perf._rows.size() < 3:
+		await wait_process_frames(1)
+	var cut: Array = perf._rows.map(func(row: Dictionary) -> bool: return row["interrupted"])
+	assert_eq(cut, [false, true, false])
+	assert_lt(perf._rows[1]["longest"], 400.0)
+	perf.stop()
+	assert_string_contains("".join(Table.warnings(perf.last_report)), "不是連續五分鐘")
+	DirAccess.remove_absolute(perf.saved_to)
+
+
+func test_the_table_tells_memory_and_a_slow_screen() -> void:
+	var rows: Array = []
+	for free: int in [4 << 30, 2 << 30, 3 << 30]:
+		rows.append({"missing": false, "memory_available": free, "texture_bytes": 5 << 20})
+	var line := Table.memory(rows)
+	for part: String in ["第一列 4.0", "最後一列 3.0", "最低 2.0"]:
+		assert_string_contains(line, part)
+	var report := {"stopped": false, "rows": [], "kind": Cases.Kind.CASES, "refresh_hz": 60.0}
+	assert_eq(Table.warnings(report).size(), 1)
+	report["refresh_hz"] = 120.0
+	assert_eq(Table.warnings(report).size(), 0)

@@ -6,6 +6,8 @@ const BUTTON_HEIGHT := 84.0
 const FONT_SIZE := 30
 const SMALL_FONT_SIZE := 26
 const GAP := 10
+## Inside a button left and right: six animation names have to fit into one row.
+const SIDE_PAD := 2.0
 const PANEL := Color(0.05, 0.08, 0.12, 0.82)
 const PLAIN := Color(0.17, 0.23, 0.31, 0.95)
 const PRESSED := Color(0.26, 0.34, 0.44, 1.0)
@@ -28,7 +30,10 @@ static func theme() -> Theme:
 		"focus": Color.TRANSPARENT,
 	}
 	for state: String in states:
-		out.set_stylebox(state, "Button", box(states[state]))
+		var look := box(states[state])
+		look.content_margin_left = SIDE_PAD
+		look.content_margin_right = SIDE_PAD
+		out.set_stylebox(state, "Button", look)
 	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
 		out.set_color(state, "Button", INK)
 	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
@@ -60,8 +65,6 @@ static func button(text: String, lit: bool = false) -> Button:
 	out.clip_text = true
 	out.custom_minimum_size = Vector2(0.0, BUTTON_HEIGHT)
 	out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# A drag that starts on a button still scrolls the page.
-	out.mouse_filter = Control.MOUSE_FILTER_PASS
 	if not lit:
 		out.add_theme_stylebox_override("pressed", box(PRESSED))
 		out.add_theme_color_override("font_pressed_color", INK)

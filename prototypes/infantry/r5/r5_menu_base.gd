@@ -5,6 +5,9 @@ extends PanelContainer
 
 const Kit := preload("res://prototypes/infantry/r5/r5_menu_kit.gd")
 const LABEL_WIDTH := 100.0
+## Pixels a finger may roll up or down on a button before that counts as scrolling. With none, a
+## tap on the phone that moves by a single pixel presses nothing.
+const TAP_SLOP := 24
 
 var _tabs: Array[Button] = []
 var _pages: Array[VBoxContainer] = []
@@ -39,7 +42,6 @@ func fit(most: float) -> void:
 		if page.visible:
 			wanted = page.get_combined_minimum_size().y
 	_scroll.custom_minimum_size.y = minf(wanted, most)
-	reset_size()
 
 
 ## Lights the buttons for what is shown now.
@@ -70,6 +72,10 @@ func _make_tabs(titles: Array[String]) -> void:
 		_tabs.append(tab)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# A bar that comes and goes takes width from the wrapped notes: they grow by a line, which hides
+	# it again, and so on without end within one frame.
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	_scroll.scroll_deadzone = TAP_SLOP
 	column.add_child(_scroll)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -80,6 +86,13 @@ func _make_tabs(titles: Array[String]) -> void:
 		page.minimum_size_changed.connect(func() -> void: fit(_most))
 		stack.add_child(page)
 		_pages.append(page)
+
+
+## A drag that starts on a button of a page still scrolls it. The other buttons keep their touches,
+## or the thumb would steer the squad through them.
+func _let_drags_through() -> void:
+	for found in _scroll.find_children("*", "Button", true, false):
+		(found as Button).mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _names(values: Array, pattern: String) -> Array[String]:
@@ -104,9 +117,12 @@ func _choices(
 ) -> Array[Button]:
 	var row := _row(page, title)
 	var buttons: Array[Button] = []
+	var small := labels.size() > 5
+	for text in labels:
+		small = small or text.length() > 8
 	for i in labels.size():
 		var button := Kit.button(labels[i], true)
-		if labels.size() > 5 or labels[i].length() > 8:
+		if small:
 			button.add_theme_font_size_override("font_size", Kit.SMALL_FONT_SIZE)
 		button.pressed.connect(_do.bind(pick.bind(i)))
 		row.add_child(button)

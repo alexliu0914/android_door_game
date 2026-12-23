@@ -7,7 +7,7 @@ extends Node
 ## smooths.
 
 signal progressed
-## The report, or an empty dictionary after stop().
+## The report; one of the finished rows after stop(), or an empty dictionary if there are none.
 signal finished(report: Dictionary)
 
 const Cases := preload("res://prototypes/infantry/r5/r5_perf_cases.gd")
@@ -21,7 +21,7 @@ const SAMPLES := 5000
 var measure_seconds: float = 20.0
 var soak_seconds: float = 30.0
 var warm_seconds: float = 3.0
-## The last complete report since the app started, and the file it was written to.
+## The last report since the app started, and the file it was written to.
 var last_report: Dictionary = {}
 var saved_to: String = ""
 
@@ -34,6 +34,9 @@ var _stats := Stats.new(SAMPLES)
 var _warm: float = 0.0
 var _left: float = 0.0
 var _last_tick: int = 0
+## The app is not on the screen, and the row under way was cut in two by that.
+var _away: bool = false
+var _interrupted: bool = false
 var _since_probe: float = 0.0
 var _probe := {}
 var _kept := {}
@@ -52,6 +55,8 @@ func start(kind: Cases.Kind, stage: Stage) -> void:
 	_kind = kind
 	_cases = Cases.of(kind)
 	_rows = []
+	_away = false
+	_interrupted = false
 	_keep_choices()
 	DisplayServer.screen_set_keep_on(true)
 	_at = 0
@@ -60,14 +65,30 @@ func start(kind: Cases.Kind, stage: Stage) -> void:
 	_begin_case()
 
 
+## Ends the run early. What was measured completely so far is reported all the same.
 func stop() -> void:
-	if is_running():
+	if not is_running():
+		return
+	var measured := 0
+	for row in _rows:
+		measured += int(not row["missing"])
+	if measured > 0:
+		_finish(true)
+	else:
 		_end({})
 
 
-## The app was away: what the running case measured so far is worthless, so it starts over.
+## The app leaves the screen: the time until resume() is nobody's frame time.
+func pause() -> void:
+	_away = true
+
+
+## The app was away: what the running case measured so far is worthless, so it starts over with a
+## warm-up, and its row says so.
 func resume() -> void:
+	_away = false
 	if is_running():
+		_interrupted = true
 		_begin_case()
 
 
@@ -90,6 +111,8 @@ func status() -> String:
 
 
 func _process(_delta: float) -> void:
+	if _away:
+		return
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_tick) / 1000.0
 	_last_tick = now
@@ -116,7 +139,7 @@ func _begin_case() -> void:
 	_probe = {"draws": 0, "primitives": 0, "drawn": 0, "script_ms": 0.0}
 	_left = soak_seconds if _kind == Cases.Kind.SOAK else measure_seconds
 	_last_tick = Time.get_ticks_usec()
-	_warm = 0.0 if entry["goes_on"] else warm_seconds
+	_warm = warm_seconds if _interrupted or not entry["goes_on"] else 0.0
 	if not _stage.models.has(entry["model"]):
 		_rows.append({"name": entry["name"], "missing": true})
 		_next_case()
@@ -129,6 +152,8 @@ func _end_case() -> void:
 	var row := _stats.summary()
 	row["name"] = _cases[_at]["name"]
 	row["missing"] = false
+	row["interrupted"] = _interrupted
+	_interrupted = false
 	row["real"] = _stage.army.real_count()
 	row["drawn"] = _probe["drawn"]
 	row["draws"] = _probe["draws"]
@@ -145,8 +170,14 @@ func _next_case() -> void:
 	_at += 1
 	if _at < _cases.size():
 		_begin_case()
-		return
+	else:
+		_finish(false)
+
+
+func _finish(stopped: bool) -> void:
 	var report := _report()
+	report["stopped"] = stopped
+	report["planned"] = _cases.size()
 	last_report = report
 	_save(report)
 	_end(report)
@@ -169,6 +200,7 @@ func _read_monitors() -> void:
 
 func _report() -> Dictionary:
 	var size := DisplayServer.window_get_size()
+	var hz := DisplayServer.screen_get_refresh_rate()
 	return {
 		"kind": _kind,
 		"title": Cases.title(_kind),
@@ -178,7 +210,7 @@ func _report() -> Dictionary:
 		"gpu": RenderingServer.get_video_adapter_name(),
 		"api": RenderingServer.get_video_adapter_api_version(),
 		"screen": [size.x, size.y],
-		"refresh_hz": DisplayServer.screen_get_refresh_rate(),
+		"refresh_hz": hz if hz > 0.0 else -1.0,
 		"msaa": get_viewport().msaa_3d,
 		"debug_build": OS.is_debug_build(),
 		"targets":

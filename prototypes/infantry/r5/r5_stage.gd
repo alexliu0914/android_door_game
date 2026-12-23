@@ -21,9 +21,7 @@ const Rules := preload("res://prototypes/infantry/r5/r5_rules.gd")
 const Show := preload("res://prototypes/infantry/r5/r5_stage_show.gd")
 const Troops := preload("res://prototypes/infantry/r5/r5_stage_troops.gd")
 
-const START_COUNT := 30
-## Irrational step for the head start of each soldier's first shot, by its number.
-const SHOT_STEP := 0.7548776662
+const START_COUNT := 100
 ## The close-up camera: field of view across, and degrees about the soldier for each View.
 const ORBIT_FOV := 24.0
 const VIEW_YAW: Array[float] = [180.0, 0.0, 90.0, 180.0, 0.0]
@@ -68,7 +66,6 @@ var lane: LaneBase
 var _lanes: Array[LaneBase] = []
 var _owed: float = 0.0
 var _clock: float = 0.0
-var _seen_ident: int = 1
 var _seed: int = 1
 
 
@@ -104,7 +101,7 @@ func _ready() -> void:
 	add_child(camera)
 	set_env(env)
 	set_model(models.first_choice())
-	set_mode(Rules.Mode.C4)
+	set_mode(Rules.Mode.C2)
 	restart(START_COUNT)
 
 
@@ -114,8 +111,8 @@ func restart(count: int = 0) -> void:
 	growing = false
 	losing = false
 	acts.clear()
+	_apply_volley()
 	army.reset(count if count > 0 else maxi(army.real_count(), 1))
-	_seen_ident = 1
 	_clock = 0.0
 	_apply_anim()
 	troops.rewind(army)
@@ -143,10 +140,11 @@ func set_effects() -> void:
 		r5.set_half_textures(half_textures)
 
 
+## Boss, gate, warnings and robots go on in the other environment.
 func set_env(wanted: Env) -> void:
 	env = wanted
-	if lane != null:
-		acts.clear()
+	if lane == _lanes[wanted]:
+		return
 	lane = _lanes[wanted]
 	for other in _lanes:
 		other.set_active(other == lane)
@@ -172,14 +170,19 @@ func set_anim(wanted: Troops.Anim) -> void:
 func set_volleys(on: bool) -> void:
 	volleys = on
 	troops.in_step = on
-	_seen_ident = 1
-	_settle_shots()
+	_apply_volley()
 
 
-## Grows or shrinks to n where it stands; nobody is seen to fall. 0 leaves an empty road.
+## Grows or shrinks to n where it stands; nobody is seen to fall. 0 leaves an empty road. Ends a
+## scenario with an army of its own, which would change the number again.
 func set_count(n: int) -> void:
 	growing = false
 	losing = false
+	if is_playing() and not scenario.joined():
+		acts.clear()
+		scenario.time = scenario.seconds
+		_scenario_over()
+	army.set_reserve(0)
 	var more := n - army.real_count()
 	if more > 0:
 		army.add(more)
@@ -204,12 +207,13 @@ func play(id: StringName, live: bool = false, count: int = 0) -> void:
 	growing = false
 	losing = false
 	scenario = Live.new(id)
+	_apply_volley()
 	if live:
+		army.set_reserve(0)
 		scenario.join(army)
 	else:
 		scenario.begin(army, count)
 		troops.rewind(army)
-		_seen_ident = 1
 		plan.reset()
 	if id == &"boss_charge" or id == &"boss_jump":
 		acts.enter_boss(id == &"boss_charge")
@@ -238,12 +242,10 @@ func step(delta: float, lateral: float = 0.0) -> void:
 	var started := Time.get_ticks_usec()
 	_clock += delta
 	_steer(lateral)
-	_settle_shots()
 	if is_playing():
 		acts.take(scenario.advance(army, delta))
 		if not is_playing():
-			army.set_reserve(0)
-			_apply_anim()
+			_scenario_over()
 	else:
 		_grow_or_lose(delta)
 		army.advance(delta)
@@ -302,22 +304,14 @@ func _apply_anim() -> void:
 	army.ground_speed = lane.battle.scroll_speed if is_running() else 0.0
 
 
-## The game lets every newcomer shoot at once, which keeps a squad that arrived together firing
-## together. Each gets its own head start here instead, or everybody the same for volleys.
-func _settle_shots() -> void:
-	var soldiers := army.real.soldiers
-	if soldiers.next_ident == _seen_ident:
-		return
-	var state := army.real.state
-	var cooldown := state.unit_cooldown[state.battle.squad_unit]
-	var timers := soldiers.fire_timer
-	var idents := soldiers.ident
-	for i in soldiers.count:
-		if volleys:
-			timers[i] = timers[0]
-		elif idents[i] >= _seen_ident:
-			timers[i] = cooldown * fposmod(idents[i] * SHOT_STEP, 1.0)
-	_seen_ident = soldiers.next_ident
+func _apply_volley() -> void:
+	army.real.set_volley(volleys or (is_playing() and scenario.volley))
+
+
+func _scenario_over() -> void:
+	army.set_reserve(0)
+	_apply_volley()
+	_apply_anim()
 
 
 func _grow_or_lose(delta: float) -> void:

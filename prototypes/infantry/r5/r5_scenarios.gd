@@ -57,6 +57,8 @@ var start_count: int = 100
 ## Whether the army runs (the ground moves by) and shoots.
 var running: bool = true
 var shooting: bool = true
+## Everybody shoots at the same moment, whatever the switch in the menu says.
+var volley: bool = false
 var time: float = 0.0
 
 var _events: Array[Dictionary] = []
@@ -187,6 +189,7 @@ func _write_moves() -> void:
 			start_count = 100
 			seconds = 5.0
 			running = false
+			volley = true
 
 
 func _write_boss() -> void:

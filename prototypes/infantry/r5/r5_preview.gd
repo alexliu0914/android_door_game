@@ -16,6 +16,11 @@ const SIDE := 20
 ## Share of the screen the open menu's page may take; below it stands the army.
 const MENU_SHARE := 0.34
 const MENU_REFRESH := 0.5
+## A touch counts as a tap while it is shorter than this and stays within these pixels.
+const TAP_SECONDS := 0.3
+const TAP_REACH := 20.0
+## The game has none; without it the soldiers' outlines look torn at this size on the screen.
+const START_MSAA := Viewport.MSAA_2X
 
 ## True when somebody else calls the stage's step(): the capture tool and the tests.
 var manual: bool = false
@@ -35,11 +40,16 @@ var _status: Label
 var _table: Table
 var _old: Node
 var _old_layer: CanvasLayer
+var _msaa_before_old: Viewport.MSAA = START_MSAA
 var _since_refresh: float = 0.0
+## Where and when the finger went down while everything was hidden; time 0 is no tap.
+var _tap_at := Vector2.ZERO
+var _tap_msec: int = 0
 
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
+	get_viewport().msaa_3d = START_MSAA
 	_stage = Stage.new()
 	_stage.name = "Stage"
 	add_child(_stage)
@@ -65,6 +75,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if not go_back():
 				get_tree().quit()
+		NOTIFICATION_APPLICATION_PAUSED:
+			_perf.pause()
 		NOTIFICATION_APPLICATION_RESUMED:
 			# The finger may have left the screen while the app was away.
 			_new_input()
@@ -72,17 +84,25 @@ func _notification(what: int) -> void:
 			_perf.resume()
 
 
-## With everything hidden nothing is left to press, so any touch brings the panels back.
-func _input_restores(event: InputEvent) -> bool:
+## With everything hidden a short tap brings the panels back. A drag steers the squad as always,
+## so it can be filmed without them.
+func _unhandled_input(event: InputEvent) -> void:
+	if _layer.visible or _old != null:
+		_tap_msec = 0
+		return
 	var touch := event as InputEventScreenTouch
 	var click := event as InputEventMouseButton
-	return (touch != null and touch.pressed) or (click != null and click.pressed)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not _layer.visible and _old == null and _input_restores(event):
+	if touch == null and click == null:
+		return
+	var at := touch.position if touch != null else click.position
+	if touch.pressed if touch != null else click.pressed:
+		_tap_at = at
+		_tap_msec = Time.get_ticks_msec()
+		return
+	var held := (Time.get_ticks_msec() - _tap_msec) / 1000.0
+	if _tap_msec > 0 and held < TAP_SECONDS and at.distance_to(_tap_at) < TAP_REACH:
 		set_ui_visible(true)
-		get_viewport().set_input_as_handled()
+	_tap_msec = 0
 
 
 func _process(delta: float) -> void:
@@ -288,6 +308,9 @@ func _open_old() -> void:
 	open_menu(false)
 	_layer.visible = false
 	_stage.set_shown(false)
+	# As it was judged and measured.
+	_msaa_before_old = get_viewport().msaa_3d
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	_old = (load(OLD_SCENE) as PackedScene).instantiate()
 	add_child(_old)
 	(_old.find_child("Camera3D", true, false) as Camera3D).make_current()
@@ -307,6 +330,9 @@ func _close_old() -> void:
 	_old.queue_free()
 	_old_layer.queue_free()
 	_old = null
+	# It went on collecting the drags meant for the old prototype.
+	_new_input()
+	get_viewport().msaa_3d = _msaa_before_old
 	_stage.set_shown(true)
 	_layer.visible = true
 	_hud.forget()
