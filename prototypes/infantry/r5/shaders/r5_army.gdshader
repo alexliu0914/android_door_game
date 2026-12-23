@@ -7,6 +7,10 @@
 //   COLOR            r first row of a one-shot clip | g its frame | b its weight, negative when
 //                    the legs keep the loop | a unused
 // Per vertex: CUSTOM0 holds two bones, a weight and the hide group; see r5_mesh.gd.
+//
+// Godot's Compatibility renderer takes ALBEDO and EMISSION as display values and makes them
+// linear only after fragment(); light() works on linear ones. So a share of 0.3 below adds about
+// 0.07 of light, and textures arrive here exactly as painted.
 shader_type spatial;
 render_mode cull_back;
 
@@ -38,15 +42,30 @@ uniform float sun = 0.6;
 // Light from all round, a little less from below, as a share of the surface colour. Warm,
 // against the scene's bluish ambient that greys cream and skin.
 uniform vec3 fill = vec3(0.31, 0.29, 0.26);
+// A second lamp from the camera, only where the sun does not reach: the studio pictures the
+// owner approved light the face from the front, while the game's sun stands behind the army.
+uniform float lamp = 0.5;
+// Half way between the eye and that lamp, in view space: where its highlight sits.
+const vec3 LAMP_HALF = vec3(0.31, 0.42, 0.853);
 uniform float ao_strength = 0.9;
-uniform float gloss = 0.85;
+uniform float gloss = 1.35;
+// The sky's reflection on whatever is smooth: a trace everywhere, more towards the outline. It
+// takes the ink out of the blues and lifts helmets off the road.
+uniform float sheen = 0.85;
+uniform float rim = 0.7;
+uniform vec3 rim_color = vec3(0.8, 0.89, 1.0);
 // Metal shows a made-up sky and ground instead of a reflection probe.
-uniform float metal_dark = 0.55;
-uniform float metal_shine = 0.62;
+uniform float metal_dark = 0.8;
+uniform float metal_shine = 0.84;
 uniform vec3 metal_sky = vec3(1.0, 0.98, 0.9);
 uniform vec3 metal_ground = vec3(0.1, 0.07, 0.05);
 
-varying vec2 look;
+// The head carries the helmet, whose clear coat no texture holds; cloth and leather are duller.
+uniform int head_bone = -1;
+uniform float dull = 0.6;
+
+// Hit flash, brightness, share of the gloss.
+varying vec3 look;
 
 mat4 bone_row(int bone, int row) {
 	int x = bone * 3;
@@ -95,7 +114,6 @@ mat4 bone_pose(int bone, vec4 rows, float kick, vec2 once) {
 }
 
 void vertex() {
-	look = vec2(INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.a);
 	float phase = 0.0;
 	float kick = 0.0;
 	vec2 once = vec2(0.0);
@@ -106,6 +124,7 @@ void vertex() {
 	}
 	vec4 rows = vec4(clip_now.xz, clip_was.xz) + vec4(clip_now.yw, clip_was.yw) * phase;
 	ivec4 slot = ivec4(CUSTOM0 * 255.0 + 0.5);
+	look = vec3(INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.a, slot.r == head_bone ? 1.0 : dull);
 	vec3 v = VERTEX;
 	if (slot.a > 0) {
 		vec4 group = vec4(equal(ivec4(slot.a), ivec4(1, 2, 3, 4)));
@@ -145,8 +164,16 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float occlusion = mix(1.0, orm.r, ao_strength);
 	float sky = mix(0.8, 1.0, dot(n, up) * 0.5 + 0.5);
-	float mirror = smoothstep(-0.3, 0.85, dot(reflect(-VIEW, n), up));
+	float across = dot(n, VIEW);
+	// The mirrored direction's height: reflect(-VIEW, n) dot up, without the reflect.
+	float mirrored = 2.0 * across * dot(n, up) - dot(VIEW, up);
+	float mirror = smoothstep(-0.3, 0.7, mirrored);
 	vec3 shine = mix(metal_ground, metal_sky, mirror) * metal_shine * orm.b;
+	float edge = 1.0 - clamp(across, 0.0, 1.0);
+	edge *= edge;
+	float smoothness = 1.0 - orm.g;
+	// Cubed, so it stays on plastic: on the cape and on leather it would look like dust.
+	float gleam = smoothness * smoothness * smoothness * (0.4 + 0.6 * mirror) * (1.0 - orm.b);
 	ALBEDO = mix(tint, flash_color, look.x);
 	METALLIC = orm.b * metal_dark;
 	ROUGHNESS = max(orm.g, 0.08);
@@ -154,20 +181,25 @@ void fragment() {
 	AO = occlusion;
 	AO_LIGHT_AFFECT = 0.4;
 	EMISSION = ALBEDO * (fill * sky + shine) * occlusion + flash_color * look.x * 0.8;
+	// Both are display values, so they add up as squares.
+	vec3 haze = rim_color * (sheen + rim * edge * edge) * gleam * occlusion * look.y * look.z;
+	EMISSION = sqrt(EMISSION * EMISSION + haze * haze);
 }
 
 void light() {
 	float facing = dot(NORMAL, LIGHT);
 	float lit = clamp((facing + wrap) / (1.0 + wrap), 0.0, 1.0);
-	DIFFUSE_LIGHT += lit * sun * ATTENUATION * LIGHT_COLOR / PI;
+	float front = (1.0 - lit) * max(dot(NORMAL, VIEW), 0.0) * lamp;
+	DIFFUSE_LIGHT += (lit * sun + front) * ATTENUATION * LIGHT_COLOR / PI;
 	// One soft lobe: broad and faint on cloth, tighter and brighter on the helmet and on metal,
 	// whose highlight takes its colour. Pale surfaces get less, so white never burns out.
 	float smoothness = 1.0 - ROUGHNESS;
-	float power = mix(5.0, 45.0, smoothness * smoothness);
+	float power = mix(5.0, 90.0, smoothness * smoothness);
 	float spot = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), power);
+	spot += (1.0 - lit) * lamp * pow(max(dot(NORMAL, LAMP_HALF), 0.0), power);
 	float metal = clamp(METALLIC / metal_dark, 0.0, 1.0);
 	vec3 colour = mix(vec3(1.0 - 0.7 * dot(ALBEDO, vec3(0.3, 0.6, 0.1))), ALBEDO, metal);
 	SPECULAR_LIGHT += (
-		spot * smoothness * smoothness * smoothness * gloss * colour * ATTENUATION * LIGHT_COLOR / PI
+		spot * smoothness * smoothness * smoothness * gloss * look.z * colour * ATTENUATION * LIGHT_COLOR / PI
 	);
 }

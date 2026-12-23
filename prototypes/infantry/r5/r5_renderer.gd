@@ -85,6 +85,7 @@ func set_bank(bank: Bank) -> void:
 	set_param("hide_at", hide)
 	set_param("hide_column", bank.columns.size() * Bank.TEXELS_PER_BONE)
 	set_param("leg_bones", bank.leg_mask)
+	set_param("head_bone", bank.columns.get("head", -1))
 	_show_textures()
 	var base := _base if not _base.is_empty() else "Idle"
 	_base = ""

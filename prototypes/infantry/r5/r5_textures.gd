@@ -34,6 +34,23 @@ static func half(texture: Texture2D) -> Texture2D:
 	return out
 
 
+## The texture as a phone gets it: the ETC2 or ASTC file of the same import, which a desktop driver
+## unpacks. The desktop's own format turns helmets greenish at army size, where a block of a small
+## mipmap spans several parts; pictures meant to show the phone's look need this one. Only in the
+## editor's build: an exported game holds the files of its own platform alone.
+static func as_on_phone(texture: Texture2D) -> Texture2D:
+	var settings := ConfigFile.new()
+	if texture == null or settings.load(texture.resource_path + ".import") != OK:
+		return texture
+	# The second holds textures imported with compress/high_quality.
+	var path: String = settings.get_value("remap", "path.etc2", "")
+	path = settings.get_value("remap", "path.astc", path)
+	var out := CompressedTexture2D.new()
+	if path.is_empty() or out.load(path) != OK:
+		return texture
+	return out
+
+
 ## Bytes of the texture with its mipmaps, as the graphics driver receives it.
 static func bytes(texture: Texture2D) -> int:
 	if texture == null:
