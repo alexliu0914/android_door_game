@@ -93,16 +93,16 @@ def stills():
 
 def films():
     """name -> (title, [(label, arguments)])."""
-    whole = dict(seed=632, bot="greedy", seconds=100)
+    whole = dict(seed=632, bot="greedy", seconds=100, msaa=0)
     grow = "0:invincible=1;" + ";".join(
         f"{t}:add=0/{n}" for t, n in
         [(1.5, 4), (3, 5), (4.5, 20), (6, 20), (7.5, 50), (9, 50), (10.5, 75), (12, 75)])
     fight = dict(seed=143, seconds=60, tail=2.5)
     return {
-        "01_v017_v018": ("同 seed 完整一局：v0.1.7 與 v0.1.8", [
+        "01_v017_v018": ("同 seed 完整一局：v0.1.7 與 v0.1.8（MSAA 關）", [
             ("v0.1.7", dict(whole, old=True)), ("v0.1.8", dict(whole))]),
         "02_standard": ("Standard（高畫質）完整一局", [("", dict(seed=106))]),
-        "03_lite": ("Lite（效能模式）完整一局", [("", dict(seed=106, quality="performance"))]),
+        "03_lite": ("Lite（效能模式）完整一局", [("", dict(seed=106, quality="performance", msaa=0))]),
         "04_growth": ("開局到 300 人擴編（以除錯指令加人）", [
             ("", dict(seed=5, do=grow, steer="still", seconds=15))]),
         "05_steering": ("快速左右移動與貼牆（150 人）", [
@@ -134,7 +134,9 @@ def play(name, args, out, old, shots=None, film=None):
     command += ["--audio-driver", "Dummy", "--rendering-driver", "opengl3", "--fixed-fps", "60"]
     command += ["--resolution", FILM if film else PHONE]
     command += ["--script", "res://tools/capture/capture_game.gd", "--"] + words
-    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    # Several games at once share the processor better with one drawing thread each.
+    env = dict(os.environ, LP_NUM_THREADS="1")
+    done = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
     lines = [x for x in (done.stdout + done.stderr).splitlines() if "capture_game" in x]
     bad = [x for x in (done.stdout + done.stderr).splitlines() if "SCRIPT ERROR" in x]
     print(f"{name}: " + " | ".join(lines + bad[:3]), flush=True)
