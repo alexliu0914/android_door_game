@@ -1,0 +1,203 @@
+name: Art prototype
+
+# The P4-A6.0 infantry prototype (R1, R2 and R5): its own APK, the review pictures and videos of R1 and R2,
+# and the R3 master model with its Blender renders,
+# as artifacts, and a check that the game's own APKs hold none of it.
+# Apart from CI and the game's APK build, which need neither Blender nor a display.
+on:
+  push:
+    paths:
+      - "prototypes/**"
+      - "tools/art/**"
+      - ".github/workflows/art-prototype.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: art-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Prototype APKs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/battle-evolution/godot
+          key: godot-full-${{ hashFiles('.godot-version') }}
+
+      - name: Install Godot and export templates
+        run: tools/install_godot.sh
+
+      - name: Install Android SDK packages Godot requires
+        run: |
+          source tools/lib/common.sh
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "platforms;$ANDROID_PLATFORM" platform-tools
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          # Android only updates an installed prototype when the key is the same, so the game's debug key is
+          # used when the repository has it. Without it the old prototype must be uninstalled first.
+          keystore="$RUNNER_TEMP/signing/debug.keystore"
+          mkdir -p "$(dirname "$keystore")"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
+          else
+            keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Art Prototype,O=Battle Evolution,C=US"
+            echo "::warning::這次用臨時金鑰簽章：安裝前要先解除安裝舊的 BE Art Prototype。"
+          fi
+          echo "DEBUG_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+
+      - name: Export prototype APKs
+        id: export
+        run: |
+          base="be-art-prototype-$(git rev-parse --short HEAD)"
+          tools/art/export_prototype_apk.sh "build/android/$base-debug.apk"
+          tools/art/export_prototype_apk.sh --release "build/android/$base-release.apk"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+      - name: Game APKs hold no prototype file
+        run: |
+          tools/export_android.sh "$RUNNER_TEMP/game-debug.apk"
+          tools/export_android.sh --release "$RUNNER_TEMP/game-release.apk"
+          tools/art/check_apk_isolation.sh "$RUNNER_TEMP/game-debug.apk" "$RUNNER_TEMP/game-release.apk" \
+            --prototype "build/android/${{ steps.export.outputs.base }}-release.apk"
+
+      - name: Upload prototype APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.export.outputs.base }}-apk
+          path: build/android/${{ steps.export.outputs.base }}-*.apk
+          if-no-files-found: error
+
+      - name: Upload models
+        uses: actions/upload-artifact@v7
+        with:
+          name: infantry-glb-models
+          path: |
+            prototypes/infantry/models/*.glb
+            prototypes/infantry/models/infantry_stats.json
+            prototypes/infantry/r5/models/infantry_r5_*.glb
+            prototypes/infantry/r5/models/infantry_r5_stats.json
+          if-no-files-found: error
+
+  previews:
+    name: Review pictures and videos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the concept art for picture 04
+        # The art reference lives in its own branch (PR #12) until it is merged; without it the
+        # picture is skipped.
+        run: git fetch --depth 1 origin docs/p4a6-art-reference:refs/remotes/origin/docs/p4a6-art-reference || true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/art/requirements.txt
+
+      - name: Install art tools
+        run: |
+          pip install -r tools/art/requirements.txt
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ffmpeg libgl1-mesa-dri libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libsm6 libice6
+
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/battle-evolution/godot
+          key: godot-editor-${{ hashFiles('.godot-version') }}
+
+      - name: Install Godot
+        run: tools/install_godot.sh --no-templates
+
+      - name: Models rebuild to the committed geometry
+        run: |
+          python tools/art/build_infantry.py --out "$RUNNER_TEMP/models"
+          python - "$RUNNER_TEMP/models/infantry_stats.json" <<'PY'
+          import json, sys
+          built = json.load(open(sys.argv[1]))
+          kept = json.load(open("prototypes/infantry/models/infantry_stats.json"))
+          for models, again in ((kept["models"], built["models"]), (kept["r2"]["models"], built["r2"]["models"])):
+              for name in models:
+                  for key in ("triangles", "vertices", "bounds_min", "bounds_max"):
+                      assert again[name][key] == models[name][key], (name, key, again[name][key])
+          print("rebuilt R1 and R2 models match infantry_stats.json")
+          PY
+
+      - name: Render (software rasteriser; shows the drawing, not phone speed)
+        run: |
+          tools/art/capture_previews.sh build/art_preview
+          xvfb-run -a -s "-screen 0 1080x2316x24" ~/.cache/battle-evolution/godot/*/godot --path . \
+            --rendering-driver opengl3 --resolution 1080x2316 -s prototypes/infantry/perf_cli.gd -- \
+            --out "$PWD/build/art_preview/perf_software_renderer.json" | tee build/art_preview/perf.txt
+
+      - name: Upload pictures and videos
+        uses: actions/upload-artifact@v7
+        with:
+          name: p4a6-0-r2-infantry-previews
+          path: build/art_preview
+          if-no-files-found: error
+
+  r3-master:
+    name: R3 master model (Blender, offline)
+    # R3 is closed; rebuilding it takes hours, so only on request (Run workflow).
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    # Cycles on the runner's CPU: the pictures take about an hour, the videos half an hour more.
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/art/requirements.txt
+
+      - name: Install art tools
+        run: |
+          pip install -r tools/art/requirements.txt
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg libgl1-mesa-dri libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libsm6 libice6
+
+      - name: Build and render the master model
+        run: ART_PYTHON=python tools/art/render_r3.sh build/art_r3
+
+      - name: Drop the video frames
+        run: rm -r build/art_r3/frames
+
+      - name: Upload the model, pictures and videos
+        uses: actions/upload-artifact@v7
+        with:
+          name: p4a6-0-r3-infantry-master
+          path: build/art_r3
+          include-hidden-files: false
+          if-no-files-found: error

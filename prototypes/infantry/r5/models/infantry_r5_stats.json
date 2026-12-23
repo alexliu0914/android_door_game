@@ -1,0 +1,183 @@
+{
+ "height": 0.8719,
+ "texture_size": 1024,
+ "lods": {
+  "lite": {
+   "triangles": 1300,
+   "vertices": 1222,
+   "bytes": 2644332,
+   "height": 0.8699,
+   "bounds": [
+    [
+     -0.2609,
+     0.0,
+     -0.1888
+    ],
+    [
+     0.2717,
+     0.8699,
+     0.1923
+    ]
+   ],
+   "faults": []
+  },
+  "standard": {
+   "triangles": 2549,
+   "vertices": 2164,
+   "bytes": 2659776,
+   "height": 0.8719,
+   "bounds": [
+    [
+     -0.263,
+     0.0,
+     -0.1879
+    ],
+    [
+     0.2705,
+     0.8719,
+     0.1928
+    ]
+   ],
+   "faults": []
+  }
+ },
+ "bones": [
+  "root",
+  "hips",
+  "spine",
+  "chest",
+  "neck",
+  "head",
+  "shoulder_L",
+  "shoulder_R",
+  "upper_arm_L",
+  "upper_arm_R",
+  "forearm_L",
+  "forearm_R",
+  "hand_L",
+  "hand_R",
+  "thigh_L",
+  "thigh_R",
+  "shin_L",
+  "shin_R",
+  "foot_L",
+  "foot_R",
+  "weapon",
+  "cape_back",
+  "pack",
+  "palm_L",
+  "fist_L"
+ ],
+ "joint_rest_heights": {
+  "root": 0.0,
+  "hips": 0.3,
+  "spine": 0.385,
+  "chest": 0.44,
+  "neck": 0.525,
+  "head": 0.562,
+  "shoulder_L": 0.486,
+  "shoulder_R": 0.486,
+  "upper_arm_L": 0.476,
+  "upper_arm_R": 0.476,
+  "forearm_L": 0.4174,
+  "forearm_R": 0.4174,
+  "hand_L": 0.3568,
+  "hand_R": 0.3568,
+  "thigh_L": 0.305,
+  "thigh_R": 0.305,
+  "shin_L": 0.223,
+  "shin_R": 0.223,
+  "foot_L": 0.15,
+  "foot_R": 0.15,
+  "weapon": 0.3079,
+  "cape_back": 0.522,
+  "pack": 0.47,
+  "palm_L": 0.3568,
+  "fist_L": 0.3568
+ },
+ "clips": {
+  "Idle": {
+   "frames": 48,
+   "loop": true,
+   "ground_speed": 0.0
+  },
+  "Run": {
+   "frames": 15,
+   "loop": true,
+   "ground_speed": 2.2
+  },
+  "Shoot": {
+   "frames": 30,
+   "loop": true,
+   "ground_speed": 0.0
+  },
+  "RunShoot": {
+   "frames": 30,
+   "loop": true,
+   "ground_speed": 2.2
+  },
+  "Hit": {
+   "frames": 8,
+   "loop": false,
+   "ground_speed": 0.0
+  },
+  "Defeat": {
+   "frames": 24,
+   "loop": false,
+   "ground_speed": 0.0
+  },
+  "Aim": {
+   "frames": 48,
+   "loop": true,
+   "ground_speed": 0.0
+  },
+  "AimKick": {
+   "frames": 48,
+   "loop": true,
+   "ground_speed": 0.0
+  },
+  "RunAim": {
+   "frames": 15,
+   "loop": true,
+   "ground_speed": 2.2
+  },
+  "RunAimKick": {
+   "frames": 15,
+   "loop": true,
+   "ground_speed": 2.2
+  }
+ },
+ "muzzle": {
+  "bone": "weapon",
+  "point": [
+   -0.22151,
+   0.09013,
+   0.15857
+  ]
+ },
+ "left_hand": {
+  "Idle": "palm_L",
+  "Run": "fist_L",
+  "Shoot": "palm_L",
+  "RunShoot": "palm_L",
+  "Hit": "palm_L",
+  "Defeat": "palm_L",
+  "Aim": "palm_L",
+  "AimKick": "palm_L",
+  "RunAim": "palm_L",
+  "RunAimKick": "palm_L"
+ },
+ "shot_interval_frames": 10,
+ "recoil": [
+  0.0,
+  1.0,
+  0.8,
+  0.52,
+  0.28,
+  0.11,
+  0.0,
+  -0.05,
+  -0.04,
+  -0.015
+ ]
+}

@@ -1,0 +1,53 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://prototypes/infantry/infantry_preview.gd" id="1_preview"]
+[ext_resource type="Script" path="res://prototypes/infantry/infantry_stage.gd" id="2_stage"]
+[ext_resource type="Script" path="res://src/view/battle_camera.gd" id="3_camera"]
+
+[sub_resource type="Environment" id="Environment_sky"]
+background_mode = 1
+background_color = Color(0.55, 0.74, 0.9, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.85, 1)
+ambient_light_energy = 0.5
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_lane"]
+size = Vector2(9, 200)
+
+[sub_resource type="StandardMaterial3D" id="Material_lane"]
+albedo_color = Color(0.33, 0.37, 0.43, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(240, 200)
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.36, 0.52, 0.33, 1)
+
+[node name="InfantryPreview" type="Node3D"]
+script = ExtResource("1_preview")
+
+[node name="Stage" type="Node3D" parent="."]
+script = ExtResource("2_stage")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Stage"]
+environment = SubResource("Environment_sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="Stage"]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 10, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Stage"]
+script = ExtResource("3_camera")
+transform = Transform3D(1, 0, 0, 0, 0.848048, 0.529919, 0, -0.529919, 0.848048, 0, 11.72, 6.7)
+keep_aspect = 0
+fov = 52.0
+far = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, -80)
+mesh = SubResource("PlaneMesh_ground")
+surface_material_override/0 = SubResource("Material_ground")
+
+[node name="Lane" type="MeshInstance3D" parent="Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -80)
+mesh = SubResource("PlaneMesh_lane")
+surface_material_override/0 = SubResource("Material_lane")
