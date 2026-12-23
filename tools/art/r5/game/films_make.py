@@ -196,8 +196,10 @@ def make_cost(out, engine):
     shutil.rmtree(folder, ignore_errors=True)
     capture(dict(job, cost=True, frames=0), out, engine, 1)
     rows = json.loads((folder / "cost.json").read_text())
+    for r in rows:
+        r["times_r2"] = r["software_draw_ms"] / rows[0]["software_draw_ms"]
     warning = (
-        "這不是手機的數字。電腦 CPU 軟體算圖（Mesa llvmpipe，1 執行緒，540x1158），"
+        "這不是手機的數字，只能看相對倍數。電腦 CPU 軟體算圖（Mesa llvmpipe，1 執行緒，540x1158），"
         "毫秒只能在本表內互相比較；手機的 FPS 與發熱必須在手機上量。"
     )
     whole = {"warning": warning, "rows": rows}
@@ -205,9 +207,10 @@ def make_cost(out, engine):
     text = ["# 相對成本表", "", "**%s**" % warning, ""]
     text += ["Draw call 與三角面是引擎的計數。士兵頂點＝模型頂點 × 畫出人數，引擎不計場景頂點。"]
     text += ["程式 ms 是每步的中位數（模擬、隊形、寫入批次），算圖 ms 是整張畫面的中位數。"]
+    text += ["主要看「反鋸齒關」：那是 App 的開啟狀態，也同遊戲。倍數以第一列（R2 Standard 300）為 1。"]
     text += ["同一情況重測，算圖 ms 可差三成以上，所以只看倍數，不看小差距。", ""]
     head = ["情況", "真實／畫出", "draw calls", "場景三角面", "其中士兵", "士兵頂點"]
-    head += ["程式 ms（P95）", "算圖 ms", "算圖 ms（MSAA 2x）"]
+    head += ["程式 ms（P95）", "**算圖 ms，反鋸齒關**", "倍數", "算圖 ms，MSAA 2x（參考）"]
     for kind, title in ((0, "八個效能情況"), (1, "動畫開關、只有環境")):
         text += ["## " + title, "", "| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
         for r in rows:
@@ -217,7 +220,8 @@ def make_cost(out, engine):
             counts = ("triangles", "soldier_triangles", "soldier_vertices")
             cells += ["{:,.0f}".format(r[k]) for k in counts]
             cells += ["%.2f（%.2f）" % (r["script_ms"], r["script_ms_p95"])]
-            cells += ["%.0f" % r[k] for k in ("software_draw_ms", "software_draw_ms_msaa_2x")]
+            cells += ["**%.0f**" % r["software_draw_ms"], "×%.1f" % r["times_r2"]]
+            cells += ["%.0f" % r["software_draw_ms_msaa_2x"]]
             text.append("| " + " | ".join(cells) + " |")
         text.append("")
     (out / "cost.md").write_text("\n".join(text))

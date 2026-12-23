@@ -4,7 +4,7 @@
 
 Needs Godot (tools/install_godot.sh), Xvfb, ffmpeg, Pillow and a font with Chinese signs. All frames
 come from r5_preview.tscn on a software renderer (films_driver.gd): the pictures are right, their
-speed says nothing about a phone. Everything takes about two hours on four cores.
+speed says nothing about a phone. Everything takes roughly an hour on four free cores.
 Captures are kept in DIR/shots and used again unless --redraw is given or their settings changed;
 after a change of the models or the scripts of the prototype, use --redraw.
 Set GODOT for another engine and R5_LOCK for a lock file shared with other users of the checkout.
@@ -20,8 +20,6 @@ from pathlib import Path
 from films_make import ROOT, capture, godot, make_cost, make_film, make_sheet, shot
 
 PHONE = (1080, 2316)
-# The same view with fewer pixels, for the long films: 150 soldiers at full size take 7 s a frame.
-SMALL = (720, 1544)
 CLOSE = (1080, 1420)
 MODES = {"baseline": "Baseline 全數", "c2": "C2", "c4": "C4"}
 MODELS = {"r2": "R2 Standard", "lite": "R5 Lite", "standard": "R5 Standard"}
@@ -118,19 +116,19 @@ def films():
     whole = panel(game, "遊戲鏡頭 C2（裁切）", 640, label_counts, (0.48, 1080 / 2316))
     out["runshoot_views"] = ("RunShoot 四個視角　R5 Standard", 2, cells + [whole])
 
-    def mode_panel(name, mode, width=540, size=SMALL, **options):
-        settings = dict(model="standard", env="island", mode=mode)
-        if size == SMALL:
-            settings["msaa"] = 4
+    # The long films are drawn as the app starts, without anti-aliasing: at the size of the phone and
+    # then made smaller they look the same as with it, and on this renderer it costs many times more.
+    def mode_panel(name, mode, width=540, **options):
+        settings = dict(model="standard", env="island", mode=mode, msaa=0)
         settings.update(options)
-        cap = shot("%s_%s" % (name, mode), size, **settings)
+        cap = shot("%s_%s" % (name, mode), PHONE, **settings)
         words = lambda f, m=mode: [label_counts(f), label_camera(f, m)]
         return panel(cap, MODES[mode], width, words)
 
     out["modes"] = (
         "三種顯示模式　30 → 100 → 300 人　海島　R5 Standard",
         3,
-        [mode_panel("modes", m, size=PHONE, seconds=8.4, count=30, events=GROW) for m in MODES],
+        [mode_panel("modes", m, seconds=8.4, count=30, events=GROW, msaa=2) for m in MODES],
     )
     out["growth_losses"] = (
         "擴編 1→10→30→100→300，再邊陣亡邊補兵 300→200→30　海島　R5 Standard",
@@ -146,7 +144,7 @@ def films():
         )
         ridden["labels"] = lambda f: [ride_part(f), label_counts(f), label_camera(f, "c4")]
         out["ride_" + env] = (
-            "%s　數字門、Boss 衝撞、Boss 跳躍、敵人　C4" % words,
+            "%s　數字門、Boss 衝撞、Boss 跳躍、敵人　C4　R5 Standard" % words,
             1,
             [ridden],
         )
@@ -157,7 +155,7 @@ def films():
         [
             panel(
                 shot(
-                    "edge_" + which, SMALL, 7.0, warm=0, msaa=4,
+                    "edge_" + which, PHONE, 7.0, warm=0, msaa=0,
                     model="standard", env="island", mode="c2", scenario=which,
                 ),
                 words, 540, lambda f: [label_counts(f), "軍團中心 x %+.2f m" % f["squad_x"]],
@@ -170,7 +168,9 @@ def films():
         3,
         [
             panel(
-                shot("models_" + m, PHONE, 5.0, model=m, env="island", mode="c2", count=100),
+                shot(
+                    "models_" + m, PHONE, 5.0, model=m, env="island", mode="c2", count=100, msaa=2
+                ),
                 words, 540, label_counts,
             )
             for m, words in MODELS.items()
@@ -182,7 +182,7 @@ def films():
 def pictures():
     """name -> (title, columns, panels), every capture a single frame."""
     out = {}
-    base = dict(model="standard", still=True)
+    base = dict(model="standard", still=True, msaa=2)
     for env, words in ENVS.items():
         cells = []
         for n in (30, 100, 300):
@@ -234,7 +234,7 @@ def pictures():
     )
     cells = []
     for m, words in MODELS.items():
-        common = dict(model=m, env="island", mode="c2", still=True)
+        common = dict(model=m, env="island", mode="c2", still=True, msaa=2)
         cap = shot("pic_model_" + m, PHONE, count=100, **common)
         cells.append(panel(cap, words, 640, label_counts))
     for yaw in (35, 215):
