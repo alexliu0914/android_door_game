@@ -1,6 +1,6 @@
 name: Art prototype
 
-# The P4-A6.0 infantry prototype (R1 and R2): its own APK plus the review pictures and videos,
+# The P4-A6.0 infantry prototype (R1, R2 and R5): its own APK, the review pictures and videos of R1 and R2,
 # and the R3 master model with its Blender renders,
 # as artifacts, and a check that the game's own APKs hold none of it.
 # Apart from CI and the game's APK build, which need neither Blender nor a display.
@@ -52,14 +52,22 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "platforms;$ANDROID_PLATFORM" platform-tools
 
-      - name: Temporary signing key
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
-          # The prototype is its own app, so it never has to update an installed build.
+          # Android only updates an installed prototype when the key is the same, so the game's debug key is
+          # used when the repository has it. Without it the old prototype must be uninstalled first.
           keystore="$RUNNER_TEMP/signing/debug.keystore"
           mkdir -p "$(dirname "$keystore")"
-          keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Art Prototype,O=Battle Evolution,C=US"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
+          else
+            keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Art Prototype,O=Battle Evolution,C=US"
+            echo "::warning::這次用臨時金鑰簽章：安裝前要先解除安裝舊的 BE Art Prototype。"
+          fi
           echo "DEBUG_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
       - name: Export prototype APKs
@@ -91,6 +99,8 @@ jobs:
           path: |
             prototypes/infantry/models/*.glb
             prototypes/infantry/models/infantry_stats.json
+            prototypes/infantry/r5/models/infantry_r5_*.glb
+            prototypes/infantry/r5/models/infantry_r5_stats.json
           if-no-files-found: error
 
   previews:
