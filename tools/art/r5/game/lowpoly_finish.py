@@ -10,8 +10,7 @@ import bpy
 import numpy as np
 
 from . import skeleton as sk
-from . import weights
-from .lowpoly_fit import PARTS, Piece, unit, weight_part
+from .lowpoly_fit import PARTS, Piece, bound, unit
 
 BEND = 62.0  # degrees between two faces from which on their edge is hard, unless the piece says otherwise
 GAP = 0.0060  # of the atlas round every island; lowpoly_check.py measures what is left between two of them
@@ -31,7 +30,7 @@ class Joined:
             density += [piece.density] * len(t)
             seams |= {(a + start, b + start) for a, b in piece.seams}
             hard |= {(a + start, b + start) for a, b in piece.hard}
-            b, w = weights.at(weight_part(piece.part), co[-1])
+            b, w = bound(piece)
             bones.append(b)
             weight.append(w)
             start += len(piece.co)

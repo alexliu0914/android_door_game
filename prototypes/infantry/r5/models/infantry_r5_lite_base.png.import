@@ -3,25 +3,25 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvlx645epf105"
-path.s3tc="res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.s3tc.ctex"
-path.etc2="res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.etc2.ctex"
+path.bptc="res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.bptc.ctex"
+path.astc="res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "ac27a898f54c75fb8b854592cdfcbff9"
+"md5": "d448116a6a220689fdd6d2a985ce7ccc"
 }
 
 [deps]
 
 source_file="res://prototypes/infantry/r5/models/infantry_r5_lite_base.png"
-dest_files=["res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.s3tc.ctex", "res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.etc2.ctex"]
+dest_files=["res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.bptc.ctex", "res://.godot/imported/infantry_r5_lite_base.png-d295833195ee114c8e765040f46c92ea.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

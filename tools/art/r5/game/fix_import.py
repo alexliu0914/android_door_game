@@ -34,18 +34,24 @@ def fixed(name: str, text: str) -> str:
         return re.sub(r"(?ms)^_subresources=.*?^(?=\w+/)", lambda _: KEEP_KEYS, text, count=1)
     for key, value in TEXTURE.items():
         text = _put(text, key, value)
+    # The colours at the best quality (BPTC on a desktop, ASTC 4x4 on a phone): the usual formats keep two colours per block
+    # of 4 x 4 texels, which stains gold buttons, leather straps and, in the small mipmaps, whole helmets green.
+    text = _put(text, "compress/high_quality", "true" if "_base." in name else "false")
     return _put(text, "compress/normal_map", "1" if "_normal." in name else "2")
 
 
 def fix(folder: Path) -> dict:
     """File name -> changed or fine."""
-    out = {}
+    out, project = {}, next(p for p in (Path(folder).resolve(), *Path(folder).resolve().parents) if (p / "project.godot").exists())
     for path in sorted(p for name in SOLDIERS for p in Path(folder).glob(f"{name}*.import")):
         old = path.read_text()
         new = fixed(path.name, old)
         out[path.name] = "fine" if new == old else "changed"
         if new != old:
             path.write_text(new)
+            # Godot compares only the picture, not its settings; without the old result it imports anew.
+            for made in re.findall(r'"res://(\.godot/imported/[^"]+)"', next(iter(re.findall(r"(?m)^dest_files=.*$", old)), "")):
+                (project / made).unlink(missing_ok=True)
     return out
 
 

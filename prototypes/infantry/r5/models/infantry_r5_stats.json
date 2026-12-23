@@ -1,40 +1,40 @@
 {
- "height": 0.8707,
+ "height": 0.8719,
  "texture_size": 1024,
  "lods": {
   "lite": {
-   "triangles": 1222,
-   "vertices": 1162,
-   "bytes": 2586716,
-   "height": 0.8709,
+   "triangles": 1300,
+   "vertices": 1222,
+   "bytes": 2644332,
+   "height": 0.8699,
    "bounds": [
     [
      -0.2609,
      0.0,
-     -0.1851
+     -0.1888
     ],
     [
      0.2717,
-     0.8709,
-     0.1927
+     0.8699,
+     0.1923
     ]
    ],
    "faults": []
   },
   "standard": {
-   "triangles": 2321,
-   "vertices": 2024,
-   "bytes": 2658648,
-   "height": 0.8707,
+   "triangles": 2549,
+   "vertices": 2164,
+   "bytes": 2659776,
+   "height": 0.8719,
    "bounds": [
     [
      -0.263,
      0.0,
-     -0.1869
+     -0.1879
     ],
     [
      0.2705,
-     0.8707,
+     0.8719,
      0.1928
     ]
    ],

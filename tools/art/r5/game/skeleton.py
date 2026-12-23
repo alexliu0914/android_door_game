@@ -28,7 +28,7 @@ SPINE_Z, CHEST_Z, NECK_Z = 0.385, 0.440, 0.525
 PACK_PIVOT = (0.0, 0.085, 0.470)  # where the pack hangs from the shoulder straps
 CAPE_PIVOT = (0.0, 0.086, 0.522)  # the cape's neck edge at the back
 # The gun's own coordinates, measured on parts5/gun.py: the middle of the muzzle's front face.
-MUZZLE = (0.0, -0.2326, 0.0117)
+MUZZLE = (0.0, -0.2326, 0.0)
 
 # name: parent. The first 22 are the contract's; the reasons for the others:
 #   pack          bounces late, on its own

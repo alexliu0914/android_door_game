@@ -6,15 +6,19 @@ import math
 
 import numpy as np
 
+from mathutils.bvhtree import BVHTree
+
 from bust.rig import solve
 from parts5 import cape as high_cape
 from parts5 import poses
 
-from .lowpoly_fit import Piece, Source, fit, inward, ring, shoot, unit
+from .lowpoly_fit import Piece, Source, fit, inward, ring, shoot, sparse, unit
 
 CENTRE = np.array([0.0, 0.004, 0.668])  # of the helmet's shell, a little below its own so the rings end under the ear cups
 HEAD = np.array([0.0, -0.020, 0.655])
 EAR = np.array([0.0, 0.004, 0.655])
+ROLL_END = 0.118  # further out the brim's roll turns down in front of the ear, and a section across it means nothing
+BRIM = {True: (-75.0, -20.0, 40.0, 100.0), False: (-45.0, 35.0, 100.0)}  # degrees round the brim's roll, 0 ahead, 90 up
 
 
 def _spoke(phi: float, theta: float) -> np.ndarray:
@@ -52,22 +56,38 @@ def _stripe_edge(source: Source, theta: float) -> np.ndarray:
     return CENTRE + [width, -reach * math.cos(t), reach * math.sin(t)]
 
 
+def _brim(source: Source, x: float, fine: bool) -> list:
+    """Points round the brim's roll above the face at that distance from the middle, from its under side over the front to
+    the crease where it meets the shell. A brim of one edge looked like folded paper."""
+    rim, tree = source.points("R5_HelmetRim"), source.tree("helmet")
+    near = rim[(np.abs(np.abs(rim[:, 0]) - abs(x)) < 0.004) & (rim[:, 1] < -0.03)]
+    middle = (near.min(0) + near.max(0)) * 0.5
+    return list(ring(tree, [x, *middle[1:]], [0, -1, 0], [0, 0, 1], BRIM[fine], 0.04))
+
+
+def _angle(p: np.ndarray) -> float:
+    """theta of a point, as _spoke counts it."""
+    return math.degrees(math.atan2(p[2] - CENTRE[2], CENTRE[1] - p[1]))
+
+
 def helmet(source: Source, fine: bool) -> list:
     """Rings round the axis through the ears. The stripe is a strip of its own between two seams, so its edge stays
     sharp in the smallest texture; the pole of the rings lies under the ear cups and is left out."""
-    tree, piece = source.tree("helmet"), Piece("helmet", 1.35)
-    # Short first steps: the brim is a roll that stands proud of the shell.
-    share = np.r_[0.0, 0.035, np.linspace(0.095, 1.0, 12)] if fine else np.r_[0.0, np.linspace(0.065, 1.0, 8)]
-    span = _span(tree, 75.0)
-    edge = np.array([_stripe_edge(source, float(np.clip(t, span[0] + 1.5, span[1] - 1.5))) for t in span[0] + (span[1] - span[0]) * share])
+    tree, piece = source.tree("helmet"), Piece("helmet", 1.2)
+    share = np.linspace(0.0, 1.0, 13 if fine else 9)[1:]
+    end = _span(tree, 75.0)[1] - 1.5
+    edge = _brim(source, 0.0440, fine)
+    start = _angle(edge[-1])
+    edge = np.array(edge + [_stripe_edge(source, t) for t in start + (end - start) * share])
     left, right = piece.add(edge), piece.add(edge * [-1, 1, 1])
-    a, b = _span(tree, 90.0)
-    middle = piece.add([_shell(tree, 90.0, t, 1) * [0, 1, 1] for t in a + (b - a) * share])
+    middle = _brim(source, 0.0, fine)
+    a, b = _angle(middle[-1]), _span(tree, 90.0)[1]
+    middle = piece.add(middle + [_shell(tree, 90.0, t, 1) * [0, 1, 1] for t in a + (b - a) * share])
     piece.band(left, middle, False)
     piece.band(middle, right, False)
     border, fixed = {}, []
     for side, inner in ((1, left), (-1, right)):
-        border[side], ear = _side(piece, tree, side, inner, share, fine)
+        border[side], ear = _side(piece, source, side, inner, share, fine)
         fixed += ear
         piece.cut(inner)
     fit(piece, tree, 0.016, 0.10, 4, flat=middle, hold=fixed)
@@ -76,15 +96,18 @@ def helmet(source: Source, fine: bool) -> list:
     return [piece]
 
 
-def _side(piece: Piece, tree, side: int, inner: list, share, fine: bool) -> tuple[list, list]:
+def _side(piece: Piece, source: Source, side: int, inner: list, share, fine: bool) -> tuple[list, list]:
     """The rings of one half: over the crown from the brim to the neck, the last one on under the ear and up to the brim
     again, and a circle hidden by the ear cup. Returns the shell's edge from the brim to the neck, and that circle."""
-    rows = [inner]
+    rows, tree = [inner], source.tree("helmet")
     for phi in (57.0, 40.0) if fine else (60.0, 42.0):
         a, b = _span(tree, phi)
-        rows.append(piece.add([_shell(tree, phi, t, side) for t in a + (b - a) * share]))
-    thetas = list(a + (b - a) * share)
-    under = (-108.0, -48.0, -4.0) if fine else (-92.0, -20.0)
+        x = min(abs(float(_shell(tree, phi, a, 1)[0])), ROLL_END)
+        brim = _brim(source, side * x, fine)
+        a = _angle(brim[-1])
+        thetas = a + (b - a) * share
+        rows.append(piece.add(brim + [_shell(tree, phi, t, side) for t in thetas]))
+    under = (-108.0, -48.0, -4.0) if fine else (-100.0, -45.0)
     low = []
     for theta in under:
         phi = 40.0
@@ -93,14 +116,16 @@ def _side(piece: Piece, tree, side: int, inner: list, share, fine: bool) -> tupl
         low.append(_shell(tree, phi - 0.5, theta, side))
     outer = rows[-1] + piece.add(low)
     ear = []
-    for theta in [*thetas, *under]:
+    for theta in [a, *thetas, *under] + ([(a + under[-1]) * 0.5] if fine else []):
         t = math.radians(theta)
         at = EAR + [0.0, -math.cos(t) * 0.063, math.sin(t) * 0.063]
         ear.append(inward(tree, at, [side, 0, 0], 0.3))
     ear = piece.add(ear)
-    for a, b, closed in [(a, b, False) for a, b in zip(rows, rows[1:])] + [(outer, ear, True)]:
+    # The roll runs out under the ear cup: into one point, or with its under side into a second one below that.
+    roll, ear = ([ear[-1]] * 2 + [ear[0]] * 2, ear[:-1]) if fine else ([ear[0]] * len(brim), ear)
+    for a, b, closed in [(a, b, False) for a, b in zip(rows, rows[1:])] + [(outer, roll + ear[1:], True)]:
         piece.band(*((b, a) if side > 0 else (a, b)), closed)
-    return [r[0] for r in rows] + outer[: len(rows[0]) - 1 : -1] + [r[-1] for r in rows[::-1]], ear
+    return [r[0] for r in rows] + outer[: len(rows[0]) - 1 : -1] + [r[-1] for r in rows[::-1]], sorted({*roll, *ear})
 
 
 def _lining(piece: Piece, source: Source, depth: float, loop: list) -> None:
@@ -134,8 +159,8 @@ def ears(source: Source, fine: bool) -> list:
 def face(source: Source, fine: bool) -> list:
     """The face as one smooth patch, and the hair under the helmet's back as another that runs into it."""
     tree = source.tree("face")
-    levels = (42.0, 20.0, 2.0, -13.0, -34.0, -56.0) if fine else (42.0, 8.0, -20.0, -52.0)
-    turns = np.radians((-100, -72, -46, -22, 0, 22, 46, 72, 100) if fine else (-100, -62, -30, 0, 30, 62, 100))
+    levels = (42.0, 20.0, 4.0, -13.0, -27.0, -41.0, -58.0) if fine else (42.0, 8.0, -20.0, -52.0)
+    turns = np.radians((-104, -82, -61, -40, -19, 0, 19, 40, 61, 82, 104) if fine else (-100, -62, -30, 0, 30, 62, 100))
     piece = Piece("face", 1.5)
 
     def row(level: float, angles) -> list:
@@ -148,10 +173,10 @@ def face(source: Source, fine: bool) -> list:
     ids = piece.rows([neck(turns)] + [row(v, turns) for v in levels[::-1]], False)
     fit(piece, tree, 0.012, 0.10, 4, flat=[r[len(turns) // 2] for r in ids], hold=ids[0] + ids[-1])
     if fine:
-        piece.co[ids[3][len(turns) // 2]] = row(-13.0, [0.0])[0]  # the tip of the nose
+        piece.co[ids[4][len(turns) // 2]] = row(-13.0, [0.0])[0]  # the tip of the nose
     hair = Piece("face", 0.8)
-    turns = np.radians(np.linspace(100.0, 260.0, 8 if fine else 6))
-    low = (levels[-1], levels[-2], levels[-3]) if fine else (levels[-1], levels[-2])
+    turns = np.radians(np.linspace(104.0 if fine else 100.0, 256.0 if fine else 260.0, 8 if fine else 6))
+    low = levels[-1:-5:-1] if fine else (levels[-1], levels[-2])
     hair_ids = hair.rows([neck(turns)] + [row(v, turns) for v in low], False)
     ends = [r[k] for r in hair_ids for k in (0, -1)]
     for mine, theirs in zip(hair_ids, ids):  # both patches meet on the same points, so nobody looks in between them
@@ -170,7 +195,16 @@ def collar(source: Source, fine: bool) -> list:
     ids = piece.rows(rows)
     piece.cut([r[len(angles) // 2] for r in ids])
     fit(piece, tree, 0.012, 0.3, 2, hold=ids[0] + ids[2])
-    return [piece]
+    # The button is the only thing on the collar that stands out; as a mere picture it was a dull dot, cut by the uniform.
+    button, co, n = Piece("button", 1.6), source.points("button"), 8 if fine else 6
+    low, high = co.min(0), co.max(0)
+    middle, radius = (low + high) * 0.5, (high[2] - low[2]) * 0.5
+    turn = np.arange(n) * math.tau / n + math.pi / 2
+    rim = button.add([middle + [math.cos(a) * radius, 0.35 * (high[1] - low[1]), math.sin(a) * radius] for a in turn])
+    top = button.add([[middle[0], low[1], middle[2]]])[0]
+    for i in range(n):
+        button.face(rim[i], rim[(i + 1) % n], top)
+    return [piece, button]
 
 
 def cape(source: Source, fine: bool) -> list:
@@ -179,27 +213,39 @@ def cape(source: Source, fine: bool) -> list:
     angles = high_cape._angles()
     points, thick = high_cape._shape(rig, angles)
     normals = high_cape._normals(points)
-    half = (8, 26, 45, 64, 86, 108, 130, 150, 167, 180) if fine else (8, 32, 64, 90, 115, 148, 180)
-    wanted = np.array([*half, *(360 - v for v in half[-2::-1])], float)
-    column = [int(np.abs(angles - w).argmin()) for w in wanted]
-    last = len(points) - 1
+    up, last = points + normals * thick[0][..., None], len(points) - 1
+    # The columns that keep closest to the hem, the shoulder and the under side; the same ones on both halves.
+    count = len(angles) // 2 + 1
+    bundle = np.stack([up[last - 1], up[last - 7], points[last] - normals[last] * thick[1][last][:, None]], 1)[:count]
+    column = sparse(bundle, 11 if fine else 6)
+    column += [len(angles) - 1 - k for k in column[-2::-1]]
+    wanted = angles[column]
 
     def row(j: int, sign: int) -> np.ndarray:
         return (points[j] + sign * normals[j] * thick[0 if sign > 0 else 1][j][:, None])[column]
 
-    # The neck edge is drawn into the collar, so there is no gap to look through.
-    neck = row(1, 1)
-    neck = np.c_[unit(neck[:, :2]) * (0.0735 if fine else 0.0665), neck[:, 2] + 0.002]
-    # The cape is a bell: its shoulder is where the profile is furthest from the straight line between neck and hem.
-    along = unit(points[last] - points[1])
-    off = points - points[1]
-    away = np.linalg.norm(off - np.einsum("jik,ik->ji", off, along)[..., None] * along, axis=-1).mean(1)
-    rows = [row(last, -1), row(last - 1, 1), row(int(away.argmax()), 1), neck]
-    # Standard's finer hem dips between the rows; without the distance the lower face came through the upper one there.
-    inner = row(5, -1) - normals[5][column] * (0.009 if fine else 0.004)
-    front = (np.minimum(wanted, 360.0 - wanted) < 50.0)[:, None]  # there one can look in over the collar
-    rows = [np.where(front, neck * [0.96, 0.96, 1.0] - [0.0, 0.0, 0.008], inner), *rows]
-    piece = Piece("cape", 1.35)
+    # The neck edge is drawn into the collar, so there is no gap to look through. In front it lies on the collar instead:
+    # there cape and collar are almost parallel, and one cut the other in steps along the open V.
+    neck, side = row(1, 1), np.minimum(wanted, 360.0 - wanted)
+    reach, ahead = np.linalg.norm(neck[:, :2], axis=1), np.clip((78.0 - side) / 22.0, 0.0, 1.0)
+    band = collar(source, fine)[0]
+    cloth = BVHTree.FromPolygons(np.array(band.co).tolist(), band.triangles().tolist(), all_triangles=True)
+    for i, (way, z) in enumerate(zip(unit(neck[:, :2]), neck[:, 2] + 0.002)):
+        spot = shoot(cloth, [*(way * 0.12), z], [*-way, 0.0], 0.12)
+        reach[i] -= 0.003
+        if spot is not None:  # close to it, or one could look in under the edge
+            reach[i] = min(reach[i], np.linalg.norm(spot[:2]) + 0.0015)
+    reach = reach * ahead + (0.0735 if fine else 0.0665) * (1.0 - ahead)
+    neck = np.c_[unit(neck[:, :2]) * reach[:, None], neck[:, 2] + 0.002]
+    # The cape is a bell that ends in a roll: its rows sit where the profile bends most.
+    rows = [row(last, -1), *(row(j, 1) for j in ((17, 12, 6) if fine else (17, 9))), neck]
+    # The hem dips between the rows; without the distance the lower face came through the upper one there.
+    inner = row(5, -1) - normals[5][column] * (0.012 if fine else 0.009)
+    ahead = np.clip((92.0 - side) / 10.0, 0.0, 1.0)[:, None]  # there one can look in over the collar, so the lower face starts right at the edge
+    below = neck * [0.985, 0.985, 1.0]
+    below[:, 2] -= 0.002 + (0.012 if fine else 0.006) * np.clip(side / 20.0 - 1.0, 0.0, 1.0)
+    rows = [ahead * below + (1.0 - ahead) * inner, *rows]
+    piece = Piece("cape", 1.2)
     ids = [piece.add(r) for r in rows]
     for a, b in zip(ids, ids[1:]):
         piece.band(a, b, False)

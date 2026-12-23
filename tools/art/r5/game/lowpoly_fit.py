@@ -15,6 +15,8 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+from . import weights
+
 # What a low-poly part is made from, and what the bake may see for it. Names are prefixes of the high-poly objects.
 SOURCES = {
     "helmet": ("R5_Helmet", "R5_Stripe", "R5_Crown"),
@@ -22,7 +24,7 @@ SOURCES = {
     "ear_R": ("R5_Ear_R",),
     "face": ("R5_Head", "R5_Eye_", "R5_Lash", "R5_Teeth", "R5_Tongue", "R5_MouthFill", "R5_Brow", "R5_Hair", "R5_Neck",
              "R5_CheekPad", "R5_ChinStrap", "R5_HelmetLining"),
-    "collar": ("R5_Collar", "R5_Clasp"),
+    "collar": ("R5_Collar", "R5_ClaspTab"),
     "cape": ("R5_Cape",),
     "suit": ("R5_Suit", "R5_Belt", "R5_Chest", "R5_Pocket"),
     "sleeve_L": ("R5_Suit",),
@@ -40,6 +42,7 @@ SOURCES = {
     "glove_R": ("R5_Hand_R",),
     "gun": ("R5_Gun",),
     "pack": ("R5_Pack",),
+    "button": ("R5_ClaspButton",),
 }
 PARTS = tuple(SOURCES)  # a face's part_id is the place in this list
 OTHERS = {"helmet": ("R5_HelmetLining",)}  # objects that a part's prefixes do not mean
@@ -48,7 +51,7 @@ OTHERS = {"helmet": ("R5_HelmetLining",)}  # objects that a part's prefixes do n
 def weight_part(part: str) -> str:
     """The name weights.at uses."""
     name, _, tag = part.partition("_")
-    return {"helmet": "head", "ear": "head", "face": "head", "sleeve": "suit", "sole": f"boot_{tag}"}.get(name, part)
+    return {"helmet": "head", "ear": "head", "face": "head", "sleeve": "suit", "sole": f"boot_{tag}", "button": "collar"}.get(name, part)
 
 
 def bake_from(part: str, names: list) -> list:
@@ -134,7 +137,7 @@ class Piece:
         self.faces: list = []
         self.seams: set = set()
         self.hard: set = set()  # edges that stay sharp whatever their angle; always seams as well
-        self.soft: set = set()  # faces that never get a sharp edge between them
+        self.hung: dict = {}  # part -> vertices that move with that part instead of their own
 
     def add(self, points) -> list:
         first = len(self.co)
@@ -192,7 +195,38 @@ class Piece:
         out.co = [p * [-1.0, 1.0, 1.0] for p in self.co]
         out.faces = [f[::-1] for f in self.faces]
         out.seams, out.hard = set(self.seams), set(self.hard)
+        out.hung = {name.replace("_L", "_R"): ids for name, ids in self.hung.items()}
         return out
+
+
+def sparse(lines: np.ndarray, count: int) -> list:
+    """The count + 1 columns of a bundle of curves (columns x curves x 3), first and last included, whose straight joints
+    stay closest to all the curves at once. An evenly spaced choice cuts corners twice as far."""
+    n = len(lines)
+    miss = np.zeros((n, n))
+    for i in range(n):
+        for j in range(i + 2, n):
+            along, off = lines[j] - lines[i], lines[i:j + 1] - lines[i]
+            t = np.clip((off * along).sum(-1) / np.maximum((along * along).sum(-1), 1e-12), 0.0, 1.0)
+            miss[i, j] = np.linalg.norm(off - t[..., None] * along, axis=-1).max()
+    worst, back = np.where(np.arange(n) == 0, 0.0, np.inf), []
+    for _ in range(count):
+        cost = np.where(np.arange(n)[:, None] < np.arange(n)[None], np.maximum(worst[:, None], miss), np.inf)
+        back.append(cost.argmin(0))
+        worst = cost.min(0)
+    out = [n - 1]
+    for step in back[::-1]:
+        out.append(int(step[out[-1]]))
+    return out[::-1]
+
+
+def bound(piece: Piece) -> tuple[np.ndarray, np.ndarray]:
+    """Bones and weights of a piece's vertices."""
+    co = np.array(piece.co)
+    bones, share = weights.at(weight_part(piece.part), co)
+    for other, ids in piece.hung.items():
+        bones[ids], share[ids] = weights.at(weight_part(other), co[ids])
+    return bones, share
 
 
 SPOTS = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4), (1, 1, 1),

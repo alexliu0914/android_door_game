@@ -14,17 +14,22 @@ from __future__ import annotations
 import math
 import time
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix
 
+from parts5.suit_pocket import FACING
+
+from . import weights
 from .lowpoly_finish import islands
 from .lowpoly_fit import PARTS, bake_from
 
 SIZE = 4096
 # How far above and below the low-poly surface the high-poly one is looked for, in metres. Bent fingers lie close together; the
 # thigh pockets and the pouches stand off further than anything else, and a ray that starts inside one bakes its dark lining.
-REACH = {"suit": 0.042, "pack": 0.036, "collar": 0.035, "cape": 0.024, "face": 0.020, "palm": 0.009, "fist": 0.009, "glove_R": 0.009, "gun": 0.010,
+REACH = {"suit": 0.042, "pack": 0.036, "collar": 0.035, "button": 0.008, "cape": 0.024, "face": 0.020,
+         "palm": 0.009, "fist": 0.009, "glove_R": 0.009, "gun": 0.010,
          "sole_L": 0.012, "sole_R": 0.012}
 REACH_ELSE = 0.014
 # How squarely a ray has to meet a face, as the cosine between both. The pouches' backs, seen edge-on past their rim, are the
@@ -36,6 +41,7 @@ GLOVES = ("palm", "fist", "glove_R")  # the grooves are in their colour already,
 # uniform's sleeves are one mesh with it and hang free in the bind pose.
 HEAD = ("helmet", "ear_L", "ear_R", "face", "collar")
 SHADES = {
+    "button": ("button",),
     **{part: HEAD for part in HEAD}, "cape": ("cape", "collar", "suit", "pack"), "suit": ("suit", "pack", "cape", "collar"),
     "pack": ("pack", "cape"), "sleeve_L": ("suit", "cape", "glovecuff_L"), "sleeve_R": ("suit", "cape", "glovecuff_R"),
     "palm": ("palm",), "fist": ("fist",), "glove_R": ("glove_R",), "gun": ("gun",),
@@ -44,6 +50,9 @@ SHADES = {
 }
 AO_REACH = 0.045  # metres; contact shade only, the open shade belongs to the game's light
 ORIGIN = "bake_origin"
+STEEP = 0.35  # the most a glove's normal map leans, as the sine of the angle
+SINK = 0.008  # metres the thigh pockets are pushed in for the bake
+SLEEVE = 0.5  # place on the arm's chain from which on the uniform counts as sleeve
 # A ray that starts inside a neighbouring strap or finger sees that one from within. Those texels are baked again from other
 # distances, as shares of the reach, and take the first one that sees an outer face.
 TRIES = (1.0, 0.45)
@@ -118,8 +127,8 @@ class Stage:
             place = Matrix.Translation(self._place(index))
             own = seen_by(part, list(self.frozen))
             near = {name for other in SHADES[part] for name in bake_from(other, list(self.frozen))}
-            sources += [self._put(name, place, True) for name in own]
-            self.shades += [self._put(name, place) for name in sorted(near - set(own))]
+            sources += [self._put(name, place, part, True) for name in own]
+            self.shades += [self._put(name, place, part) for name in sorted(near - set(own))]
         bpy.ops.object.select_all(action="DESELECT")
         for obj in sources:
             obj.select_set(True)
@@ -132,10 +141,14 @@ class Stage:
     def _place(self, index: int) -> tuple:
         return (index % 5 * self.APART, index // 5 * self.APART, 0.0)
 
-    def _put(self, name: str, place, own: bool = False):
+    def _put(self, name: str, place, part: str, own: bool = False):
         mesh, matrix = self.frozen[name]
         if own:
             mesh = mesh.copy()
+            if part == "suit":
+                lay_flat(mesh, name)
+            if part == "suit" and name.startswith("R5_Suit"):
+                cut_sleeves(mesh)
             for slot, material in enumerate(mesh.materials):
                 mesh.materials[slot] = self.materials[material]
             co = np.empty(len(mesh.vertices) * 3, np.float32)
@@ -179,6 +192,43 @@ class Stage:
             bpy.data.objects.remove(obj)
         for mesh in [m for m in bpy.data.meshes if m.users == 0]:
             bpy.data.meshes.remove(mesh)
+
+
+def lay_flat(mesh, name: str) -> None:
+    """Sinks the thigh pockets into the cloth, down to the height the low-poly thigh has there. At their full height the rays
+    of two neighbouring triangles met a pocket's edge in different places, and it came out as a saw."""
+    if not name.startswith(("R5_Pocket", "R5_SuitStitches")):
+        return
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    if name.startswith("R5_Suit"):  # stitches on a pocket's edge are smaller than a texel and only fray it
+        remove(mesh, weights.on_pocket(co))
+        return
+    way = np.array([math.sin(FACING), -math.cos(FACING), 0.0]) * SINK
+    co -= way * np.c_[np.sign(co[:, 0]), np.ones((len(co), 2))]
+    mesh.vertices.foreach_set("co", co.ravel())
+    mesh.update()
+
+
+def cut_sleeves(mesh) -> None:
+    """The hanging sleeves lie so close to the trunk that rays towards the chest strap started inside them and tore it."""
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    near = np.where((np.abs(co[:, 0]) > 0.080) & (co[:, 2] > 0.30))[0]
+    sleeve = np.zeros(len(co), bool)
+    sleeve[near] = weights.uniform().places(co[near])[1] > SLEEVE
+    remove(mesh, sleeve)
+
+
+def remove(mesh, points: np.ndarray) -> None:
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.verts[int(i)] for i in np.where(points)[0]], context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
 
 
 def _target(size: int, name: str):
@@ -237,8 +287,11 @@ def run(low, soldier: list, size: int = SIZE) -> dict:
         left = int((wanted & ~raw["hit"]).sum())
         print(f"baked from {share:.2f} of the reach in {time.time() - started:.0f} s, {left / wanted.sum():.1%} of the texels still empty",
               flush=True)
+    fist = raw["base"][pick := wanted & (part[triangle] == PARTS.index("fist"))]
+    raw["base"][pick] = np.maximum(fist, np.median(fist, 0) * 0.86)  # the shade between the curled fingers
     soft = np.array([name in GLOVES for name in PARTS])[part][triangle] & wanted
     raw["shade"][soft] = 0.5 + 0.5 * raw["shade"][soft]
+    _calm(raw, np.where(wanted, part[triangle], -1))
     _plain(raw, np.where(wanted, _islands(low)[triangle], -1))
     stage.clear()
     for obj, state in others.items():
@@ -246,6 +299,18 @@ def run(low, soldier: list, size: int = SIZE) -> dict:
     for material in paint.copies.values():
         bpy.data.materials.remove(material)
     return raw
+
+
+def _calm(raw: dict, part: np.ndarray) -> None:
+    """The low-poly gloves cut straight through the finger folds, and the collar through its rolled rim. What the rays read
+    there points anywhere, so its slope is limited on the gloves and left out on the collar, which glittered under the chin."""
+    for name, most in (*((g, STEEP) for g in GLOVES), ("collar", 0.0)):
+        pick = part == PARTS.index(name)
+        slope = raw["normal"][pick] * 2.0 - 1.0
+        flat = np.linalg.norm(slope[:, :2], axis=1, keepdims=True)
+        slope[:, :2] *= np.minimum(most / np.maximum(flat, 1e-6), 1.0)
+        slope[:, 2] = np.sqrt(1.0 - (slope[:, :2] ** 2).sum(1))
+        raw["normal"][pick] = slope * 0.5 + 0.5
 
 
 def sealed(shade: np.ndarray, good: np.ndarray) -> np.ndarray:

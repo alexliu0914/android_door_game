@@ -192,25 +192,30 @@ def _cape(points) -> tuple[np.ndarray, np.ndarray]:
 
 
 def at(part: str, points) -> tuple[np.ndarray, np.ndarray]:
-    """part: suit, cape, straps, collar, belt, pack, head, neck, gun, boot_L/R, cuff_L/R (trousers),
-    glove_R, glovecuff_L/R, palm or fist (the two left gloves)."""
+    """part: suit, cape, straps, collar, belt, pack, head, neck, gun, boot_L/R, cuff_L/R (trousers), bag_L/R (above them),
+    pocket_L/R, glove_R, glovecuff_L/R, wrist_L/R, palm or fist (the two left gloves)."""
     points = np.asarray(points, float).reshape(-1, 3)
     n, (name, _, tag) = len(points), part.partition("_")
     if name in RIGID:
         return _pair(n, RIGID[name], RIGID[name], 0.0)
     if name == "suit":
         return _suit(points)
+    if name == "pocket":  # one stiff box with its flap: the cloth's own weights tore it open under the belt when the knee rose
+        bones, weight = _suit((suit_pocket.CENTRE * [1.0 if tag == "L" else -1.0, 1.0, 1.0])[None])
+        return bones.repeat(n, 0), weight.repeat(n, 0)
     if name == "straps":
         return _trunk(points[:, 2])
     if name == "cape":
         return _cape(points)
+    if name == "wrist":  # the low-poly sleeve in front of the glove's cuff, for the same reason as the trousers' bag below
+        return _pair(n, f"hand_{tag}", f"forearm_{tag}", 0.60)
     if name in ("glove", "glovecuff"):
         return _pair(n, f"hand_{tag}", f"forearm_{tag}", 0.0)
     if name == "boot":  # the shaft gives a little towards the shin; the toe cap, as high as the ankle, does not
         toe = 0.017 * np.clip((-points[:, 1] + 0.004) / 0.035, 0.0, 1.0)
         return _pair(n, f"foot_{tag}", f"shin_{tag}", 0.20 * smooth((points[:, 2] - 0.080 - toe) / 0.050))
-    if name == "cuff":
-        return _pair(n, f"foot_{tag}", f"shin_{tag}", 0.20)
+    if name in ("cuff", "bag"):  # the low-poly trousers' bag over the cuff: free to swing, but it never saws through the cuff
+        return _pair(n, f"foot_{tag}", f"shin_{tag}", {"cuff": 0.20, "bag": 0.60}[name])
     raise ValueError(f"no weights for part {part}")
 
 
@@ -220,9 +225,18 @@ def part_of(name: str) -> str:
     table = (("R5_Gun", "gun"), ("R5_Palm", "palm"), ("R5_Fist", "fist"), ("R5_GloveCuff", f"glovecuff_{tag}"),
              ("R5_Hand", f"glove_{tag}"), ("R5_TrouserCuff", f"cuff_{tag}"), ("R5_CuffPlug", f"cuff_{tag}"),
              ("R5_Collar", "collar"), ("R5_Clasp", "collar"), ("R5_Cape", "cape"), ("R5_Pack", "pack"),
-             ("R5_BeltLoops", "belt"), ("R5_Belt", "belt"), ("R5_Chest", "straps"), ("R5_Suit", "suit"), ("R5_Pocket", "suit"),
+             ("R5_BeltLoops", "belt"), ("R5_Belt", "belt"), ("R5_Chest", "straps"), ("R5_Suit", "suit"), ("R5_Pocket", f"pocket_{tag}"),
              ("R5_Boot", f"boot_{tag}"), ("R5_Sole", f"boot_{tag}"), ("R5_Tread", f"boot_{tag}"), ("R5_Neck", "neck"))
     return next((part for start, part in table if name.startswith(start)), "head")
+
+
+def on_pocket(points: np.ndarray) -> np.ndarray:
+    """Which points of the uniform's stitches belong to a thigh pocket: they stand off the cloth there."""
+    out = np.zeros(len(points), bool)
+    near = np.linalg.norm(points * np.sign(points[:, :1]) ** [1, 0, 0] - suit_pocket.CENTRE, axis=1) < 0.075
+    for i in np.where(near)[0]:
+        out[i] = uniform().tree.find_nearest(Vector(points[i]))[3] > 0.004
+    return out
 
 
 def skin(points: np.ndarray, bones: np.ndarray, weight: np.ndarray, posed: dict) -> np.ndarray:
@@ -288,6 +302,10 @@ def bind(obj, arm) -> None:
     obj.data.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
     bones, weight = at(part_of(obj.name), co)
+    if obj.name.startswith("R5_SuitStitches"):
+        for tag, side in (("L", co[:, 0] > 0.0), ("R", co[:, 0] < 0.0)):
+            pick = on_pocket(co) & side
+            bones[pick], weight[pick] = at(f"pocket_{tag}", co[pick])
     obj.vertex_groups.clear()
     for index in np.unique(bones[weight > 0.0]):
         group = obj.vertex_groups.new(name=sk.BONES[index])

@@ -34,7 +34,7 @@ def pieces(lod: str, source: Source) -> list:
     trunk = body.uniform(source, fine)
     weapon = gear.gun(source, fine)
     gear.raise_pockets(source, trunk[0])
-    gear.clear_thigh(trunk[0], weapon, 0.003)
+    gear.clear_thigh(trunk[0], weapon, 0.0015)
     out += trunk
     out += [p for make in (body.sleeves, body.trouser_cuffs, body.boots, body.glove_cuffs, gear.pack) for p in make(source, fine)]
     out += [lowpoly_hands.glove(source, part, side, fine) for part, side in (("palm", 1), ("fist", 1), ("glove_R", -1))]

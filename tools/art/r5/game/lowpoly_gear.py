@@ -13,7 +13,7 @@ from parts5.gun import px
 
 from . import clips, weights
 from . import skeleton as sk
-from .lowpoly_fit import Piece, Source, fit, shoot, unit
+from .lowpoly_fit import Piece, Source, bound, fit, shoot, unit
 
 POCKET_RISE = 0.0060  # of the 16 mm that the high-poly pockets stand off the trousers
 
@@ -111,35 +111,43 @@ def raise_pockets(source: Source, legs: Piece) -> None:
 def clear_thigh(legs: Piece, weapon: list, room: float) -> None:
     """Presses the right thigh in wherever the pistol grip would come closer than room while the knee is up. The gloves
     hold the gun in every clip, so its place against the thigh in a few keys is all there is to know."""
-    spots = []
-    share = np.random.default_rng(2).dirichlet([1, 1, 1], 24)
+    spots, gun_co, gun_tri = [], [], []
+    share = np.vstack([np.eye(3), 0.5 - 0.5 * np.eye(3), np.random.default_rng(2).dirichlet([1, 1, 1], 24)])  # corners cut deepest
     for piece in weapon:
         spots.append(np.einsum("sk,tkj->tsj", share, np.array(piece.co)[piece.triangles()]).reshape(-1, 3))
-    gun_at = np.concatenate(spots)
+        gun_tri.append(piece.triangles() + sum(map(len, gun_co)))
+        gun_co.append(np.array(piece.co))
+    gun_at, gun_co, gun_tri = (np.concatenate(v) for v in (spots, gun_co, gun_tri))
     co, tri = np.array(legs.co), legs.triangles()
-    tri = tri[(co[tri][:, :, 2] < 0.300).all(1) & (co[tri][:, :, 0] < 0.0).all(1)]
+    tri = tri[(co[tri][:, :, 2] < 0.330).all(1) & (co[tri][:, :, 0] < 0.0).all(1)]
     keys = [clips.deltas(name)[k] for name in ("RunAim", "RunAimKick") for k in (3, 4, 5, 6)]
-    bones, share = weights.at("suit", co)
-    for _ in range(12):
-        push, deepest = np.zeros_like(co), 0.0
+    for _ in range(60):
+        legs.co = list(co)
+        bones, share = bound(legs)  # a vertex that moves takes the weights of its new place
+        into = unit(co * [0.0, 0.0, 1.0] + [-0.072, -0.004, 0.0] - co)  # only towards the leg's middle, or the cloth would slide off
+        push, clear = np.zeros(len(co)), True
         for posed in keys:
-            now, there = weights.skin(co, bones, share, posed), gun_at @ posed["weapon"][:3, :3].T + posed["weapon"][:3, 3]
+            m, now = posed["weapon"], weights.skin(co, bones, share, posed)
             tree = BVHTree.FromPolygons(now.tolist(), tri.tolist(), all_triangles=True)
-            leg = now[tri].reshape(-1, 3)
+            there, leg = gun_at @ m[:3, :3].T + m[:3, 3], now[tri].reshape(-1, 3)
+            close = []
             for spot in there[((there > leg.min(0) - 0.004) & (there < leg.max(0) + 0.004)).all(1)]:
-                near, normal, face, far = tree.find_nearest(Vector(spot), 0.02)
-                if near is None or (Vector(spot) - near).dot(normal) > room:
-                    continue
-                far = room - (Vector(spot) - near).dot(normal)
-                deepest = max(deepest, far)
-                for v in tri[face]:  # back into the rest pose by the vertex's own bones
+                near, normal, face, _ = tree.find_nearest(Vector(spot), 0.02)
+                if near is not None and (gap := (Vector(spot) - near).dot(normal)) < room:
+                    close.append((face, room - gap))
+            # An edge of the cloth can still cut the grip between two of its spots.
+            hard = BVHTree.FromPolygons((gun_co @ m[:3, :3].T + m[:3, 3]).tolist(), gun_tri.tolist(), all_triangles=True)
+            close += [(face, room) for face in {pair[0] for pair in tree.overlap(hard)}]
+            for face, far in close:
+                clear = clear and far < 3e-4
+                a, b, c = now[tri[face]]
+                normal = unit(np.cross(b - a, c - a))
+                for v in tri[face]:
                     turn = sum(posed[sk.BONES[bones[v, k]]][:3, :3] * share[v, k] for k in range(2))
-                    move = -np.linalg.solve(turn, np.array(normal)) * far * 0.5
-                    push[v] = move if move @ move > push[v] @ push[v] else push[v]
-        if deepest < 3e-4:
+                    push[v] = max(push[v], far * 0.5 / max(-normal @ turn @ into[v], 0.4))
+        if clear:
             break
-        co += push
-    legs.co = list(co)
+        co += into * np.minimum(push, 0.0015)[:, None]  # small steps, so none goes further than it must
 
 
 # --- gun ---------------------------------------------------------------------------------------
@@ -185,7 +193,7 @@ def _muzzle(fine: bool) -> Piece:
     grow = math.sqrt((math.tau / n) / math.sin(math.tau / n))
     zero = _yz(0, 213)[1]
     profile = ((0.0270, 688), (0.0362, 702), (0.0350, 800), (0.0215, 803), (0.0195, 730)) if fine else \
-        ((0.0270, 688), (0.0365, 702), (0.0350, 803))
+        ((0.0270, 688), (0.0365, 702), (0.0345, 803), (0.0195, 775))
     piece, a = Piece("gun", 1.0), math.tau * (np.arange(n) + 0.5) / n
     # Seen from the front, looking along the barrel, the rings turn left.
     ids = piece.rows([[np.array([math.cos(t) * r * grow, _yz(at, 0)[0], zero + math.sin(t) * r * grow]) for t in a] for r, at in profile])

@@ -41,7 +41,7 @@ OPEN = {
     "sleeve": "ends in the trunk and in the glove cuff", "sole": "ends in the boot",
     "boot": "ends in the sole and in the trouser cuff", "palm": "ends in the cuff",
     "fist": "ends in the cuff", "glove": "ends in the cuff", "gun": "sights and grip stand on the body, the muzzle on its front",
-    "pack": "flat against the back; pouches, straps and buckles stand on it",
+    "button": "stands on the collar", "pack": "flat against the back; pouches, straps and buckles stand on it",
 }
 
 
