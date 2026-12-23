@@ -157,6 +157,8 @@ jobs:
 
   r3-master:
     name: R3 master model (Blender, offline)
+    # R3 is closed; rebuilding it takes hours, so only on request (Run workflow).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     # Cycles on the runner's CPU: the pictures take about an hour, the videos half an hour more.
     timeout-minutes: 300
