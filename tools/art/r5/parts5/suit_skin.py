@@ -13,9 +13,13 @@ import numpy as np
 
 from bust.rig import Pose, Rig, solve
 
-from . import boots
-from .suit_cage import ARM_RINGS, LEG_PACE, PATCH, PATCH_ROW, Cage, arm_axes, laplacian, normals, smooth
+from . import boots, hands
+from .suit_cage import ARM_RINGS, ARM_SPAN, LEG_PACE, PATCH, PATCH_ROW, Cage, arm_axes, laplacian, normals, smooth
 
+# The sleeve's end lies in the glove's cuff: height in the cuff's frame and the cloth's radius there. It touches
+# the mouth all round and stays under the two rolls.
+SLEEVE_H = (-0.0480, -0.0390, -0.0300, -0.0200, -0.0100)
+SLEEVE_R = (0.0384, 0.0372, 0.0360, 0.0330, 0.0290)
 KNEE = (0.0740, -0.0040)  # middle of the trouser leg at the knee
 
 
@@ -178,6 +182,7 @@ class Skin:
             rest_arm, rest_leg = _rest(side)
             arm, leg = _posed(rig, side)
             out[side] = (Bend(rest_arm, arm, 0.022), Bend(rest_leg, leg, 0.034, (np.array([KNEE[0] * side, KNEE[1], rest_leg[1][2]]), 0.0660, 0.0740)))
+            out[side][0].cuff = np.array(rig.torso.inverted() @ hands.cuff_frame(rig, side))
             # Where the boot's cuff has gone since the rest pose, in the torso frame.
             rest = np.array(boots.cuff_frame(solve(Pose()), side))
             out[side][1].cuff = (rest, np.array(rig.torso.inverted()) @ np.array(boots.cuff_frame(rig, side)))
@@ -252,6 +257,19 @@ class Skin:
                 out = out + normals(out, self.cage.faces) * swell[:, None]
         return out
 
+    def _tuck(self, side: int, arm: Bend, out: np.ndarray) -> np.ndarray:
+        """Centres the end of the sleeve in the glove's cuff, whose axis leans with the wrist and not with the sleeve."""
+        rings = self.cage.arm[side][1:]
+        t = np.repeat([0.004 + ARM_SPAN * j / ARM_RINGS for j in range(1, len(rings) + 1)], len(rings[0]))
+        ring, m = np.concatenate([np.array(r) for r in rings]), arm.cuff
+        q = (out[ring] - m[:3, 3]) @ m[:3, :3]
+        radius = np.maximum(np.hypot(q[:, 0] / hands.CUFF_FLAT, q[:, 1]), 1e-6)
+        own = smooth((t - 0.102) / 0.015)
+        q[:, :2] *= (1.0 + own * (np.interp(q[:, 2], SLEEVE_H, SLEEVE_R) / radius - 1.0))[:, None]
+        out = out.copy()
+        out[ring] = q @ m[:3, :3].T + m[:3, 3]
+        return out
+
     def pose(self, co: np.ndarray, bends: dict) -> np.ndarray:
         """co: the rest cage with its folds. Returns the posed cage in the torso frame."""
         out = co.copy()
@@ -272,7 +290,7 @@ class Skin:
                     soft = np.maximum(soft, 0.8 * near * (self.joint[f"{name}{side}"] > 0.5))
             out = laplacian(out, self.cage.edge, soft, 14)
         for side in (1, -1):
-            out = self._lap(side, bends[side][1], out)
+            out = self._lap(side, bends[side][1], self._tuck(side, bends[side][0], out))
         # Two thick legs that pass each other press flat against the middle plane.
         for side in (1, -1):
             for j, ring in enumerate(self.cage.leg[side][1:], 1):

@@ -168,12 +168,13 @@ STRAP = "#40261A"
 # One line down each side of the face and round under the jaw, as (azimuth from the front in degrees,
 # height, half width, height of the roll). The padding is the part beside the cheek, the strap the rest.
 PAD_KEYS = ((55.5, 0.0680, 0.0110, 0.0058), (61.8, 0.0480, 0.0140, 0.0070), (66.3, 0.0250, 0.0167, 0.0080),
-            (69.1, 0.0020, 0.0185, 0.0084), (71.3, -0.0200, 0.0188, 0.0084), (72.4, -0.0400, 0.0162, 0.0077),
-            (72.0, -0.0580, 0.0126, 0.0062), (67.5, -0.0765, 0.0104, 0.0046), (57.0, -0.0906, 0.0096, 0.0031),
-            (42.0, -0.0978, 0.0086, 0.0018))
-STRAP_KEYS = ((78.0, -0.0300, 0.0090, 0.0030), (75.0, -0.0480, 0.0092, 0.0030), (72.0, -0.0640, 0.0094, 0.0031),
-              (66.0, -0.0800, 0.0096, 0.0032), (54.0, -0.0925, 0.0098, 0.0033), (30.0, -0.1015, 0.0100, 0.0033),
-              (0.0, -0.1045, 0.0100, 0.0033))
+            (69.1, 0.0020, 0.0185, 0.0084), (71.3, -0.0200, 0.0184, 0.0084), (73.2, -0.0400, 0.0148, 0.0074),
+            (74.4, -0.0560, 0.0104, 0.0056), (74.6, -0.0680, 0.0074, 0.0040), (74.0, -0.0780, 0.0054, 0.0028),
+            (72.5, -0.0860, 0.0042, 0.0016))
+# A slim strap: it leaves the padding behind the cheek and passes under the jaw, not along the front of the chin.
+STRAP_KEYS = ((78.0, -0.0300, 0.0062, 0.0028), (77.5, -0.0480, 0.0062, 0.0030), (76.0, -0.0660, 0.0062, 0.0032),
+              (72.5, -0.0830, 0.0060, 0.0032), (64.5, -0.0955, 0.0056, 0.0030), (48.0, -0.1045, 0.0050, 0.0026),
+              (0.0, -0.1105, 0.0046, 0.0022))
 
 
 def _face_line(st, keys, count: int) -> list[np.ndarray]:
@@ -235,7 +236,7 @@ def build_padding(mats, matrix: Matrix, st) -> list:
 
 
 def build_chin_strap(mats, place: Matrix, st):
-    """A broad flat leather strap that comes out from under the padding and runs round the jaw."""
+    """A slim flat leather strap that comes out from under the padding and runs round the jaw."""
     bm = bmesh.new()
     half = _face_line(st, STRAP_KEYS, 36)
     other = [np.concatenate([(-v if k == 0 else v), v[-2::-1]]) for k, v in enumerate(half)]

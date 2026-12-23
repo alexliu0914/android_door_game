@@ -112,10 +112,11 @@ def run_cycle(phase: float, mode: str = "hold") -> Pose:
     lifts = swing_out * (0.5 - 0.5 * math.sin(p))
     return Pose(
         name="run_hold", **common, head=(-12.0, -6.0 * swing, 1.0 * swing),
-        gun=((-0.1879, -0.1520 + 0.010 * (1.0 - back), 0.4970), -16.0, -15.6 + 4.0 * (1.0 - back), -1.0),
-        elbow_r=(0.8641, 0.5184, -1.1999), shrug_r=(-0.0076, -0.0400, -0.0160),
-        wrist_l=(0.166 + 0.032 * back + 0.020 * lifts, -0.092 + 0.158 * back, 0.392 - 0.010 * back - 0.028 * swing_out + 0.030 * lifts), curl_l=1.35,
+        gun=((-0.2130, -0.1240 + 0.010 * (1.0 - back), 0.4690), -9.0, -8.0 + 4.0 * (1.0 - back), 6.0),
+        elbow_r=(-0.7000, 0.2500, -1.2000), shrug_r=(-0.0070, -0.0230, -0.0130),
+        wrist_l=(0.166 + 0.040 * back + 0.020 * lifts, -0.092 + 0.148 * back, 0.392 - 0.021 * back - 0.024 * swing_out + 0.030 * lifts), curl_l=1.35,
         elbow_l=(0.8, 0.6, -0.3), shrug_l=(0.0, -0.010 + 0.018 * back, 0.0),
+        hand_l=(None, (-0.75, -0.66, 0.0)),
     )
 
 

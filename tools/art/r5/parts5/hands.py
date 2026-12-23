@@ -18,7 +18,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-from bust import geo
+from bust import geo, spec
 from bust import mats as M
 from bust.rig import frame_from
 from parts5 import gun
@@ -33,12 +33,17 @@ FINGER_DEEP = 0.0232  # half a finger's thickness from back to palm, and the rad
 # The first finger is sculpted splayed as well, so it has a skin of its own and can reach for the trigger.
 INDEX_ROOT = np.array([0.0290, -0.0252, 0.0])
 KNUCKLE_GAPS = (0.0002, 0.0178)  # y between the last three fingers
+FIRST_GAP = -0.0176  # y between the first finger and the next, once it is folded in
+# The grooves between the fingers are cut this much deeper than the round fingers alone would leave them, and
+# this wide: a soldier 80 pixels tall still has to show them.
+GROOVE_DEEP, GROOVE_WIDE = 0.0058, 0.0031
 INDEX_SPLAY = math.radians(27.0)
 THUMB_BASE = np.array([0.0060, -0.0230, -0.0050])
 # Sculpted spread wide, so all of its skin is free; every pose folds it in from there.
 THUMB_TIP = np.array([0.0300, -0.0710, -0.0120])
 THUMB_HANGS = np.array([0.0390, -0.0480, -0.0150])  # where its tip is when the hand hangs open
 THUMB_R = (0.0175, 0.0155)
+SHADE, SHADE_COLOUR = "glove_shade", "#A8785A"
 
 
 # --- the open hand ---------------------------------------------------------------------------
@@ -88,6 +93,16 @@ def _index(p):
     return np.minimum(_finger(p, (0.014, y0 * 0.90, 0.0), INDEX_ROOT, r * 1.03, r), _finger(p, INDEX_ROOT, end, r, r, -1))
 
 
+def _groove(p, gaps=KNUCKLE_GAPS):
+    """1 in the middle of a groove between two fingers, 0 beside it and on the back of the hand."""
+    near = 0.0
+    for y in gaps:
+        middle = y * (1.0 - 0.13 * np.clip((p[:, 0] - KNUCKLE) / 0.050, 0.0, 1.0))
+        near = np.maximum(near, np.exp(-(((p[:, 1] - middle) / GROOVE_WIDE) ** 2)))
+    # Shallower again at the tips, which would be thinned to claws.
+    return near * _soft((p[:, 0] - 0.0300) / 0.0200) * (1.0 - 0.90 * _soft((p[:, 0] - 0.0580) / 0.0190))
+
+
 def _palm(p):
     """Palm, wrist and the last three fingers. Their grooves are deepest at the tips and fade towards the knuckles."""
     wrist = _capsule(p * [1, 0.90, 1.0], (-0.030, 0, 0), (0.004, 0, 0), 0.0285, 0.0290)
@@ -98,7 +113,7 @@ def _palm(p):
     for i, (y0, y1, tip, r) in enumerate(FINGERS[1:]):
         f = _finger(p, (0.014, y0 * 0.90, 0.0), (tip - FINGER_DEEP, y1, 0.0), r * 1.03, r, i // 2)
         fingers = f if fingers is None else smin(fingers, f, 0.0028 + 0.0044 * fade)
-    return smin(d, fingers, 0.0120)
+    return smin(d, fingers, 0.0120) + GROOVE_DEEP * _groove(p)
 
 
 def _mitt(p):
@@ -113,7 +128,7 @@ def _thumb(p):
 
 
 def _hand(p):
-    return smin(_mitt(p), _thumb(p), 0.0060)
+    return smin(_mitt(p), _thumb(p), 0.0030)
 
 
 @functools.lru_cache(maxsize=1)
@@ -308,7 +323,8 @@ def _free_hand(verts, curl: float):
     return fingers, thumb
 
 
-CLIMB = 0.036  # the left hand's finger tips end this far up the fore-end's far side
+CLIMB = 0.022  # the left hand's finger tips end this far up the fore-end's far side
+LEFT_REACH = 1.30  # and never stretch further than this: they stop short of the right fist, with the dark gun between them
 
 
 def _reach(curve, step: float, grasp) -> float:
@@ -318,7 +334,7 @@ def _reach(curve, step: float, grasp) -> float:
     across, up = dx * c - dz * s, dx * s + dz * c
     there = np.nonzero((across > grasp.half[0]) & (up < grasp.half[1] - CLIMB))[0]
     end = (there[0] if len(there) else len(curve)) * step
-    return min(max((end - 0.030) / 0.0500, 1.15), 1.75)
+    return min(max((end - 0.030) / 0.0500, 1.10), LEFT_REACH)
 
 
 # Where the left thumb rests on the fore-end, in gun coordinates: its tip, the way it points there, and how it sets out.
@@ -468,10 +484,15 @@ def shape(side: int, curl: float, grasp=None):
 
 
 # --- cuff ------------------------------------------------------------------------------------
-# Outline of the two rolls, (radius, height towards the fingers): the upper one a little wider.
-ROLLS = ((0.0290, -0.0500), (0.0370, -0.0530), (0.0422, -0.0520), (0.0452, -0.0470), (0.0460, -0.0410), (0.0452, -0.0345),
-         (0.0424, -0.0298), (0.0402, -0.0282), (0.0422, -0.0266), (0.0444, -0.0222), (0.0452, -0.0155), (0.0442, -0.0085),
-         (0.0408, -0.0030), (0.0350, 0.0000), (0.0280, 0.0008), (0.0180, 0.0000))
+# Outline of the two rolls, (radius, height towards the fingers): the upper one a little wider. As short as the
+# turnaround's (about 42 mm), so that a stretch of blue forearm stays free between the elbow and the glove.
+ROLLS = ((0.0290, -0.0400), (0.0360, -0.0426), (0.0416, -0.0420), (0.0449, -0.0380), (0.0459, -0.0328), (0.0450, -0.0272),
+         (0.0420, -0.0236), (0.0394, -0.0221), (0.0416, -0.0206), (0.0440, -0.0170), (0.0449, -0.0116), (0.0438, -0.0060),
+         (0.0404, -0.0018), (0.0347, 0.0006), (0.0280, 0.0010), (0.0180, 0.0000))
+# (ring, SHADE): between the two rolls and where the glove leaves the upper one.
+CUFF_SHADE = ((6, 0.25), (7, 0.80), (8, 0.25), (12, 0.35), (13, 0.80), (14, 0.80), (15, 0.80))
+CUFF_FLAT = 0.965  # its width across the back of the hand against the other way
+CUFF_ON = 0.0030  # the cuff sits this far over the wrist
 
 
 def cuff_frame(rig, side: int):
@@ -489,14 +510,14 @@ def cuff_rows(rig, side: int, n: int = 32):
     # A bent elbow bunches the sleeve: the cuff slides towards the hand and its mouth opens round the crease.
     shoulder, elbow, wrist, _ = rig.arms[side]
     bent = float(_soft((math.degrees((elbow - shoulder).angle(wrist - elbow)) - 30.0) / 40.0))
-    slide = 0.0 if side in rig.grips else 0.0050 * bent
+    slide = CUFF_ON + (0.0 if side in rig.grips else 0.0020 * bent)
     inside = frame[:3, :3].T @ np.array((shoulder - elbow).normalized())
     inside = 0.5 + 0.5 * np.cos(a - math.atan2(inside[1], inside[0]))
     rows = []
     for j, (r, h) in enumerate(ROLLS):
         r, h = r * (1.0 + 0.085 * bent * max(1.0 - j / 7.0, 0.0) * inside), h + slide
         soft = 1.0 + 0.006 * np.sin(2 * a + 0.7) + 0.003 * np.sin(3 * a - 0.5 * (j > 7))
-        rows.append(np.stack([np.cos(a) * r * soft * 0.965, np.sin(a) * r * soft, np.full(n, h)], -1))
+        rows.append(np.stack([np.cos(a) * r * soft * CUFF_FLAT, np.sin(a) * r * soft, np.full(n, h)], -1))
     rows = np.array(rows)
     if side in rig.grips:
         into = np.linalg.inv(np.array(rig.gun)) @ frame
@@ -520,22 +541,62 @@ def cuff_mesh(rig, side: int):
     return v @ m[:3, :3].T + m[:3, 3], np.array(f)
 
 
+def _shade(obj, amount) -> None:
+    """Writes how deep in a groove each vertex lies; the glove's colour is a shade darker there."""
+    layer = obj.data.attributes.new(SHADE, "FLOAT", "POINT")
+    layer.data.foreach_set("value", np.asarray(amount, dtype=np.float32))
+
+
+def _shaded(mats) -> None:
+    """The cream glove, darkened by SHADE. Cream on cream needs that where one finger ends and the next begins."""
+    if "r5_glove" in mats:
+        return
+    material = M.variant(mats, "r5_glove", "#E9CFB3", rough=0.64, sheen=0.35, kind="grain")
+    tree = material.node_tree
+    if tree is None or material.name.startswith("R3_Clay"):
+        return
+    base = tree.nodes["Principled BSDF"].inputs["Base Color"]
+    attr = tree.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = SHADE
+    mix = tree.nodes.new("ShaderNodeMixRGB")
+    mix.inputs["Color2"].default_value = spec.hex_to_linear(SHADE_COLOUR)
+    tree.links.new(base.links[0].from_socket, mix.inputs["Color1"])
+    tree.links.new(attr.outputs["Fac"], mix.inputs["Fac"])
+    tree.links.new(mix.outputs["Color"], base)
+
+
+@functools.lru_cache(maxsize=1)
+def _hand_shade():
+    """SHADE of the glove: between the fingers and round the root of the thumb."""
+    verts, _, weight, local, _ = _rest()
+    fingers = _groove(verts, (FIRST_GAP, *KNUCKLE_GAPS)) * (1.0 - _soft(weight * 3.0))
+    thumb = np.clip(4.0 * weight * (1.0 - weight), 0.0, 1.0) ** 1.5 * _soft((local[:, 0] - 0.010) / 0.016)
+    return np.maximum(0.7 * fingers, 0.7 * thumb)
+
+
 def _cuff(mats, rig, side: int, tag: str):
     bm = bmesh.new()
     rows, _ = cuff_rows(rig, side)
-    geo.loft(bm, [[Vector(p) for p in row] for row in rows], start=(0.0, 0.0, -0.0490), end=(0.0, 0.0, 0.0000))
-    return geo.make_object(f"R5_GloveCuff_{tag}", bm, mats["r5_glove"], cuff_frame(rig, side))
+    geo.loft(bm, [[Vector(p) for p in row] for row in rows], start=(0.0, 0.0, CUFF_ON - 0.0390), end=(0.0, 0.0, CUFF_ON))
+    n = rows.shape[1]
+    obj = geo.make_object(f"R5_GloveCuff_{tag}", bm, mats["r5_glove"], cuff_frame(rig, side))
+    deep = np.zeros(len(obj.data.vertices))
+    for j, amount in CUFF_SHADE:
+        deep[j * n:(j + 1) * n] = amount
+    _shade(obj, deep)
+    return obj
 
 
 def build(mats: dict, rig) -> list:
     out = []
-    M.variant(mats, "r5_glove", "#E9CFB3", rough=0.64, sheen=0.35, kind="grain")
+    _shaded(mats)
     faces = _rest()[1]
     for side, tag in ((1, "L"), (-1, "R")):
         curl = rig.pose.curl_l if side > 0 else rig.pose.curl_r
         verts = shape(side, curl, rig.grips.get(side))
         quads = faces if side > 0 else faces[:, ::-1]
         hand = to_object(f"R5_Hand_{tag}", verts, quads, mats["r5_glove"], rig.arms[side][3])
+        _shade(hand, _hand_shade())
         out += [hand, _cuff(mats, rig, side, tag)]
     for obj in out:
         obj["r5"] = 1

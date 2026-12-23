@@ -61,7 +61,8 @@ class Pose:
     # Arms: None hangs the arm in the A-pose; otherwise a wrist target in the torso frame.
     wrist_l: tuple | None = None
     wrist_r: tuple | None = None
-    # Hands: (finger direction, palm normal) in the torso frame; None follows the forearm.
+    # Hands: (finger direction, palm normal) in the torso frame; None follows the forearm, and so do the
+    # fingers alone when only the palm normal is given.
     hand_l: tuple | None = None
     hand_r: tuple | None = None
     curl_l: float = 0.25
@@ -119,7 +120,7 @@ class Grasp:
 
 
 # The two places parts5/gun.py offers to the hands (its pistol grip slants, so the fist follows).
-GRIP = Handle(centre=(0.0, 0.0224, -0.0800), fingers=(0.0, -0.956, -0.292), outward=(-1.0, 0.0, 0.0),
+GRIP = Handle(centre=(0.0, 0.0231, -0.0823), fingers=(0.0, -0.956, -0.292), outward=(-1.0, 0.0, 0.0),
               half=(0.0310, 0.0190), corner=0.0140, turns=(-20.0, 48.0), rest=18.0, slants=(-12.0, 24.0))
 FORE = Handle(centre=(0.0, -0.1000, -0.0060), fingers=(-1.0, 0.0, 0.0), outward=(0.0, 0.0, -1.0),
               half=(0.0265, 0.0415), corner=0.0130, turns=(0.0, 42.0), rest=12.0, slants=(-6.0, 20.0))
@@ -206,10 +207,11 @@ def _arm(rig: Rig, side: int) -> None:
         wanted = wrist
         elbow, wrist = two_bone(shoulder, wrist, spec.UPPER_ARM, spec.FOREARM, pole)
         rig.miss[f"arm{side}"] = (wanted - wrist).length
-        fingers, palm = (None, None) if hand is None else (rotation @ Vector(hand[0]),
+        fingers, palm = (None, None) if hand is None else (hand[0] and rotation @ Vector(hand[0]),
                                                              rotation @ Vector(hand[1]))
     if fingers is None:
         fingers = (wrist - elbow).normalized()
+    if palm is None:
         palm = -out
     x = fingers.normalized()
     rig.bend[side] = math.degrees((wrist - elbow).angle(x))
