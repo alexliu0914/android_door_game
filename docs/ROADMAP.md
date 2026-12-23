@@ -524,6 +524,22 @@ R3 改走「高品質母模型優先」：先用 Blender Python 把造型做到�
 
 報告：`docs/art/p4a6_0/r3/README.md`。R3 不做：減面、LOD、貼圖烘焙、MultiMesh 動畫、接進原型 APK 或正式遊戲。
 
+**R4A、R4B、R5-1、R5-2（美術方向已由使用者與 Codex 驗收）。** R3 美術 3/5 未通過後，先以半身像（R4A、R4B）修正臉型與材質，
+再做完整角色與軍團構圖（R5）。使用者決定「角色局部修正後採用」，並把 C2 與 C4 兩種軍團顯示做成手機原型，實機比較後再定案。
+R5 高模的可重建原始碼在 `tools/art/r5/`；`.blend`、高模 GLB 與審查圖是交付檔，不進 repo。
+
+**P4-A6.0-R5-3 骨架、動畫、烘焙與 Android 軍團視覺原型（同一個 PR，進行中）。** 範圍：
+
+1. R5 局部修正：右前臂、手套輪廓、下巴帶；褲側與口袋鋸齒在低模處理。
+2. R5-3a 骨架與權重：22 根骨骼加記錄在案的輔助骨骼、IK／FK 控制器，左手兩種手形。
+3. R5-3b 六組動畫：Idle、Run、Shoot、RunShoot、Hit、Defeat。
+4. R5-3c Lite（約 1,000 面）與 Standard（約 2,000 面），單一材質與烘焙貼圖。
+5. R5-3d Blender、重新匯入 GLB、Godot Compatibility 的相同構圖比較。
+6. R5-3e 骨骼矩陣貼圖＋MultiMesh＋vertex shader；Baseline／C2／C4 可切換；擴編、陣亡、靠牆、預警等情境；
+   兩種環境；Debug Overlay；獨立 release APK 與效能統計。
+
+計畫：`docs/art/p4a6_0/r5/R5-3_plan.md`。C2、C4 與海島環境都只是原型，不寫入遊戲規則；不改 sim、平衡、正式相機與正式角色。
+
 不做：替換正式 `SoldierMesh`、修改 `EntityRenderer`／sim／平衡／相機／隊形、其他兵種、敵人、Boss、場景、UI。
 審查通過後的整合屬於 P4-A6.1，另行開工。
 
