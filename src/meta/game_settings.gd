@@ -7,6 +7,11 @@ extends RefCounted
 
 signal changed
 
+## How much the picture costs (P4-A6.1, D35). HIGH: the Standard soldiers with 2x MSAA.
+## PERFORMANCE: the Lite soldiers without it. The player's choice only; nothing switches it during
+## a battle.
+enum Quality { HIGH, PERFORMANCE }
+
 const SENSITIVITY_MIN := 0.5
 const SENSITIVITY_MAX := 2.0
 
@@ -33,4 +38,9 @@ var damage_numbers: bool = true:
 	set(value):
 		if value != damage_numbers:
 			damage_numbers = value
+			changed.emit()
+var quality: Quality = Quality.HIGH:
+	set(value):
+		if value != quality:
+			quality = value
 			changed.emit()
