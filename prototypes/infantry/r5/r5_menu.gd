@@ -41,12 +41,14 @@ func refresh() -> void:
 	super()
 	var at := _stage.plan.plan
 	if _stage.plan.mode == Rules.Mode.C4:
-		_factor_note.text = (
-			"要求 +%d%%　→　實際 +%d%%　（這個人數最高 +%d%%，受跑道寬度限制）"
-			% [_percent(at.requested), _percent(at.applied), _percent(at.reachable)]
+		_factor_note.text = Kit.plain(
+			(
+				"要求 +%d%%　→　實際 +%d%%　（這個人數最高 +%d%%，受跑道寬度限制）"
+				% [_percent(at.requested), _percent(at.applied), _percent(at.reachable)]
+			)
 		)
 	else:
-		_factor_note.text = "俯角、放大與間距只屬於 C4：點任何一項就會切到 C4 近鏡頭。"
+		_factor_note.text = Kit.plain("俯角、放大與間距只屬於 C4：點任何一項就會切到 C4 近鏡頭。")
 	_replay.disabled = _stage.scenario == null
 
 
@@ -67,7 +69,7 @@ func _build_army(page: VBoxContainer) -> void:
 	for model: Models.Model in [Models.Model.LITE, Models.Model.STANDARD]:
 		if not s.models.has(model):
 			buttons[model].disabled = true
-			buttons[model].text = "%s（缺檔）" % Models.LABELS[model]
+			buttons[model].text = "%s (缺檔)" % Models.LABELS[model]
 			lines.append(s.models.problem(model))
 	if not lines.is_empty():
 		page.add_child(Kit.note("\n".join(lines)))

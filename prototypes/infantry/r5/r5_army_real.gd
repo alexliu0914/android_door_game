@@ -16,8 +16,11 @@ var soldiers: SoldierStore
 ## Slot of the figure standing for each soldier, by store index; -1 only while a change is being
 ## worked out.
 var link := PackedInt32Array()
-## Fastest the squad follows its target, in metres per second (InputAdapter.key_speed).
+## Fastest a scenario moves the squad to its target, in metres per second (InputAdapter.key_speed).
+## The thumb is not held back by it: see push().
 var slide_speed: float = 8.0
+## Metres the thumb moved the squad in the last step.
+var pushed: float = 0.0
 var firing: bool = true
 ## Everybody shoots at the same moment; set with set_volley().
 var volley: bool = false
@@ -25,6 +28,7 @@ var volley: bool = false
 var shots := PackedInt32Array()
 var shot_count: int = 0
 
+var _due: float = 0.0
 var _input := SimInput.new()
 var _rng := RandomNumberGenerator.new()
 var _seed: int
@@ -47,6 +51,8 @@ func clear() -> void:
 	state.reserve_by_type.fill(0)
 	state.squad_x = 0.0
 	state.prev_squad_x = 0.0
+	pushed = 0.0
+	_due = 0.0
 	shot_count = 0
 	_rng.seed = _seed
 
@@ -64,10 +70,17 @@ func edge() -> float:
 	return state.half_lane() - state.unit_radius[state.battle.squad_unit]
 
 
+## The thumb moved the squad by this much: all of it goes into the next step, as in the game.
+func push(lateral: float) -> void:
+	_due += lateral
+
+
 ## One step of the game's step 2 (SquadSim), then the fire timers as in WeaponSim.
 func step(target_x: float) -> void:
 	var reach := slide_speed * DT
-	_input.lateral = clampf(target_x - state.squad_x, -reach, reach)
+	pushed = _due
+	_due = 0.0
+	_input.lateral = pushed + clampf(target_x - state.squad_x - pushed, -reach, reach)
 	SquadSim.run(state, _input)
 	state.events.clear()
 	if firing:

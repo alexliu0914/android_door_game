@@ -334,7 +334,7 @@ func _start_test(kind: Cases.Kind) -> void:
 
 
 func _show_status() -> void:
-	_status.text = _perf.status()
+	_status.text = Kit.plain(_perf.status())
 
 
 func _on_perf_finished(report: Dictionary) -> void:

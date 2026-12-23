@@ -40,6 +40,8 @@ var hold: float = 0.0
 ## so nobody runs into another. 0: each goes at walking speed.
 var march: float = 0.0
 
+## Metres the squad's middle may still go beyond its limited speed, because the thumb moved it.
+var _free_way: float = 0.0
 ## How far the squad's middle slid this frame.
 var _slide: float = 0.0
 var _figures: Figures
@@ -69,8 +71,13 @@ func place_real(alpha: float) -> void:
 		real_z[i] = from_z[i] + (to_z[i] - from_z[i]) * alpha
 
 
+## The thumb moved the squad by this much in the step just played.
+func let_slide(pushed: float) -> void:
+	_free_way += absf(pushed)
+
+
 ## The squad's middle. In BASELINE it is the game's; otherwise it goes at a limited speed where the
-## game moves it at once, and is exact as long as it only slides.
+## game moves it at once without the thumb, and is exact as long as it only slides.
 func follow_squad(alpha: float, delta: float, exact: bool) -> void:
 	var s := _real.state
 	var at := lerpf(s.prev_squad_x, s.squad_x, alpha)
@@ -78,14 +85,17 @@ func follow_squad(alpha: float, delta: float, exact: bool) -> void:
 	if exact:
 		squad_x = at
 	else:
-		squad_x = move_toward(squad_x, at, (_real.slide_speed + CATCH_UP_SPEED) * delta)
+		squad_x = move_toward(squad_x, at, (_real.slide_speed + CATCH_UP_SPEED) * delta + _free_way)
 	_slide = squad_x - before
+	# What is left serves the rest of this step alone.
+	_free_way = minf(_free_way, absf(s.squad_x - squad_x))
 
 
 ## The squad stands somewhere else from now on, without having slid there.
 func put_squad(at: float) -> void:
 	squad_x = at
 	_slide = 0.0
+	_free_way = 0.0
 
 
 ## BASELINE: every figure on its soldier's own point, once it has walked there after a change of

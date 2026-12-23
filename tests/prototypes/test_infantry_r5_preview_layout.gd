@@ -4,6 +4,7 @@ extends GutTest
 ## come from.
 
 const PREVIEW := "res://prototypes/infantry/r5/r5_preview.tscn"
+const Kit := preload("res://prototypes/infantry/r5/r5_menu_kit.gd")
 const Menu := preload("res://prototypes/infantry/r5/r5_menu.gd")
 const Models := preload("res://prototypes/infantry/r5/r5_stage_models.gd")
 const Preview := preload("res://prototypes/infantry/r5/r5_preview.gd")
@@ -142,3 +143,8 @@ func test_the_panels_never_cross_on_a_short_screen() -> void:
 		var panel := _preview.menu().get_global_rect()
 		assert_false(panel.intersects(_preview.hud().get_global_rect()), "tab %d" % tab)
 		assert_lt(panel.end.y, _button("選單").position.y)
+
+
+func test_no_full_width_mark_follows_a_latin_letter() -> void:
+	assert_eq(Kit.plain("R5 Lite C2（畫 150）"), "R5 Lite C2 (畫 150)")
+	assert_eq(Kit.plain("最低 FPS＝最差、P95。關（同遊戲）"), "最低 FPS = 最差、P95. 關（同遊戲）")

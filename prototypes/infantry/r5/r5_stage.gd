@@ -296,8 +296,7 @@ func _steer(lateral: float) -> void:
 	elif lateral != 0.0:
 		if is_playing():
 			scenario.let_go()
-		# Not past the wall, or the way back would first use up what the thumb overshot.
-		army.target_x = clampf(army.target_x + lateral, -limit, limit)
+		army.push(lateral, limit)
 
 
 func _apply_anim() -> void:

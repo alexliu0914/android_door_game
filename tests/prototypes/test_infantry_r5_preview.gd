@@ -156,7 +156,7 @@ func test_missing_models_leave_r2_and_a_message() -> void:
 	assert_false(_stage.set_model(Models.Model.LITE))
 	assert_eq(_stage.model, Models.Model.R2)
 	assert_string_contains(_stage.models.problem(Models.Model.LITE), "infantry_r5_lite.glb")
-	assert_true(_button("R5 Lite（缺檔）").disabled)
+	assert_true(_button("R5 Lite (缺檔)").disabled)
 	_play(5)
 	assert_eq(_stage.troops.r2().multimesh.visible_instance_count, 61, "100 in C2")
 	assert_true(_preview.hud().lines({"frames": 0}).size() > 5)

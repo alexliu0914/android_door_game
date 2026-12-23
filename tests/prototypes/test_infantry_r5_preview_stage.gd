@@ -180,6 +180,29 @@ func test_dragging_is_relative_and_never_runs_past_the_wall() -> void:
 	assert_gt(_stage.drag_scale() * pixels, 6.0, "the screen is wider than the squad's lane")
 
 
+func test_the_army_keeps_up_with_the_fastest_thumb() -> void:
+	for mode: Rules.Mode in [Rules.Mode.BASELINE, Rules.Mode.C2, Rules.Mode.C4]:
+		_stage.set_mode(mode)
+		_stage.restart(60)
+		_play(120)
+		var frame := _stage.army.frame
+		var before := frame.x.slice(0, frame.figure_count)
+		# 60 m/s to one side, the way back and there again.
+		for lateral: float in [1.0, -1.0, 1.0]:
+			_stage.step(STEP, lateral)
+		_play(1)
+		assert_almost_eq(frame.squad_x, 1.0, 0.001, "one step of the game later, mode %d" % mode)
+		for k in before.size():
+			assert_almost_eq(frame.x[k] - before[k], 1.0, 0.02, "with every man")
+
+
+func test_a_scenario_still_slides_to_its_place() -> void:
+	_stage.restart(30)
+	_stage.army.target_x = 2.0
+	_play(3)
+	assert_between(_stage.army.frame.squad_x, 0.1, 0.5)
+
+
 func test_growing_and_losing_end_by_themselves() -> void:
 	_stage.restart(100)
 	_stage.growing = true

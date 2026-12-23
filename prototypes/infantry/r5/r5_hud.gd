@@ -55,7 +55,7 @@ func tick(delta: float) -> void:
 
 func write() -> void:
 	_since = 0.0
-	_text.text = "\n".join(lines(_stats.summary()))
+	_text.text = Kit.plain("\n".join(lines(_stats.summary())))
 
 
 func lines(times: Dictionary) -> PackedStringArray:

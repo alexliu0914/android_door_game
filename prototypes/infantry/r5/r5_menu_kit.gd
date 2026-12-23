@@ -16,7 +16,22 @@ const CHOSEN := Color(1.0, 0.76, 0.2, 1.0)
 const DISABLED := Color(0.12, 0.15, 0.2, 0.8)
 const INK := Color(0.95, 0.97, 1.0)
 const CHOSEN_INK := Color(0.12, 0.08, 0.0)
+const WESTERN := {
+	"（": " (", "）": ")", "、": ", ", "。": ". ", "，": ", ", "：": ": ", "＝": " = ", "＋": " + "
+}
 const DIM_INK := Color(0.55, 0.6, 0.68)
+
+static var _wide: RegEx
+
+
+## Android finds no font for a full width mark right after a Latin letter or digit and draws a box.
+static func plain(text: String) -> String:
+	if _wide == null:
+		_wide = RegEx.create_from_string("[A-Za-z0-9%×][" + "".join(WESTERN.keys()) + "]")
+	for found in _wide.search_all(text):
+		var pair := found.get_string()
+		text = text.replace(pair, pair[0] + WESTERN[pair[1]])
+	return text
 
 
 static func theme() -> Theme:
@@ -60,7 +75,7 @@ static func box(color: Color, radius: float = 14.0, pad: float = 10.0) -> StyleB
 ## `lit`: a button that can be the chosen one of its row; others only darken under the thumb.
 static func button(text: String, lit: bool = false) -> Button:
 	var out := Button.new()
-	out.text = text
+	out.text = plain(text)
 	out.toggle_mode = lit
 	out.focus_mode = Control.FOCUS_NONE
 	out.clip_text = true
@@ -74,7 +89,7 @@ static func button(text: String, lit: bool = false) -> Button:
 
 static func label(text: String, size: int = SMALL_FONT_SIZE) -> Label:
 	var out := Label.new()
-	out.text = text
+	out.text = plain(text)
 	out.add_theme_font_size_override("font_size", size)
 	return out
 

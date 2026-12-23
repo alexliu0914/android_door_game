@@ -27,7 +27,8 @@ const STAGGER_PER_FIGURE := 0.01
 ## Longest frame that is played in full; a longer one slows the army down instead.
 const LONGEST_FRAME := 0.1
 
-## Where the player holds the squad; it slides there at slide_speed, up to the lane limit.
+## Where the squad belongs. A scenario sets it and the squad slides there at Real.slide_speed, up to
+## the lane limit; the thumb moves it with push().
 var target_x: float = 0.0
 ## Metres per second the ground moves towards the camera, which carries the fallen away.
 var ground_speed: float = 0.0
@@ -81,6 +82,14 @@ func reset(n: int) -> void:
 	_fill(0.0)
 	figures.age.fill(Frame.GROW_SECONDS)
 	_fill(0.0)
+
+
+## The thumb moved: the squad goes along at once, however fast, but not past `limit`, or the way
+## back would first use up what the thumb overshot.
+func push(lateral: float, limit: float) -> void:
+	var to := clampf(target_x + lateral, -limit, limit)
+	real.push(to - target_x)
+	target_x = to
 
 
 func mode() -> Rules.Mode:
@@ -198,6 +207,7 @@ func advance(delta: float) -> void:
 	while _clock >= DT - 1e-6:
 		_clock = maxf(_clock - DT, 0.0)
 		real.step(target_x)
+		frame.let_slide(real.pushed)
 	figures.tick_leaving(span, ground_speed)
 	_fill(span)
 
