@@ -539,7 +539,7 @@ R5 高模的可重建原始碼在 `tools/art/r5/`；`.blend`、高模 GLB 與審
    兩種環境；Debug Overlay；獨立 release APK 與效能統計。
 
 計畫：`docs/art/p4a6_0/r5/R5-3_plan.md`；報告：`docs/art/p4a6_0/r5/R5-3_report.md`；手機驗收清單：`docs/acceptance/P4A6_0.md`
-的 R5-3 一節。手機效能與手感尚未量測。C2、C4 與海島環境都只是原型，不寫入遊戲規則；不改 sim、平衡、正式相機與正式角色。
+的 R5-3 一節。手機效能已由使用者實測達標，美術與手感待驗收。C2、C4 與海島環境都只是原型，不寫入遊戲規則；不改 sim、平衡、正式相機與正式角色。
 
 不做：替換正式 `SoldierMesh`、修改 `EntityRenderer`／sim／平衡／相機／隊形、其他兵種、敵人、Boss、場景、UI。
 審查通過後的整合屬於 P4-A6.1，另行開工。
