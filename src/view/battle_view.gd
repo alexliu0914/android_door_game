@@ -108,6 +108,13 @@ func _ready() -> void:
 func setup(registry: DataRegistry) -> void:
 	_army.setup(registry, _vfx)
 	_projectiles.gun_line = _army.gun_line
+	_camera.configure(CameraFraming.Scene.from_registry(registry))
+
+
+## The viewport in layout pixels, what the camera hole and the gesture bar take of it, and the
+## HUD's height below the camera hole (BattleCamera.set_screen).
+func set_screen(size: Vector2, safe_top: float, safe_bottom: float, hud_height: float) -> void:
+	_camera.set_screen(size, safe_top, safe_bottom, hud_height)
 
 
 func bind(world: SimWorld) -> void:
@@ -233,7 +240,10 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 			_gates.pop_gate_at(x, z)
 			_sfx.gate_grew()
 		SimEventBuffer.Kind.SOLDIERS_ADDED:
-			_vfx.soldiers_added(x)
+			# The boss fight's reserve comes one by one, many a second: a ring for each would lie
+			# over the army as one white disc. Its streaks show it (BossFeedback).
+			if _world == null or not _world.boss.active or events.value[i] > 1.0:
+				_vfx.soldiers_added(x)
 			_sfx.soldiers_landed()
 		SimEventBuffer.Kind.SOLDIER_LANDED:
 			_vfx.soldier_landed(x, z)
@@ -316,17 +326,11 @@ static func is_big_gain(kind: int, value: float, soldiers_after: int) -> bool:
 	return false
 
 
-## Keeps the whole formation on screen: the camera eases back as the army grows.
+## Keeps the whole drawn army on screen; the camera eases back as it grows.
 func _follow_camera(delta: float) -> void:
-	var xs := _world.soldier_x
-	var zs := _world.soldier_z
-	var rear := 0.0
-	var half := 0.0
-	for i in xs.size():
-		rear = maxf(rear, zs[i])
-		half = maxf(half, absf(xs[i]))
-	_squad_rear = rear
-	_camera.follow(rear, half, delta)
+	var extent := _army.extent()
+	_squad_rear = extent.y
+	_camera.follow(_world.soldier_count, extent, delta)
 
 
 func _update_flash(w: SimWorld, n: int) -> void:

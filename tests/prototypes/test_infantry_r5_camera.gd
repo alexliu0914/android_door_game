@@ -49,7 +49,7 @@ func test_easing_follows_the_games() -> void:
 	_camera.mode = Rules.Mode.BASELINE
 	_camera.follow(1, Vector2.ZERO, 1.0, 0.0)
 	for k in 30:
-		game.follow(7.275, 3.78, 1.0 / 60.0)
+		game.follow(300, Vector2(3.78, 7.275), 1.0 / 60.0)
 		_camera.follow(300, Vector2(3.78, 7.275), 1.0, 1.0 / 60.0)
 	assert_lt(_camera.transform().origin.distance_to(game.transform.origin), 0.001)
 

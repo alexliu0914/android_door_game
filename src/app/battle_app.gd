@@ -72,7 +72,8 @@ func _ready() -> void:
 		_debug.boss_time_requested.connect(_queue_boss_time)
 		_debug.army_requested.connect(func(f: int, r: int) -> void: _queued_army = Vector2i(f, r))
 		_debug.stress_toggled.connect(_toggle_stress)
-	get_viewport().size_changed.connect(_update_drag_scale)
+	get_viewport().size_changed.connect(_update_screen)
+	_update_screen()
 	settings.changed.connect(_apply_settings)
 	_apply_settings()
 	start_run(RunConfig.Mode.BATTLE)
@@ -172,6 +173,14 @@ func _apply_settings() -> void:
 	var master := AudioServer.get_bus_index("Master")
 	AudioServer.set_bus_mute(master, settings.master_volume <= 0.0)
 	AudioServer.set_bus_volume_db(master, linear_to_db(maxf(settings.master_volume, 0.001)))
+
+
+## The camera picks its framing for the screen, its safe area and the HUD's height.
+func _update_screen() -> void:
+	var v := get_viewport()
+	var size := v.get_visible_rect().size
+	_view.set_screen(size, UiKit.safe_top(v), UiKit.safe_bottom(v), _hud.covered_height())
+	_update_drag_scale()
 
 
 ## The camera sets how far a pixel reaches at the squad; sensitivity scales that.

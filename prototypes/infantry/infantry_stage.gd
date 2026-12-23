@@ -323,7 +323,7 @@ func _follow_camera(delta: float) -> void:
 	for i in _ids.size():
 		rear = maxf(rear, _z[i])
 		half = maxf(half, absf(_x[i]))
-	_camera.follow(rear, half, delta)
+	_camera.follow(_ids.size(), Vector2(half, rear), delta)
 
 
 func _orbit_camera() -> void:
