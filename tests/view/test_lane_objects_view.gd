@@ -127,12 +127,10 @@ func test_lane_object_events_give_feedback_but_a_sealed_pass_no_flash() -> void:
 	events.push(SimEventBuffer.Kind.GATE_SEALED_PASSED, 0.0, 0.0, 40.0, GateEffect.Kind.COUNT)
 	view.consume_events(events, 0.001)
 	view.render(1.0)
-	var soldiers: EntityRenderer = null
-	for child in view.get_children():
-		if child is EntityRenderer:
-			soldiers = child as EntityRenderer
-			break
-	assert_eq(soldiers.multimesh.buffer[12], 0.0, "nothing gained, no squad flash")
+	var soldiers := view.get_node("Army/Soldiers") as SoldierRenderer
+	assert_eq(
+		soldiers.multimesh.buffer[SoldierRenderer.CUSTOM_AT], 0.0, "nothing gained, no squad flash"
+	)
 	assert_gt(vfx.live_count(), 0, "but a dull puff")
 	var kinds := [
 		SimEventBuffer.Kind.SEAL_BROKEN,

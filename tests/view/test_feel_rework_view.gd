@@ -41,7 +41,7 @@ func test_bullets_fired_at_a_higher_weapon_tier_are_drawn_in_its_look() -> void:
 	await wait_until(func() -> bool: return w.projectile_count > 0, 5.0)
 	await wait_until(func() -> bool: return w.projectile_look.has(w.weapon_look), 5.0)
 	assert_eq(w.weapon_look, 3)
-	var bullets := _renderers(app)[2]
+	var bullets := _renderers(app)[1]
 	var looks := w.projectile_look
 	var b := bullets.multimesh.buffer
 	for i in mini(looks.size(), bullets.multimesh.visible_instance_count):

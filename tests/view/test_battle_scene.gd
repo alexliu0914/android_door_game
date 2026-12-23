@@ -77,7 +77,8 @@ func test_entities_are_batched_not_nodes() -> void:
 			counts.append((child as EntityRenderer).multimesh.visible_instance_count)
 	var w := _app.world()
 	assert_has(counts, w.enemy_count)
-	assert_has(counts, w.soldier_count)
+	var soldiers := _app.get_node("BattleView/Army/Soldiers") as SoldierRenderer
+	assert_gte(soldiers.multimesh.visible_instance_count, ArmyGrid.drawn_count(w.soldier_count))
 
 
 func test_defeat_shows_restart_and_restart_starts_a_new_run() -> void:

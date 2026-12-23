@@ -1,11 +1,11 @@
 class_name SquadAim
 extends RefCounted
-## Which way each soldier's body faces in the boss fight (P4-A3, ARCHITECTURE.md 4.16). The sim
-## turns every volley towards the boss when it is fired (BossAim) and stores nothing about it, so
-## the view works the same direction out from the same rule. Bodies aim at a point that follows
-## the boss smoothly, not the boss itself, so a strafing or leaping boss does not make the army
-## twitch; turning in at the fight's start and back after the boss dies (or the run restarts) is
-## eased the same way. Presentation only.
+## Which way each drawn soldier's body faces in the boss fight (P4-A3, ARCHITECTURE.md 4.16). The
+## sim turns every volley towards the boss when it is fired (BossAim) and stores nothing about it,
+## so the view works the same direction out from the same rule, for the places of the figures.
+## Bodies aim at a point that follows the boss smoothly, not the boss itself, so a strafing or
+## leaping boss does not make the army twitch; turning in at the fight's start and back after the
+## boss dies (or the run restarts) is eased the same way. Presentation only.
 
 ## 1/s: how quickly the followed point catches up with the boss.
 const FOLLOW := 10.0
@@ -26,8 +26,11 @@ func reset() -> void:
 	drifts.clear()
 
 
-## This frame's facing per soldier (a drift, 0 straight ahead), or empty when nobody turns.
-func update(world: SimWorld, delta: float) -> PackedFloat32Array:
+## This frame's facing (a drift, 0 straight ahead) of the first n figures, which stand at (xs, zs),
+## or empty when nobody turns.
+func update(
+	world: SimWorld, delta: float, n: int, xs: PackedFloat32Array, zs: PackedFloat32Array
+) -> PackedFloat32Array:
 	var limit := world.boss_aim_limit
 	var boss := world.boss
 	if limit > 0.0:
@@ -44,9 +47,6 @@ func update(world: SimWorld, delta: float) -> PackedFloat32Array:
 		_tracking = false
 		drifts.clear()
 		return drifts
-	var n := world.soldier_count
-	var xs := world.soldier_x
-	var zs := world.soldier_z
 	drifts.resize(n)
 	for i in n:
 		drifts[i] = BossAim.drift(xs[i], zs[i], _x, _z, _limit) * _weight

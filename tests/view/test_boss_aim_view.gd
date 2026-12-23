@@ -1,7 +1,7 @@
 extends GutTest
 ## P4-A3 presentation (ARCHITECTURE.md 4.16): bullets are drawn along their slanted flight,
 ## soldiers face their boss-fight aim and turn smoothly, muzzle flashes point along the shot, and
-## the soldier placeholder shows which way is its front.
+## the soldier's gun shows which way is its front.
 
 
 func _renderer(capacity: int) -> EntityRenderer:
@@ -56,14 +56,19 @@ func _aim_world() -> SimWorld:
 	return w
 
 
+## A frame of the facing, with a figure on every soldier's own place.
+static func _update(aim: SquadAim, w: SimWorld) -> PackedFloat32Array:
+	return aim.update(w, 0.016, w.soldier_count, w.soldier_x, w.soldier_z)
+
+
 func test_soldiers_face_the_boss_and_turn_in_smoothly() -> void:
 	var w := SimTestKit.world({"battle.boss_aim.max_deg": 20.0}, RunConfig.Mode.BATTLE, 1, 30)
 	var aim := SquadAim.new()
-	assert_true(aim.update(w, 0.016).is_empty(), "no boss: nobody turns")
+	assert_true(_update(aim, w).is_empty(), "no boss: nobody turns")
 	w = _aim_world()
 	var st := SimTestKit.state(w)
 	st.boss_x = 3.0
-	var first := aim.update(w, 0.016).duplicate()
+	var first := _update(aim, w).duplicate()
 	var limit := w.boss_aim_limit
 	var widest := 0.0
 	for d in first:
@@ -72,7 +77,7 @@ func test_soldiers_face_the_boss_and_turn_in_smoothly() -> void:
 	assert_lt(widest, limit * 0.2, "but only a little in the first frame")
 	var settled := PackedFloat32Array()
 	for k in 90:
-		settled = aim.update(w, 0.016)
+		settled = _update(aim, w)
 	var xs := w.soldier_x
 	var zs := w.soldier_z
 	for i in w.soldier_count:
@@ -84,10 +89,10 @@ func test_a_jumping_boss_does_not_snap_the_army_round() -> void:
 	var st := SimTestKit.state(w)
 	var aim := SquadAim.new()
 	for k in 90:
-		aim.update(w, 0.016)
-	var before := aim.update(w, 0.016).duplicate()
+		_update(aim, w)
+	var before := _update(aim, w).duplicate()
 	st.boss_x = -4.0
-	var after := aim.update(w, 0.016)
+	var after := _update(aim, w)
 	for i in before.size():
 		assert_lt(absf(after[i] - before[i]), w.boss_aim_limit * 0.5, "soldier %d" % i)
 
@@ -98,15 +103,15 @@ func test_bodies_turn_back_after_the_boss_dies_and_reset_at_once() -> void:
 	st.boss_x = 3.0
 	var aim := SquadAim.new()
 	for k in 90:
-		aim.update(w, 0.016)
+		_update(aim, w)
 	st.boss_hp = 0.0
-	assert_false(aim.update(w, 0.016).is_empty(), "eases back, no snap")
+	assert_false(_update(aim, w).is_empty(), "eases back, no snap")
 	for k in 30:
-		aim.update(w, 0.016)
-	assert_true(aim.update(w, 0.016).is_empty(), "straight again")
+		_update(aim, w)
+	assert_true(_update(aim, w).is_empty(), "straight again")
 	st.boss_hp = 100.0
 	for k in 90:
-		aim.update(w, 0.016)
+		_update(aim, w)
 	aim.reset()
 	assert_true(aim.drifts.is_empty(), "a restart starts straight")
 
@@ -126,13 +131,8 @@ func test_a_muzzle_flash_points_along_the_shot() -> void:
 
 
 func test_the_soldier_has_a_front() -> void:
-	var mesh := SoldierMesh.build()
-	var box := mesh.get_aabb()
-	assert_lt(box.position.z, -SoldierMesh.BODY.z * 0.5 - 0.1, "the barrel sticks out in front")
-	assert_almost_eq(box.end.z, SoldierMesh.BODY.z * 0.5, 1e-4, "nothing behind")
-	var arrays := mesh.surface_get_arrays(0)
-	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
-	var shades := {}
-	for v in uv:
-		shades[v.x] = true
-	assert_eq(shades.size(), 2, "body at 1, barrel darker")
+	var model := load(SoldierModel.STANDARD) as SoldierModel
+	var clip := SoldierModel.Clip.AIM
+	for frame in model.clip_frames[clip] + 1:
+		var muzzle := model.muzzles[model.clip_row[clip] + frame]
+		assert_lt(muzzle.z, -0.2, "the gun's mouth is ahead of the feet, towards -z")

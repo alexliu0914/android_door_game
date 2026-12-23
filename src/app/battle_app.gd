@@ -54,6 +54,7 @@ func _ready() -> void:
 		_overlay.show_error("data/ 驗證失敗：\n" + "\n".join(_registry.errors))
 		set_process(false)
 		return
+	_view.setup(_registry)
 	_seeds.randomize()
 	_hud.stress_toggled.connect(_toggle_stress)
 	_result.restart_requested.connect(func() -> void: start_run(RunConfig.Mode.BATTLE))
@@ -136,13 +137,13 @@ func _process(delta: float) -> void:
 	var t1 := Time.get_ticks_usec()
 	# A finished run no longer steps, so there is nothing to interpolate towards.
 	var running := _world.phase == SimWorld.Phase.RUNNING or _world.phase == SimWorld.Phase.BOSS
-	_view.render(_accumulator / SimWorld.DT if running else 1.0)
 	_events = _world.drain_events(_events)
+	_view.render(_accumulator / SimWorld.DT if running else 1.0, _events)
 	_view.consume_events(_events, delta)
 	_hud.consume_events(_events)
 	# The camera eases back as the army grows, which changes how far a finger drag reaches.
 	_update_drag_scale()
-	_perf.end_frame(delta, Time.get_ticks_usec() - t1)
+	_perf.end_frame(delta, Time.get_ticks_usec() - t1, _view.army_usec)
 	_hud.refresh()
 	if is_instance_valid(_debug):
 		_debug.refresh(game_speed)
@@ -166,6 +167,7 @@ func _toggle_stress() -> void:
 func _apply_settings() -> void:
 	_update_drag_scale()
 	_view.set_damage_numbers(settings.damage_numbers)
+	_view.set_quality(settings.quality == GameSettings.Quality.HIGH)
 	Haptics.enabled = settings.vibration
 	var master := AudioServer.get_bus_index("Master")
 	AudioServer.set_bus_mute(master, settings.master_volume <= 0.0)

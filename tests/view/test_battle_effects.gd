@@ -34,7 +34,7 @@ func test_a_300_soldier_volley_makes_a_bounded_number_of_muzzle_flashes() -> voi
 	var vfx := BattleVfx.new()
 	add_child_autofree(vfx)
 	for i in 300:
-		vfx.muzzle(float(i % 14), 0.0)
+		vfx.muzzle(Vector3(float(i % 14), 0.5, 0.0))
 	vfx.update(0.001)
 	assert_eq(vfx.live_count(), BattleVfx.MUZZLE_PER_FRAME)
 	vfx.update(1.0)
@@ -65,6 +65,7 @@ func test_shot_and_hit_events_produce_effects() -> void:
 	var events := SimEventBuffer.new()
 	events.push(SimEventBuffer.Kind.SHOT_FIRED, 0.0, 0.0, 1.0, 0)
 	events.push(SimEventBuffer.Kind.ENEMY_HIT, 0.0, -8.0, 5.0, 0)
+	view.render(1.0, events)
 	view.consume_events(events, 0.001)
 	assert_gt(vfx.live_count(), 1)
 
@@ -77,12 +78,14 @@ func test_gate_events_shatter_the_gate_and_flash_the_squad() -> void:
 	view.consume_events(events, 0.001)
 	assert_gte(vfx.live_count(), BattleVfx.SHARD_COUNT)
 	view.render(1.0)
-	var soldiers := _renderers()[0]
-	assert_gt(soldiers.multimesh.buffer[12], 0.0, "custom data r is the flash")
+	var soldiers := _app.get_node("BattleView/Army/Soldiers") as SoldierRenderer
+	var flash := SoldierRenderer.CUSTOM_AT
+	assert_gt(soldiers.multimesh.buffer[flash], 0.0, "custom data r is the flash")
+	assert_lt(soldiers.multimesh.buffer[flash], 0.5, "a tint: the army stays readable")
 	for i in 20:
 		view.consume_events(SimEventBuffer.new(), 0.05)
 	view.render(1.0)
-	assert_eq(soldiers.multimesh.buffer[12], 0.0, "the flash fades out")
+	assert_eq(soldiers.multimesh.buffer[flash], 0.0, "the flash fades out")
 
 
 func test_soldiers_added_event_drops_in_pillars() -> void:
@@ -96,7 +99,7 @@ func test_soldiers_added_event_drops_in_pillars() -> void:
 	# No time passes, so no muzzle flash left from the running battle expires in the same call and
 	# offsets the count.
 	view.consume_events(events, 0.0)
-	assert_eq(vfx.live_count() - before, 2 + 1, "one pillar per landed soldier, and a ring")
+	assert_eq(vfx.live_count() - before, 2 + 1, "one beam per landed soldier, and a ring")
 
 
 func test_landing_pillars_are_capped_per_frame() -> void:
@@ -150,14 +153,6 @@ func test_a_taller_screen_needs_less_pull_and_a_small_squad_none() -> void:
 	assert_gt(wide, 0.0)
 	assert_gt(tall, 0.0)
 	assert_lt(tall, wide)
-
-
-func _renderers() -> Array[EntityRenderer]:
-	var out: Array[EntityRenderer] = []
-	for child in _app.get_node("BattleView").get_children():
-		if child is EntityRenderer:
-			out.append(child as EntityRenderer)
-	return out
 
 
 func test_a_huge_volley_is_thinned_to_max_visible_with_gaps() -> void:

@@ -1,7 +1,7 @@
 class_name BattleVfx
 extends Node3D
 ## The short effects of a battle (GAME_DESIGN.md 10): muzzle flashes, hit sparks, gate shards,
-## landing pillars and rings, explosions, spike hits and the golden gate ring. Each kind is one
+## landing beams and rings, explosions, spike hits and the golden gate ring. Each kind is one
 ## PopPool, created once in _ready. A per-frame cap on muzzle flashes, sparks, blasts and spike
 ## hits keeps a 300-soldier volley or a chain of barrels from flooding the pools; past it the
 ## extra ones add nothing a player can see. Colours and sizes here are placeholders for P7.
@@ -9,8 +9,6 @@ extends Node3D
 const MUZZLE_CAPACITY := 256
 const MUZZLE_PER_FRAME := 48
 const MUZZLE_LIFE := 0.08
-## Height of a soldier's centre (BattleView's soldier renderer), the origin of BARREL_AT.
-const MUZZLE_HEIGHT := 0.45
 const SPARK_CAPACITY := 384
 const SPARK_HITS_PER_FRAME := 12
 const SPARKS_PER_HIT := 2
@@ -34,7 +32,7 @@ const MUZZLE_COLOR := Color(1.0, 0.88, 0.4, 1.0)
 const SPARK_COLOR := Color(1.0, 0.95, 0.6, 1.0)
 const GOOD_COLOR := Color(0.35, 0.65, 1.0, 0.9)
 const BAD_COLOR := Color(1.0, 0.3, 0.25, 0.9)
-const LAND_COLOR := Color(0.6, 0.9, 1.0, 0.55)
+const LAND_COLOR := Color(0.6, 0.9, 1.0, 0.3)
 const STEEL_COLOR := Color(0.78, 0.8, 0.88, 0.95)
 const DUD_COLOR := Color(0.45, 0.45, 0.5, 0.7)
 const DUD_SHARDS := 5
@@ -44,7 +42,8 @@ const BOSS_COLOR := Color(1.0, 0.8, 0.3, 1.0)
 const FIRE_COLOR := Color(1.0, 0.55, 0.15, 1.0)
 const BLAST_COLOR := Color(1.0, 0.85, 0.5, 0.9)
 const BLOOD_COLOR := Color(0.85, 0.05, 0.05, 1.0)
-const GOLD_COLOR := Color(1.0, 0.82, 0.25, 1.0)
+const GOLD_COLOR := Color(1.0, 0.72, 0.15, 0.7)
+const GOLD_SPARKS := 18
 const SHOCK_COLOR := Color(1.0, 0.55, 0.3, 0.85)
 const DUST_COLOR := Color(0.6, 0.5, 0.42, 0.8)
 const SHOCKWAVE_LIFE := 0.45
@@ -75,7 +74,7 @@ func _ready() -> void:
 	_rng.seed = 5
 	var add := _material(true)
 	var mix := _material(false)
-	_muzzle = _pool(_box(Vector3(1.0, 1.0, 1.8)), add, MUZZLE_CAPACITY, 0.0)
+	_muzzle = _pool(MuzzleFlash.mesh(), MuzzleFlash.material(), MUZZLE_CAPACITY, 0.0)
 	_sparks = _pool(_box(Vector3.ONE), add, SPARK_CAPACITY, 16.0)
 	_shards = _pool(_box(Vector3(1.0, 1.0, 0.25)), mix, SHARD_CAPACITY, 16.0)
 	_pillars = _pool(_cylinder(1.0), add, PILLAR_CAPACITY, 0.0)
@@ -92,20 +91,12 @@ func _ready() -> void:
 	_fireballs = _pool(sphere, add, FIREBALL_CAPACITY, 0.0)
 
 
-## Pass the soldier's position; the flash sits at the muzzle, in front of the body.
-## A flash at the barrel tip of a soldier at (x, z) whose shot leaves along (drift, -1) (P4-A3:
-## turned like the soldier's body, see SoldierMesh and SquadAim).
-func muzzle(x: float, z: float, drift: float = 0.0) -> void:
+## A flash at a gun's mouth whose shot leaves along (drift, -1); `size` 1 is a rifle's.
+func muzzle(at: Vector3, drift: float = 0.0, size: float = 1.0) -> void:
 	if _muzzles_this_frame >= MUZZLE_PER_FRAME:
 		return
 	_muzzles_this_frame += 1
-	var c := 1.0 / sqrt(1.0 + drift * drift)
-	var sn := -drift * c
-	var tip := SoldierMesh.BARREL_AT + Vector3(0.0, 0.0, -SoldierMesh.BARREL.z * 0.5 - 0.1)
-	var pos := Vector3(
-		x + tip.x * c + tip.z * sn, MUZZLE_HEIGHT + tip.y, z - tip.x * sn + tip.z * c
-	)
-	_muzzle.spawn(pos, Vector3.ZERO, MUZZLE_LIFE, Vector2(0.42, 0.42), 0.25, MUZZLE_COLOR, drift)
+	_muzzle.spawn(at, Vector3.ZERO, MUZZLE_LIFE, Vector2(size, size), 0.4, MUZZLE_COLOR, drift)
 
 
 func hit(x: float, z: float) -> void:
@@ -218,14 +209,15 @@ func spike_hit(x: float, z: float) -> void:
 
 
 ## A gate that helped: a golden ring spreads out around the squad; a big gain (a multiplier, a
-## batch that at least doubles the army) gets a second, wider ring and a golden column.
+## batch that at least doubles the army) gets a second, wider ring and gold flying up. The rings lie
+## on the ground and the sparks are small: the growing army itself is the show (P4-A6.1), so
+## nothing here may cover the soldiers or the next gate.
 func gold_ring(x: float, z: float, big: bool) -> void:
 	var pos := Vector3(x, 0.12, z)
 	_gold.spawn(pos, Vector3.ZERO, 0.5, Vector2(2.0, 1.5), 3.0, GOLD_COLOR)
 	if big:
 		_gold.spawn(pos, Vector3.ZERO, 0.8, Vector2(3.0, 2.5), 4.0, GOLD_COLOR)
-		var column := pos + Vector3(0.0, 3.0, 0.0)
-		_pillars.spawn(column, Vector3.ZERO, 0.6, Vector2(2.5, 6.0), 0.2, GOLD_COLOR)
+		_radial(pos, GOLD_SPARKS, 3.0, GOLD_COLOR, 0.12)
 
 
 ## Golden rings alive right now.
@@ -255,12 +247,12 @@ func soldiers_added(squad_x: float) -> void:
 	_rings.spawn(Vector3(squad_x, 0.08, 0.0), Vector3.ZERO, 0.5, Vector2(2.5, 1.0), 3.0, LAND_COLOR)
 
 
-## ...and a pillar of light where each newcomer landed, a few per frame.
+## ...and a thin beam where each newcomer landed, a few per frame.
 func soldier_landed(x: float, z: float) -> void:
 	if _pillars_this_frame >= PILLARS_PER_FRAME:
 		return
 	_pillars_this_frame += 1
-	_pillars.spawn(Vector3(x, 3.0, z), Vector3.ZERO, 0.5, Vector2(0.7, 6.0), 0.0, LAND_COLOR)
+	_pillars.spawn(Vector3(x, 1.0, z), Vector3.ZERO, 0.4, Vector2(0.24, 2.0), 0.0, LAND_COLOR)
 
 
 ## Effects alive right now, all kinds together.
