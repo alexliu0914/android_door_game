@@ -115,7 +115,7 @@ def films():
         "08_boss_nododge": ("Boss 戰：完全不閃避", [
             ("", dict(fight, bot="greedy-nododge", do=army(300, 300, "0:tier=2")))]),
         "09_losses_rescue": ("大量傷亡、延遲補兵與緊急增援", [
-            ("", dict(fight, bot="greedy-nododge", do=army(60, 300, "0:tier=1"), seconds=26))]),
+            ("", dict(fight, bot="greedy-nododge", do=army(200, 300, "0:tier=0;9:rage=1"), seconds=36))]),
         "10_msaa": ("MSAA 關閉與 2×", [
             ("MSAA 關閉", dict(seed=106, msaa=0, seconds=32, **{"from": 20})),
             ("MSAA 2×", dict(seed=106, msaa=2, seconds=32, **{"from": 20}))]),
