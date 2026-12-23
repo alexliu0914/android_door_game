@@ -139,7 +139,7 @@ func render(alpha: float, events: SimEventBuffer = null) -> void:
 		return
 	var w := _world
 	if events != null:
-		_army.take(events)
+		_army.take(w, events)
 	var flash := _squad_flash_left / SQUAD_FLASH_SECONDS * GATE_FLASH_SHARE
 	_army.set_tint(_squad_flash_color if flash > 0.0 else Color.WHITE, flash)
 	var started := Time.get_ticks_usec()

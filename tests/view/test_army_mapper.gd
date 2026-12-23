@@ -252,7 +252,7 @@ func test_a_blow_throws_its_victims_and_nobody_else() -> void:
 		_change(w, -12)
 		ArmyOps.add_soldiers(SimTestKit.state(w), 0, 3)
 		var cue := ArmyMapper.Cue.new()
-		cue.blow = ArmyBlow.new(Vector2.ZERO, false)
+		cue.blow = ArmyBlow.new()
 		army.update(w, 1.0, DT, 0.0, cue)
 		assert_gt(army.bodies.count, 0)
 		for k in army.bodies.count:

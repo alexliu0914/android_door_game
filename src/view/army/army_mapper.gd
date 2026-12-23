@@ -144,9 +144,7 @@ func _change(cue: Cue, boss_fight: bool) -> void:
 	_mourn(boss_fight)
 	var blow := cue.blow if cue != null else null
 	var fallen := _lose(blow)
-	for slot in _touched:
-		if figures.slot_figure[slot] != NOBODY:
-			figures.hit[figures.slot_figure[slot]] = 0.0
+	_show_hits(blow)
 	var n := roster.count
 	var due := ArmyGrid.drawn_count(n)
 	var standing := figures.per_type(rules.types())
@@ -225,20 +223,36 @@ func _show_refill(h: int) -> void:
 		figures.hit[h] = 0.0
 
 
-## `due` figures of a type go down. By a blow, those nearest to where it struck, or a few whose
-## soldiers live would stand on inside the boss; otherwise first those left without any soldier,
-## then others that lost one. When several of the dead shared a figure, the nearest standing ones.
+## Who lost a soldier and still stands is seen to be hit; after a blow, who stands where it struck,
+## since a figure may stand most of a metre from its soldier and the warned area is there to see.
+func _show_hits(blow: ArmyBlow) -> void:
+	if blow == null:
+		for slot in _touched:
+			if figures.slot_figure[slot] != NOBODY:
+				figures.hit[figures.slot_figure[slot]] = 0.0
+		return
+	if _touched.is_empty():
+		return
+	for slot in figures.count:
+		var h := figures.slot_figure[slot]
+		if h != NOBODY and blow.hits(figures.last_x[h], figures.last_z[h]):
+			figures.hit[h] = 0.0
+
+
+## `due` figures of a type go down. By a blow, those in the warned area, from where it struck on
+## (ArmyBlow.rank); otherwise first those left without any soldier, then others that lost one, and
+## when several of the dead shared a figure, the nearest standing ones.
 func _let_fall(type: int, due: int, blow: ArmyBlow) -> int:
 	if due == 0:
 		return 0
 	var order: Array[Vector2] = []
-	for slot in _touched:
+	for slot in _touched if blow == null else PackedInt32Array(range(figures.count)):
 		var h := figures.slot_figure[slot]
 		if h == NOBODY or figures.kind[h] != type:
 			continue
 		var rank := float(figures.load[slot])
 		if blow != null:
-			rank = blow.depth_of(figures.last_x[h], figures.last_z[h])
+			rank = blow.rank(figures.last_x[h], figures.last_z[h])
 		var entry := Vector2(rank, slot)
 		if not order.has(entry):
 			order.append(entry)

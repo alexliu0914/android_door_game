@@ -99,6 +99,11 @@ func muzzle(at: Vector3, drift: float = 0.0, size: float = 1.0) -> void:
 	_muzzle.spawn(at, Vector3.ZERO, MUZZLE_LIFE, Vector2(size, size), 0.4, MUZZLE_COLOR, drift)
 
 
+## Muzzle flashes stay on their guns while the squad slides sideways.
+func carry_muzzles(metres: float) -> void:
+	_muzzle.carry(metres)
+
+
 func hit(x: float, z: float) -> void:
 	if _hits_this_frame >= SPARK_HITS_PER_FRAME:
 		return

@@ -32,7 +32,7 @@ func _frame(w: SimWorld, shots: Array[Vector3] = [], lateral: float = 0.0) -> vo
 	var events := SimEventBuffer.new()
 	for s in shots:
 		events.push(SimEventBuffer.Kind.SHOT_FIRED, s.x, s.y, 0.0, int(s.z))
-	_view.take(events)
+	_view.take(w, events)
 	_view.render(w, 1.0, DT)
 
 
@@ -72,7 +72,7 @@ func test_shooting_never_resets_a_step_and_nobody_marches_in_time() -> void:
 		_frame(w, shots)
 		var went := fposmod(_view.phase_of(7) - before, 1.0)
 		var cycle := (load(SoldierModel.STANDARD) as SoldierModel).seconds(CLIP.RUN_AIM)
-		var due := DT * ArmyView.STEP_RATE / cycle
+		var due := DT * 1.4 / cycle
 		assert_almost_eq(went, due, due * (ArmyView.PACE_SPREAD + 0.01), "frame %d" % k)
 
 
@@ -190,3 +190,41 @@ func test_bullets_come_out_of_the_front_guns_and_keep_their_path() -> void:
 		assert_almost_eq(buf[3], 0.1, GunLine.MOST_ASIDE)
 		assert_almost_eq(buf[11], entry[0], 1e-5, "never moved along the lane")
 	assert_almost_eq(buf[3], 0.1, 1e-6, "on its true path from there on")
+
+
+func test_a_shotgun_shot_kicks_a_shotgunner() -> void:
+	var w := _world(40)
+	ArmyOps.add_soldiers(SimTestKit.state(w), 1, 20)
+	for k in 60:
+		_frame(w)
+	var frame := _view.mapper.frame
+	var at := w.soldier_type.find(1)
+	_frame(w, [Vector3(w.soldier_x[at], w.soldier_z[at], 1)])
+	var kicked := []
+	for i in frame.standing:
+		if frame.kick[i] == 1.0:
+			kicked.append(frame.kind[i])
+	assert_eq(kicked, [1])
+
+
+func test_a_flash_stays_on_its_gun_while_the_squad_dodges() -> void:
+	var w := _world(1)
+	_frame(w)
+	_vfx.update(1.0)
+	_frame(w, [Vector3(w.soldier_x[0], w.soldier_z[0], 0)])
+	_vfx.update(0.001)
+	var pool := _vfx.get_child(0) as PopPool
+	var slot := _live_slot(pool)
+	var aside := pool.multimesh.buffer[slot * PopPool.STRIDE + 3] - _view.mapper.frame.x[0]
+	for k in 3:
+		_frame(w, [], 0.3)
+		_vfx.update(DT)
+	var now := pool.multimesh.buffer[slot * PopPool.STRIDE + 3] - _view.mapper.frame.x[0]
+	assert_almost_eq(now, aside, 0.02)
+
+
+func _live_slot(pool: PopPool) -> int:
+	for k in pool.multimesh.instance_count:
+		if pool.multimesh.buffer[k * PopPool.STRIDE + 5] > 0.0:
+			return k
+	return -1

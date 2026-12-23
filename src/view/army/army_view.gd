@@ -99,15 +99,15 @@ func set_tint(color: Color, share: float) -> void:
 
 
 ## Takes what the army needs from the frame's events; call before render().
-func take(events: SimEventBuffer) -> void:
+func take(world: SimWorld, events: SimEventBuffer) -> void:
 	for i in events.count:
 		match events.kind[i]:
 			SimEventBuffer.Kind.SHOT_FIRED:
 				_shots.append(Vector3(events.x[i], events.z[i], events.ival[i]))
-			SimEventBuffer.Kind.BOSS_JUMP_LANDED:
-				_cue.blow = ArmyBlow.new(Vector2(events.x[i], events.z[i]), true)
-			SimEventBuffer.Kind.BOSS_CHARGE_HIT, SimEventBuffer.Kind.BOSS_SMASH_LANDED:
-				_cue.blow = ArmyBlow.new(Vector2(events.x[i], events.z[i]), false)
+			SimEventBuffer.Kind.BOSS_JUMP_LANDED, SimEventBuffer.Kind.BOSS_CHARGE_HIT:
+				_cue.blow = ArmyBlow.landed(world.boss)
+			SimEventBuffer.Kind.BOSS_SMASH_LANDED:
+				_cue.blow = ArmyBlow.landed(world.boss)
 			SimEventBuffer.Kind.BOSS_RESCUE:
 				_cue.rescue = true
 
@@ -121,7 +121,9 @@ func render(world: SimWorld, alpha: float, frame_seconds: float) -> void:
 	var ground := 0.0 if _is_over(world) else world.scroll_speed * delta
 	mapper.update(world, alpha, delta, ground, _cue)
 	var frame := mapper.frame
-	_choose_clip(world, delta, absf(frame.squad_x - before))
+	var slid := frame.squad_x - before
+	_vfx.carry_muzzles(slid)
+	_choose_clip(world, delta, absf(slid))
 	_turn_figures(world, delta)
 	_animate()
 	_fire(world)
