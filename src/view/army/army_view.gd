@@ -117,7 +117,9 @@ func take(events: SimEventBuffer) -> void:
 func render(world: SimWorld, alpha: float, frame_seconds: float) -> void:
 	var delta := _run_seconds(world, alpha, frame_seconds)
 	var before := mapper.frame.squad_x
-	mapper.update(world, alpha, delta, world.scroll_speed * delta, _cue)
+	# A finished run stands still, the road too, while the last ones still fall.
+	var ground := 0.0 if _is_over(world) else world.scroll_speed * delta
+	mapper.update(world, alpha, delta, ground, _cue)
 	var frame := mapper.frame
 	_choose_clip(world, delta, absf(frame.squad_x - before))
 	_turn_figures(world, delta)
@@ -162,9 +164,13 @@ func _run_seconds(world: SimWorld, alpha: float, frame_seconds: float) -> float:
 	var now := _time_of(world, alpha)
 	var delta := now - _clock
 	_clock = now
-	if world.phase == SimWorld.Phase.LOST or world.phase == SimWorld.Phase.WON:
+	if _is_over(world):
 		delta = frame_seconds
 	return clampf(delta, 0.0, LONGEST_FRAME)
+
+
+static func _is_over(world: SimWorld) -> bool:
+	return world.phase == SimWorld.Phase.LOST or world.phase == SimWorld.Phase.WON
 
 
 func _choose_clip(world: SimWorld, delta: float, slid: float) -> void:
@@ -172,8 +178,7 @@ func _choose_clip(world: SimWorld, delta: float, slid: float) -> void:
 	_sidestep_left = maxf(_sidestep_left - delta, 0.0)
 	if delta > 0.0 and slid / delta > SIDESTEP_SPEED:
 		_sidestep_left = SIDESTEP_SECONDS
-	var over := world.phase == SimWorld.Phase.LOST or world.phase == SimWorld.Phase.WON
-	var runs := not over and (world.scroll_speed > 0.0 or _sidestep_left > 0.0)
+	var runs := not _is_over(world) and (world.scroll_speed > 0.0 or _sidestep_left > 0.0)
 	var aims := _since_shot < AIM_SECONDS
 	const CLIP := SoldierModel.Clip
 	if runs and aims:

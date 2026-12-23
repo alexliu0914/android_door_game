@@ -84,6 +84,7 @@ func update(world: SimWorld, alpha: float, delta: float, ground: float, cue: Cue
 	bodies.tick(delta, ground)
 	if roster.sync(world):
 		_change(cue, world.phase == SimWorld.Phase.BOSS)
+	figures.untangle()
 	frame.walk(_gap, _shift, delta)
 	_links.follow(delta)
 	frame.fill(bodies, delta)
@@ -126,7 +127,13 @@ func _follow_squad(world: SimWorld, alpha: float, delta: float) -> void:
 		if absf(world.squad_x) < absf(_seen_squad_x):
 			var over := absf(_seen_squad_x) - world.squad_reach
 			over = clampf(over, 0.0, absf(world.squad_x - _seen_squad_x))
-			_push = -signf(_seen_squad_x) * over
+			var push := -signf(_seen_squad_x) * over
+			if absf(world.prev_squad_x) > world.squad_reach + 1e-4:
+				_push = push
+			else:
+				# Several steps in this frame, and an earlier one did it: the place drawn from is
+				# already the pushed one.
+				pushed += push
 		_seen_squad_x = world.squad_x
 	pushed += _push * alpha - _push_shown
 	_push_shown = _push * alpha
@@ -144,8 +151,9 @@ func _change(cue: Cue, boss_fight: bool) -> void:
 	var due := ArmyGrid.drawn_count(n)
 	var standing := figures.per_type(rules.types())
 	var shares := ArmyRules.apportion(roster.per_type(), due, standing)
+	var gone := 0
 	for type in rules.types():
-		_let_go(type, standing[type] - shares[type])
+		gone += _let_go(type, standing[type] - shares[type])
 	_gap = rules.grid.gap(n)
 	_shift = rules.grid.shift(n)
 	var blown := blow != null and fallen > 0
@@ -157,13 +165,14 @@ func _change(cue: Cue, boss_fight: bool) -> void:
 	_links.settle(_gap, _shift)
 	frame.go()
 	if blown:
-		blow.throw(bodies, fallen, frame.squad_x, _half_width(), rules.edge[0])
-		frame.halt(ArmyBlow.HOLD_SECONDS, _gap, _shift)
+		var first := bodies.count - gone - fallen
+		blow.throw(bodies, first, fallen, frame.squad_x, _half_width(), rules.edge[0])
+		frame.halt(ArmyBlow.HOLD_SECONDS)
 
 
 ## The losses alone, as if nobody had come at the same time: as many figures of each type go down
 ## as the survivors no longer need, but never more than soldiers of that type died. Returns how
-## many.
+## many bodies lie there.
 func _lose(blow: ArmyBlow) -> int:
 	var left := roster.survivors()
 	var n := 0
@@ -174,8 +183,7 @@ func _lose(blow: ArmyBlow) -> int:
 	var fallen := 0
 	for type in rules.types():
 		var fall := clampi(standing[type] - shares[type], 0, _lost[type])
-		_let_fall(type, fall, blow)
-		fallen += fall
+		fallen += _let_fall(type, fall, blow)
 	return fallen
 
 
@@ -220,9 +228,9 @@ func _show_refill(h: int) -> void:
 ## `due` figures of a type go down. By a blow, those nearest to where it struck, or a few whose
 ## soldiers live would stand on inside the boss; otherwise first those left without any soldier,
 ## then others that lost one. When several of the dead shared a figure, the nearest standing ones.
-func _let_fall(type: int, due: int, blow: ArmyBlow) -> void:
+func _let_fall(type: int, due: int, blow: ArmyBlow) -> int:
 	if due == 0:
-		return
+		return 0
 	var order: Array[Vector2] = []
 	for slot in _touched:
 		var h := figures.slot_figure[slot]
@@ -236,28 +244,34 @@ func _let_fall(type: int, due: int, blow: ArmyBlow) -> void:
 			order.append(entry)
 	order.sort()
 	var struck := mini(due, order.size())
+	var fallen := 0
 	for k in struck:
-		_fall(int(order[k].y))
+		fallen += _fall(int(order[k].y))
 	for k in due - struck:
 		var i := k % _lost_x.size()
-		_fall(_nearest_standing(_lost_x[i], _lost_z[i], type))
+		fallen += _fall(_nearest_standing(_lost_x[i], _lost_z[i], type))
+	return fallen
 
 
-func _fall(slot: int) -> void:
-	bodies.take(figures, figures.slot_figure[slot], true)
+func _fall(slot: int) -> int:
+	var body := bodies.take(figures, figures.slot_figure[slot], true)
 	figures.vacate(slot)
+	return body
 
 
 ## Nobody died, but the type's share of the figures shrank by n: the outermost shrink away.
-func _let_go(type: int, n: int) -> void:
+## Returns how many of them can be seen doing so.
+func _let_go(type: int, n: int) -> int:
+	var made := 0
 	var slot := figures.count - 1
 	while n > 0:
 		var h := figures.slot_figure[slot]
 		if h != NOBODY and figures.kind[h] == type:
-			bodies.take(figures, h, false)
+			made += bodies.take(figures, h, false)
 			figures.vacate(slot)
 			n -= 1
 		slot -= 1
+	return made
 
 
 func _let_appear(rescue: bool) -> void:

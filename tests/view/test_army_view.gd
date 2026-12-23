@@ -130,6 +130,23 @@ func test_each_figure_falls_once_and_lies_still_at_the_end_of_the_clip() -> void
 	assert_eq(weight, 1.0, "stays down")
 
 
+func test_the_dead_lie_still_when_the_run_is_lost_on_the_road() -> void:
+	var w := _world(6)
+	_frame(w)
+	var st := SimTestKit.state(w)
+	for i in 6:
+		st.soldiers.hp[i] = 0.0
+	_frame(w)
+	assert_eq(w.phase, SimWorld.Phase.LOST)
+	var bodies := _view.mapper.bodies
+	assert_eq(bodies.count, 6)
+	var z := bodies.z[0]
+	for k in 20:
+		_view.render(w, 1.0, DT)
+	assert_eq(bodies.z[0], z, "the road has stopped")
+	assert_gt(bodies.time[0], 0.3, "but they go on falling")
+
+
 func test_shots_kick_and_flash_at_the_drawn_guns() -> void:
 	var w := _world(300)
 	_frame(w)

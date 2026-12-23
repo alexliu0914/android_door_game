@@ -22,6 +22,8 @@ var y := PackedFloat32Array()
 var turn := PackedFloat32Array()
 ## Seconds until it shrinks away; 0 for one that leaves without falling.
 var stay := PackedFloat32Array()
+## Size it had when it went down: a newcomer may not have grown to a whole man yet.
+var whole := PackedFloat32Array()
 ## A throw (ArmyBlow): the whole way, its height, seconds before it and in the air (0 for one that
 ## drops where it stood), and the turn it ends with.
 var way_x := PackedFloat32Array()
@@ -35,7 +37,7 @@ var _lists: Array = []
 
 
 func _init() -> void:
-	_lists = [x, z, id, kind, time, y, turn, stay, way_x, way_z, high, wait, air, facing]
+	_lists = [x, z, id, kind, time, y, turn, stay, whole, way_x, way_z, high, wait, air, facing]
 	for list: Variant in _lists:
 		list.resize(CAPACITY)
 
@@ -44,12 +46,17 @@ func clear() -> void:
 	count = 0
 
 
-## Figure h goes down where it stands; `falls` false: it leaves and only shrinks away.
-func take(figures: ArmyFigures, h: int, falls: bool) -> void:
+## Figure h goes down where it is drawn; `falls` false: it leaves and only shrinks away. Returns
+## how many bodies that makes: none for a newcomer that nobody has seen yet.
+func take(figures: ArmyFigures, h: int, falls: bool) -> int:
+	var age := figures.age[h]
+	if age <= 0.0:
+		return 0
 	if count == CAPACITY:
 		_forget(1)
 	x[count] = figures.last_x[h]
-	z[count] = figures.last_z[h]
+	z[count] = figures.last_z[h] + figures.from_rear[h] * ArmyFrame.way_left(age)
+	whole[count] = ArmyFrame.size_at(age)
 	id[count] = figures.ids[h]
 	kind[count] = figures.kind[h]
 	time[count] = 0.0
@@ -58,6 +65,7 @@ func take(figures: ArmyFigures, h: int, falls: bool) -> void:
 	air[count] = 0.0
 	stay[count] = FALL_SECONDS if falls else 0.0
 	count += 1
+	return 1
 
 
 ## Whether body k fell; the others stand while they shrink.
@@ -68,7 +76,8 @@ func fell(k: int) -> bool:
 ## Size of body k: whole while it goes down, then it shrinks away.
 func size(k: int) -> float:
 	var over := time[k] - stay[k]
-	return 1.0 - clampf(over / (FALL_FADE_SECONDS if fell(k) else FADE_SECONDS), 0.0, 1.0)
+	var fade := FALL_FADE_SECONDS if fell(k) else FADE_SECONDS
+	return whole[k] * (1.0 - clampf(over / fade, 0.0, 1.0))
 
 
 ## Ages everybody. The ground moves `ground` metres towards the camera.

@@ -50,10 +50,11 @@ func depth_of(x: float, z: float) -> float:
 	return Vector2(x, z).distance_to(at) if is_round else z
 
 
-## Throws the last n of `bodies`. `half` is how far the standing figures reach to either side of
-## squad_x, `edge` the furthest a body may lie to either side.
-func throw(bodies: ArmyBodies, n: int, squad_x: float, half: float, edge: float) -> void:
-	var first := bodies.count - n
+## Throws n of `bodies` from `first` on. `half` is how far the standing figures reach to either
+## side of squad_x, `edge` the furthest a body may lie to either side.
+func throw(
+	bodies: ArmyBodies, first: int, n: int, squad_x: float, half: float, edge: float
+) -> void:
 	var order: Array[int] = []
 	for k in n:
 		order.append(first + k)

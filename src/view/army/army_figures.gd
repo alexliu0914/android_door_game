@@ -11,9 +11,10 @@ const MAX_LOAD := ArmyGrid.MAX_LOAD
 const NOBODY := -1
 ## Long ago, for "seconds since" values.
 const NEVER := 1000.0
-## form_up(): most rounds of changing places, and how far two ways must cross to count, in metres
-## times spacings.
+## untangle(): most rounds of changing places, how many pairs of figures one call looks at, and how
+## far two ways must cross to count, in metres times spacings.
 const UNTANGLE_TURNS := 20
+const PAIRS_PER_CALL := 1200
 const CROSSING := 1e-4
 
 ## Slots 0 .. count - 1 are filled.
@@ -39,6 +40,11 @@ var from_rear := PackedFloat32Array()
 var _grid: ArmyGrid
 var _free := PackedInt32Array()
 var _next_id: int = 1
+## untangle(): rounds left (0: nothing to do), the figure it goes on with, and whether this round
+## changed anything.
+var _rounds: int = 0
+var _at: int = 1
+var _changed: bool = false
 
 
 func _init(grid: ArmyGrid) -> void:
@@ -54,6 +60,7 @@ func _init(grid: ArmyGrid) -> void:
 ## Ids start over too, so a new run looks the same as the first.
 func clear() -> void:
 	count = 0
+	_rounds = 0
 	_next_id = 1
 	slot_figure.fill(NOBODY)
 	load.fill(0)
@@ -125,6 +132,7 @@ func vacate(slot: int) -> void:
 ## type along a line of neighbours, each stepping one place on, so only a handful of figures move
 ## and nobody crosses the army. Slots nobody is left for stay empty: appear() fills them.
 func refit(types: PackedInt32Array) -> void:
+	_rounds = 0
 	var strays := _lift_strays(types)
 	for slot in types.size():
 		slot_type[slot] = types[slot]
@@ -136,26 +144,28 @@ func refit(types: PackedInt32Array) -> void:
 			_fill(hole, strays)
 
 
-## After a blow that took whole rows, instead of refit(): everybody forms up anew, each on the
-## nearest place of its type that keeps left men left and front men in front. Lines of neighbours,
-## one for each of so many holes, would send people through each other.
+## After a blow that took whole rows, instead of refit(): everybody forms up anew, front men in
+## front, and untangle() then finds each the nearest place that keeps left men left. Lines of
+## neighbours, one for each of so many holes, would send people through each other.
 func form_up(types: PackedInt32Array) -> void:
 	var standing := PackedInt32Array()
-	for slot in count:
-		if slot_figure[slot] != NOBODY:
+	for slot in _grid.front_order:
+		if slot < count and slot_figure[slot] != NOBODY:
 			standing.append(slot_figure[slot])
 	slot_figure.fill(NOBODY)
 	count = types.size()
-	for slot in count:
+	for slot in _grid.front_order:
+		if slot >= count:
+			continue
 		slot_type[slot] = types[slot]
 		for k in standing.size():
 			if kind[standing[k]] == types[slot]:
 				slot_figure[slot] = standing[k]
 				standing.remove_at(k)
 				break
-	for turn in UNTANGLE_TURNS:
-		if not _untangle():
-			break
+	_rounds = UNTANGLE_TURNS
+	_at = 1
+	_changed = false
 
 
 ## Takes everybody off a slot that is no longer theirs. Pairs of (old slot, handle).
@@ -221,28 +231,42 @@ func _pass_on(hole: int, from: int) -> int:
 
 ## Two figures of one type whose ways would cross change places. Once there are none left, nobody
 ## comes nearer to another than 0.7 of their distance, as long as all set out and arrive together.
-func _untangle() -> bool:
-	var points := _grid.points
-	var changed := false
-	for a in range(1, count):
-		var h := slot_figure[a]
-		if h == NOBODY:
+## After form_up() everybody stands still for a moment (ArmyFrame.halt), so the work is spread over
+## the frames of it: call this once a frame until it returns true.
+func untangle() -> bool:
+	var pairs := 0
+	while _rounds > 0 and pairs < PAIRS_PER_CALL:
+		if _at >= count:
+			_rounds = _rounds - 1 if _changed else 0
+			_at = 1
+			_changed = false
 			continue
-		var x := last_x[h]
-		var z := last_z[h]
-		var place := points[a]
-		for b in a:
-			var other := slot_figure[b]
-			if other == NOBODY or slot_type[b] != slot_type[a]:
-				continue
-			var to := points[b]
-			var dx := x - last_x[other]
-			var dz := z - last_z[other]
-			if dx * (place.x - to.x) + dz * (place.y - to.y) < -CROSSING:
-				slot_figure[b] = h
-				h = other
-				x = last_x[h]
-				z = last_z[h]
-				changed = true
-		slot_figure[a] = h
-	return changed
+		_untangle_one(_at)
+		pairs += _at
+		_at += 1
+	return _rounds == 0
+
+
+func _untangle_one(a: int) -> void:
+	var h := slot_figure[a]
+	if h == NOBODY or age[h] <= 0.0:
+		return
+	var points := _grid.points
+	var type := slot_type[a]
+	var x := last_x[h]
+	var z := last_z[h]
+	var place := points[a]
+	for b in a:
+		var other := slot_figure[b]
+		if other == NOBODY or slot_type[b] != type:
+			continue
+		var to := points[b]
+		var dx := x - last_x[other]
+		var dz := z - last_z[other]
+		if dx * (place.x - to.x) + dz * (place.y - to.y) < -CROSSING and age[other] > 0.0:
+			slot_figure[b] = h
+			h = other
+			x = last_x[h]
+			z = last_z[h]
+			_changed = true
+	slot_figure[a] = h

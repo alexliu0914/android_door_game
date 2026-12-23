@@ -24,7 +24,7 @@ const RECOIL_HEIGHTS := Vector2(0.15, 0.6)
 ## much of the blue it replaces.
 const COATS: Array[Color] = [
 	Color(1.0, 1.0, 1.0, 0.0),
-	Color(0.35, 1.0, 0.45, 1.0),
+	Color(0.3, 0.82, 0.38, 1.0),
 	Color(1.0, 1.0, 1.0, 0.0),
 	Color(1.0, 1.0, 1.0, 0.0),
 ]

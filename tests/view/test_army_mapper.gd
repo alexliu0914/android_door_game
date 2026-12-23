@@ -205,6 +205,60 @@ func test_an_army_that_grows_at_the_wall_glides_and_the_thumb_has_no_delay() -> 
 	assert_almost_eq(army.frame.squad_x, w.squad_x, 1e-4, "and it ends where the game has it")
 
 
+func test_a_push_in_an_earlier_step_of_the_frame_glides_too() -> void:
+	for alpha: float in [0.1, 0.5, 1.0]:
+		var made := _army(1)
+		var w: SimWorld = made[0]
+		var army: ArmyMapper = made[1]
+		w.step(SimTestKit.input(4.0))
+		army.update(w, 1.0, DT, 0.0, null)
+		ArmyOps.add_soldiers(SimTestKit.state(w), 0, 199)
+		for k in 40:
+			var before := army.frame.squad_x
+			for step in 2:
+				w.step(SimTestKit.input(0.0, 0, true))
+			army.update(w, alpha, DT * 2.0, 0.0, null)
+			var moved := before - army.frame.squad_x
+			var most := ArmyFrame.CATCH_UP_SPEED * DT * 2.0 + 0.01
+			assert_between(moved, -1e-4, most, "alpha %s, frame %d" % [alpha, k])
+
+
+func test_a_newcomer_falls_at_the_size_it_had() -> void:
+	var made := _army(10)
+	var army: ArmyMapper = made[1]
+	_change(made[0], 10)
+	army.update(made[0], 1.0, DT, 0.0, null)
+	army.update(made[0], 1.0, DT, 0.0, null)
+	var drawn := {}
+	for i in army.frame.standing:
+		drawn[army.frame.id[i]] = Vector2(army.frame.size[i], army.frame.z[i])
+	_change(made[0], -20)
+	army.update(made[0], 1.0, 0.0, 0.0, null)
+	assert_between(army.bodies.count, 11, 19, "whoever nobody has seen yet leaves no body")
+	for i in army.frame.count:
+		var was: Vector2 = drawn[army.frame.id[i]]
+		assert_almost_eq(army.frame.size[i], was.x, 0.001)
+		assert_almost_eq(army.frame.z[i], was.y, 0.001)
+
+
+func test_a_blow_throws_its_victims_and_nobody_else() -> void:
+	for shot in [5, 15, 30]:
+		var w := _world(0)
+		ArmyOps.add_soldiers(SimTestKit.state(w), 1, shot)
+		ArmyOps.add_soldiers(SimTestKit.state(w), 0, 59 - shot)
+		SimTestKit.run(w, 60, SimTestKit.input(0.0, 0, true))
+		var army := ArmyMapper.new(_rules)
+		army.bind(w)
+		_change(w, -12)
+		ArmyOps.add_soldiers(SimTestKit.state(w), 0, 3)
+		var cue := ArmyMapper.Cue.new()
+		cue.blow = ArmyBlow.new(Vector2.ZERO, false)
+		army.update(w, 1.0, DT, 0.0, cue)
+		assert_gt(army.bodies.count, 0)
+		for k in army.bodies.count:
+			assert_eq(army.bodies.air[k] > 0.0, army.bodies.fell(k), "%d shotguns" % shot)
+
+
 func test_a_restart_begins_clean() -> void:
 	var made := _army(200)
 	var army: ArmyMapper = made[1]

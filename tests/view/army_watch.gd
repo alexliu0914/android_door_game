@@ -26,6 +26,8 @@ var histogram := PackedInt32Array()
 var longest_far: float = 0.0
 
 var _before := {}
+## id: Vector3(x, z, size) as drawn in the last frame, newcomers on their way in included.
+var _drawn := {}
 var _kinds := {}
 var _bodies := {}
 var _squad: float = 0.0
@@ -39,6 +41,7 @@ func _init() -> void:
 
 func start(army: ArmyMapper) -> void:
 	_before = _seen(army)
+	_drawn = _shown(army)
 	_bodies.clear()
 	_squad = army.frame.squad_x
 
@@ -53,6 +56,7 @@ func check(army: ArmyMapper, world: SimWorld, delta: float, ground: float = 0.0)
 	_check_moves(army, now, delta, ground)
 	_measure(army)
 	_before = now
+	_drawn = _shown(army)
 	_squad = army.frame.squad_x
 
 
@@ -76,6 +80,14 @@ func _seen(army: ArmyMapper) -> Dictionary:
 	for slot in f.count:
 		var h := f.slot_figure[slot]
 		out[f.ids[h]] = Vector3(f.last_x[h], f.last_z[h], army.frame.size[slot])
+	return out
+
+
+static func _shown(army: ArmyMapper) -> Dictionary:
+	var out := {}
+	var f := army.frame
+	for i in f.standing:
+		out[f.id[i]] = Vector3(f.x[i], f.z[i], f.size[i])
 	return out
 
 
@@ -156,14 +168,17 @@ func _check_moves(army: ArmyMapper, now: Dictionary, delta: float, ground: float
 				)
 			)
 	for id: int in _before:
-		if not now.has(id) and not lying.has(id):
+		if not now.has(id) and not lying.has(id) and (_drawn[id] as Vector3).z > 0.0:
 			_note("figure %d vanished" % id)
-	for id: int in lying:
-		if _bodies.has(id) or not _before.has(id):
+	for k in army.bodies.count:
+		var id := army.bodies.id[k]
+		if _bodies.has(id) or not _drawn.has(id):
 			continue
-		var was: Vector3 = _before[id]
+		var was: Vector3 = _drawn[id]
 		if (lying[id] as Vector2).distance_to(Vector2(was.x, was.y)) > ground + squad + SLACK:
 			_note("body %d fell somewhere else" % id)
+		if absf(army.bodies.size(k) - was.z) > SLACK:
+			_note("body %d changed its size from %.2f" % [id, was.z])
 	_bodies = lying
 
 

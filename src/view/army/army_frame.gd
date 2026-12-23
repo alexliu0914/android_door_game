@@ -38,6 +38,8 @@ var hold: float = 0.0
 ## Seconds until everybody is on his place while they close up after a blow: all arrive together,
 ## so nobody runs into another. 0: each goes at walking speed.
 var march: float = 0.0
+## Whether march is still to be worked out when hold ends (halt()).
+var _marches: bool = false
 
 var _figures: ArmyFigures
 var _rules: ArmyRules
@@ -89,6 +91,8 @@ func walk(gap: float, shift: float, delta: float) -> void:
 	if hold > 0.0:
 		hold -= delta
 		reach = 0.0
+		if hold <= 0.0 and _marches:
+			_plan_march(gap, shift)
 	elif march > 0.0:
 		part = minf(delta / march, 1.0)
 		march -= delta
@@ -130,25 +134,43 @@ func wall_strip(gap: float) -> Vector2:
 	)
 
 
-## After a blow: stand for `seconds`, then close up.
-func halt(seconds: float, gap: float, shift: float) -> void:
-	var f := _figures
-	var points := _rules.grid.points
-	var longest := 0.0
-	for slot in f.count:
-		var h := f.slot_figure[slot]
-		if f.age[h] <= 0.0:
-			continue
-		var to := points[slot] * gap + Vector2(squad_x, shift)
-		longest = maxf(longest, to.distance_to(Vector2(f.last_x[h], f.last_z[h])))
+## After a blow: stand for `seconds`, then close up, everybody arriving together.
+func halt(seconds: float) -> void:
 	hold = seconds
-	march = longest / _rules.walk_speed
+	march = 0.0
+	_marches = true
 
 
 ## Forget halt(): the places changed.
 func go() -> void:
 	hold = 0.0
 	march = 0.0
+	_marches = false
+
+
+## Long enough for the longest way at walking speed.
+func _plan_march(gap: float, shift: float) -> void:
+	_marches = false
+	var f := _figures
+	var points := _rules.grid.points
+	var longest := 0.0
+	for slot in f.count:
+		var h := f.slot_figure[slot]
+		var to := points[slot] * gap + Vector2(squad_x, shift)
+		longest = maxf(longest, to.distance_to(Vector2(f.last_x[h], f.last_z[h])))
+	march = longest / _rules.walk_speed
+
+
+## Size of a figure so long after it appeared.
+static func size_at(age: float) -> float:
+	var left := 1.0 - clampf(age / GROW_SECONDS, 0.0, 1.0)
+	return maxf(1.0 - left * left * ((OVERSHOOT + 1.0) * left - OVERSHOOT), 0.0)
+
+
+## Share of the way in from the rear (ArmyFigures.from_rear) it still has to go.
+static func way_left(age: float) -> float:
+	var left := 1.0 - clampf(age / GROW_SECONDS, 0.0, 1.0)
+	return left * left
 
 
 ## Everything but the places of the standing figures, then the bodies behind them.
@@ -167,9 +189,8 @@ func fill(bodies: ArmyBodies, delta: float) -> void:
 		size[slot] = 1.0
 		y[slot] = 0.0
 		if old < GROW_SECONDS:
-			var left := 1.0 - clampf(old / GROW_SECONDS, 0.0, 1.0)
-			size[slot] = maxf(1.0 - left * left * ((OVERSHOOT + 1.0) * left - OVERSHOOT), 0.0)
-			z[slot] += f.from_rear[h] * left * left
+			size[slot] = size_at(old)
+			z[slot] += f.from_rear[h] * way_left(old)
 		f.kick[h] *= decay
 		kick[slot] = f.kick[h]
 		f.hit[h] += delta
