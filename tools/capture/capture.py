@@ -92,8 +92,9 @@ def stills():
 
 
 def films():
-    """name -> (title, [(label, arguments)])."""
-    whole = dict(seed=632, bot="greedy", seconds=100, msaa=0)
+    """name -> (title, [(label, arguments)]). Without MSAA unless they say so: on the software renderer
+    it costs several times the rest of the frame, and at this size it is hard to see."""
+    whole = dict(seed=632, bot="greedy", seconds=100)
     grow = "0:invincible=1;" + ";".join(
         f"{t}:add=0/{n}" for t, n in
         [(1.5, 4), (3, 5), (4.5, 20), (6, 20), (7.5, 50), (9, 50), (10.5, 75), (12, 75)])
@@ -101,8 +102,8 @@ def films():
     return {
         "01_v017_v018": ("同 seed 完整一局：v0.1.7 與 v0.1.8（MSAA 關）", [
             ("v0.1.7", dict(whole, old=True)), ("v0.1.8", dict(whole))]),
-        "02_standard": ("Standard（高畫質）完整一局", [("", dict(seed=106))]),
-        "03_lite": ("Lite（效能模式）完整一局", [("", dict(seed=106, quality="performance", msaa=0))]),
+        "02_standard": ("Standard（高畫質）完整一局", [("", dict(seed=106, msaa=2))]),
+        "03_lite": ("Lite（效能模式）完整一局", [("", dict(seed=106, quality="performance"))]),
         "04_growth": ("開局到 300 人擴編（以除錯指令加人）", [
             ("", dict(seed=5, do=grow, steer="still", seconds=15))]),
         "05_steering": ("快速左右移動與貼牆（150 人）", [
@@ -164,7 +165,7 @@ def make_film(name, title, panels, out, old):
     for k, (label, args) in enumerate(panels):
         folder = out / "frames" / f"{name}_{k}"
         shutil.rmtree(folder, ignore_errors=True)
-        play(f"{name} {label}".strip(), dict({"msaa": 2}, **args), folder, old, film=folder / "f")
+        play(f"{name} {label}".strip(), dict({"msaa": 0}, **args), folder, old, film=folder / "f")
         folders.append(folder)
     width, height = (int(x) for x in FILM.split("x"))
     bar = 92
