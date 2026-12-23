@@ -5,7 +5,7 @@
 #   default output: build/android/be-art-prototype-<short sha>-<debug|release>.apk
 #
 # The app id is com.personal.battleevolution.artproto, so it installs beside the game and cannot
-# touch its save. It opens straight into prototypes/infantry/infantry_preview.tscn and asks for no
+# touch its save. It opens straight into prototypes/infantry/r5/r5_preview.tscn and asks for no
 # permission at all. Nothing in the repository changes: the export runs on a temporary copy of
 # the project whose main scene and package are rewritten, through tools/export_android.sh, so
 # signing and the manifest checks are the game's own. Environment: as tools/export_android.sh.
@@ -34,7 +34,7 @@ tar -C "$REPO_ROOT" --exclude=./.git --exclude=./.godot --exclude=./build -cf - 
 
 sed -i \
 	-e 's|^config/name=.*|config/name="BE Art Prototype"|' \
-	-e 's|^run/main_scene=.*|run/main_scene="res://prototypes/infantry/infantry_preview.tscn"|' \
+	-e 's|^run/main_scene=.*|run/main_scene="res://prototypes/infantry/r5/r5_preview.tscn"|' \
 	"$stage/project.godot"
 sed -i \
 	-e "s|^package/unique_name=.*|package/unique_name=\"$PACKAGE\"|" \
