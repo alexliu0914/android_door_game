@@ -248,7 +248,9 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 				_vfx.soldiers_added(x)
 			_sfx.soldiers_landed()
 		SimEventBuffer.Kind.SOLDIER_LANDED:
-			_vfx.soldier_landed(x, z)
+			# Before its first step a newcomer at the wall still has a place beyond it.
+			var half := (_lane.mesh as PlaneMesh).size.x * 0.5
+			_vfx.soldier_landed(clampf(x, -half, half), z)
 			_boss_fx.arrived(x, z)
 		_:
 			_on_object_event(events.kind[i], x, z, events.value[i], events.ival[i])

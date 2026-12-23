@@ -259,7 +259,7 @@ func soldier_landed(x: float, z: float) -> void:
 	if _pillars_this_frame >= PILLARS_PER_FRAME:
 		return
 	_pillars_this_frame += 1
-	_pillars.spawn(Vector3(x, 1.0, z), Vector3.ZERO, 0.4, Vector2(0.24, 2.0), 0.0, LAND_COLOR)
+	_pillars.spawn(Vector3(x, 1.0, z), Vector3.ZERO, 0.25, Vector2(0.24, 2.0), 0.0, LAND_COLOR)
 
 
 ## Effects alive right now, all kinds together.

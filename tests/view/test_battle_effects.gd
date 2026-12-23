@@ -102,6 +102,22 @@ func test_soldiers_added_event_drops_in_pillars() -> void:
 	assert_eq(vfx.live_count() - before, 2 + 1, "one beam per landed soldier, and a ring")
 
 
+func test_a_newcomer_beyond_the_wall_lands_on_the_lane() -> void:
+	var view := _app.get_node("BattleView") as BattleView
+	var vfx := _app.get_node("BattleView/Vfx") as BattleVfx
+	vfx.update(5.0)
+	var events := SimEventBuffer.new()
+	events.push(SimEventBuffer.Kind.SOLDIER_LANDED, 6.5, 0.5, 0.0, 0)
+	view.consume_events(events, 0.001)
+	var furthest := 0.0
+	for pool in vfx.get_children():
+		var buffer := (pool as PopPool).multimesh.buffer
+		for k in (pool as PopPool).multimesh.instance_count:
+			if buffer[k * PopPool.STRIDE + 5] > 0.0:
+				furthest = maxf(furthest, absf(buffer[k * PopPool.STRIDE + 3]))
+	assert_almost_eq(furthest, _app.world().lane_width * 0.5, 0.001)
+
+
 func test_landing_pillars_are_capped_per_frame() -> void:
 	var view := _app.get_node("BattleView") as BattleView
 	var vfx := _app.get_node("BattleView/Vfx") as BattleVfx
