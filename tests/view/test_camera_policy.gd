@@ -54,9 +54,10 @@ func test_the_choice_belongs_to_the_screen() -> void:
 		"2400 0/0": CameraPolicy.Kind.C4,
 		"2316 90/48": CameraPolicy.Kind.C4,
 		"2316 120/60": CameraPolicy.Kind.C4,
-		"1920 0/0": CameraPolicy.Kind.C4,
-		"1920 120/60": CameraPolicy.Kind.C4_FLAT,
-		"1620 0/0": CameraPolicy.Kind.C4_FLAT,
+		"1920 0/0": CameraPolicy.Kind.C4_FLAT,
+		"1920 120/60": CameraPolicy.Kind.PULLED,
+		"2160 0/0": CameraPolicy.Kind.C4,
+		"1620 0/0": CameraPolicy.Kind.PULLED,
 		"1620 80/0": CameraPolicy.Kind.PULLED,
 		"1440 0/0": CameraPolicy.Kind.PULLED,
 	}
@@ -226,6 +227,13 @@ func _check_boss(n: int) -> String:
 				_look(_policy.plan(n), Vector2(0.0, jolt))
 				if _under_hud(head) < minf(usual, 0.0) - TOLERANCE:
 					return "boss at %.1f, %.0f px under the HUD" % [z, _under_hud(head)]
+	# Half way of a jump from home, 4.5 m up.
+	var jumping := Vector3(0.0, scene.boss_height + 4.5, scene.boss_home_z * 0.5)
+	_look(_policy.shipped(n))
+	var before := _under_hud(jumping)
+	_look(_policy.plan(n))
+	if _under_hud(jumping) < minf(before, 0.0) - TOLERANCE:
+		return "the jumping boss is %.0f px under the HUD" % -_under_hud(jumping)
 	return ""
 
 

@@ -213,14 +213,20 @@ func readable_road(plan: Plan, jolt: float = 0.0) -> float:
 
 
 ## Pixels between the HUD and the top of the boss's head, standing anywhere from home to its
-## closest and raised by `lift`; negative while the HUD covers some of it.
-func boss_clearance(plan: Plan, jolt: float = 0.0, lift: float = 0.0) -> float:
+## closest; negative while the HUD covers some of it.
+func boss_clearance(plan: Plan, jolt: float = 0.0) -> float:
 	var top := -INF
 	var half := scene.boss_depth * BossView.HEAD_SIZE.z * 0.5
 	# Along the way the place on screen only ever moves one way, so the ends are enough.
 	for z: float in [scene.boss_home_z - half, scene.boss_near_z + half]:
-		top = maxf(top, _up(plan, Vector3(0.0, scene.boss_height + lift, z), jolt))
+		top = maxf(top, _up(plan, Vector3(0.0, scene.boss_height, z), jolt))
 	return (top_edge() - top) / tangents().y * 0.5 * screen.y
+
+
+## The same at the top of a jump from home onto the front line.
+func jump_clearance(plan: Plan) -> float:
+	var head := scene.boss_height * (1.0 + BossPose.JUMP_STRETCH) + BossPose.JUMP_HEIGHT
+	return project(plan, Vector3(0.0, head, scene.boss_home_z * 0.5)).y - safe_top - hud_height
 
 
 ## Pixels a soldier in the middle of the drawn army is tall.

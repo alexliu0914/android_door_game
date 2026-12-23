@@ -70,7 +70,7 @@ func _row(framing: CameraFraming) -> PackedStringArray:
 			var close := framing.c4(n, plan.angle)
 			pulled = maxf(pulled, plan.distance - close.distance)
 		boss = boss.min(Vector2(framing.boss_clearance(usual), framing.boss_clearance(plan)))
-		jump = jump.min(Vector2(_at_apex(framing, usual), _at_apex(framing, plan)))
+		jump = jump.min(Vector2(framing.jump_clearance(usual), framing.jump_clearance(plan)))
 	return [
 		"%dx%d" % [WIDTH, roundi(framing.screen.y)],
 		"%d/%d" % [roundi(framing.safe_top), roundi(framing.safe_bottom)],
@@ -84,14 +84,6 @@ func _row(framing: CameraFraming) -> PackedStringArray:
 		_heights(framing, policy.shipped),
 		_heights(framing, policy.plan),
 	]
-
-
-## Pixels between the HUD and the boss's head at the top of a jump from home onto the front line.
-func _at_apex(framing: CameraFraming, plan: CameraFraming.Plan) -> float:
-	var scene := framing.scene
-	var top := scene.boss_height * (1.0 + BossPose.JUMP_STRETCH) + BossPose.JUMP_HEIGHT
-	var seen := framing.project(plan, Vector3(0.0, top, scene.boss_home_z * 0.5))
-	return seen.y - framing.safe_top - framing.hud_height
 
 
 func _heights(framing: CameraFraming, plan_of: Callable) -> String:

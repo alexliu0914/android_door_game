@@ -86,11 +86,8 @@ func keeps_limits(plans: Array[CameraFraming.Plan]) -> bool:
 func broken(at: CameraFraming.Plan, n: int) -> Limit:
 	if _framing.readable_road(at) < required_road(n) - SLACK:
 		return Limit.GATE
-	for jolt: float in [0.0, -BattleCamera.SHAKE_METRES]:
-		# Whole below the HUD, or showing as much as it does with the shipped camera.
-		var usual := _framing.boss_clearance(shipped(n), jolt)
-		if _framing.boss_clearance(at, jolt) < minf(usual, 0.0) - SLACK:
-			return Limit.BOSS
+	if _hides_boss(at, n):
+		return Limit.BOSS
 	if not _framing.shows_warnings(at):
 		return Limit.WARNING
 	if at.distance < _framing.nearest_distance(n, at.angle) - SLACK:
@@ -100,31 +97,38 @@ func broken(at: CameraFraming.Plan, n: int) -> Limit:
 	return Limit.NONE
 
 
+## Whether the HUD covers more of the boss's head than with the shipped camera: standing, also in
+## the strongest shake, or at the top of a jump, where it is for a few frames only.
+func _hides_boss(at: CameraFraming.Plan, n: int) -> bool:
+	for jolt: float in [0.0, -BattleCamera.SHAKE_METRES]:
+		var usual := _framing.boss_clearance(shipped(n), jolt)
+		if _framing.boss_clearance(at, jolt) < minf(usual, 0.0) - SLACK:
+			return true
+	var top := _framing.jump_clearance(shipped(n))
+	return _framing.jump_clearance(at) < minf(top, 0.0) - SLACK
+
+
 func _decide() -> void:
 	for degrees: float in [STEEP, FLAT]:
 		var plans := plain(degrees)
 		if keeps_limits(plans):
 			_take(Kind.C4 if degrees == STEEP else Kind.C4_FLAT, degrees, plans)
 			return
-	_take(Kind.SHIPPED, CameraFraming.SHIPPED_PITCH, _shipped)
-	# The flat pitch needs less, so it goes first and the search at the steep one can stop early.
-	var least := INF
-	for degrees: float in [FLAT, STEEP]:
-		var near := plain(degrees)
-		var plans := _pulled(near, least)
-		if not plans.is_empty() and _closer_than_shipped(plans):
-			least = _longest_pull(near, plans)
-			_take(Kind.PULLED, degrees, plans)
+	var pulled := _pulled(plain(FLAT))
+	if not pulled.is_empty() and _closer_than_shipped(pulled):
+		_take(Kind.PULLED, FLAT, pulled)
+	else:
+		_take(Kind.SHIPPED, CameraFraming.SHIPPED_PITCH, _shipped)
 
 
-## Each plan moved away until it keeps the limits, no further; empty if one cannot, or needs
-## `most` metres or more. The army stays as low on the screen as it may stand, so the move is a
-## little shorter than straight along the view axis.
-func _pulled(near: Array[CameraFraming.Plan], most: float) -> Array[CameraFraming.Plan]:
+## Each plan moved away until it keeps the limits, no further; empty if one cannot. The army stays
+## as low on the screen as it may stand, so the move is a little shorter than straight along the
+## view axis.
+func _pulled(near: Array[CameraFraming.Plan]) -> Array[CameraFraming.Plan]:
 	var out: Array[CameraFraming.Plan] = []
 	for n in range(1, near.size() + 1):
 		var to := _pulled_one(near[n - 1], n)
-		if to == null or to.distance - near[n - 1].distance >= most:
+		if to == null:
 			return []
 		out.append(to)
 	return out
@@ -144,15 +148,6 @@ func _pulled_one(near: CameraFraming.Plan, n: int) -> CameraFraming.Plan:
 		else:
 			low = middle
 	return _framing.low_plan(n, high, near.angle)
-
-
-static func _longest_pull(
-	near: Array[CameraFraming.Plan], plans: Array[CameraFraming.Plan]
-) -> float:
-	var out := 0.0
-	for i in plans.size():
-		out = maxf(out, plans[i].distance - near[i].distance)
-	return out
 
 
 ## Pulled back so far that soldiers come out smaller than shipped, there is nothing left to gain.
