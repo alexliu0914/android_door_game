@@ -15,6 +15,9 @@ const STAGGER_PER_FIGURE := 0.01
 ## emergency reinforcement, which must be seen to march in.
 const FROM_REAR := 0.5
 const RESCUE_FROM_REAR := 3.5
+## From this share of the figures on, a blow has torn whole rows out and everybody forms up anew;
+## fewer gaps are closed by their neighbours.
+const TORN := 0.2
 
 
 ## What the frame's events say about how a change came about. A loss without a cue is complete too,
@@ -84,7 +87,9 @@ func update(world: SimWorld, alpha: float, delta: float, ground: float, cue: Cue
 	bodies.tick(delta, ground)
 	if roster.sync(world):
 		_change(cue, world.phase == SimWorld.Phase.BOSS)
-	figures.untangle()
+	# Whatever is still crossed when they set out stays so: nobody changes his mind on the way.
+	if frame.hold > 0.0:
+		figures.untangle()
 	frame.walk(_gap, _shift, delta)
 	_links.follow(delta)
 	frame.fill(bodies, delta)
@@ -155,7 +160,7 @@ func _change(cue: Cue, boss_fight: bool) -> void:
 	_gap = rules.grid.gap(n)
 	_shift = rules.grid.shift(n)
 	var blown := blow != null and fallen > 0
-	if blown:
+	if blown and fallen >= TORN * (fallen + figures.standing()):
 		figures.form_up(rules.bands(due, shares))
 	else:
 		figures.refit(rules.bands(due, shares))

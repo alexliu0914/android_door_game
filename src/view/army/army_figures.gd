@@ -79,6 +79,14 @@ func per_type(types: int) -> PackedInt32Array:
 	return out
 
 
+## Slots with somebody on them.
+func standing() -> int:
+	var n := 0
+	for slot in count:
+		n += int(slot_figure[slot] != NOBODY)
+	return n
+
+
 ## A new figure of the slot's type on an empty slot; `wait` seconds pass before it starts to grow
 ## in, `rear` metres behind its place. The frame places it.
 func appear(slot: int, wait: float, rear: float) -> void:
@@ -232,8 +240,8 @@ func _pass_on(hole: int, from: int) -> int:
 ## Two figures of one type whose ways would cross change places. Once there are none left, nobody
 ## comes nearer to another than 0.7 of their distance, as long as all set out and arrive together.
 ## After form_up() everybody stands still for a moment (ArmyFrame.halt), so the work is spread over
-## the frames of it: call this once a frame until it returns true.
-func untangle() -> bool:
+## the frames of it: call this once in each.
+func untangle() -> void:
 	var pairs := 0
 	while _rounds > 0 and pairs < PAIRS_PER_CALL:
 		if _at >= count:
@@ -244,7 +252,6 @@ func untangle() -> bool:
 		_untangle_one(_at)
 		pairs += _at
 		_at += 1
-	return _rounds == 0
 
 
 func _untangle_one(a: int) -> void:
