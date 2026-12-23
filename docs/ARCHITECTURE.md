@@ -79,12 +79,12 @@
 │   ├── app/                    game_app.gd（Autoload）、scene_router.gd
 │   ├── data/                   data_registry.gd、各定義類別、驗證器
 │   ├── sim/                    見第 4 節
-│   ├── view/                   battle_view.gd、*_renderer.gd、vfx/、audio/
+│   ├── view/                   battle_view.gd、*_renderer.gd、army/（士兵，6.1）、camera_*.gd、vfx/、audio/
 │   ├── ui/                     menu/、hud/、result/、settings/
 │   ├── meta/                   progression.gd、save_store.gd
 │   └── debug/                  debug_menu.gd、bot/
 ├── scenes/                     .tscn（只放組裝，邏輯在 src/）
-├── assets/                     models/、textures/、audio/、shaders/
+├── assets/                     infantry/r5/（士兵，6.1）、models/、textures/、audio/、shaders/
 ├── tests/
 │   ├── sim/                    模擬層單元測試
 │   ├── data/                   資料驗證測試
@@ -94,6 +94,7 @@
 ├── prototypes/                 與正式流程隔離的技術原型；正式 APK 的匯出設定排除整個目錄
 │   └── infantry/               P4-A6.0 普通步兵：GLB、原型 shader、預覽場景、截圖與效能工具
 ├── tools/                      check.sh、test.sh、playtest.sh、bench.sh…
+│   ├── capture/                正式遊戲的截圖與影片（P4-A6.1）
 │   └── art/                    開發期美術工具（bpy 程序化建模、截圖、原型 APK），遊戲與 CI 不依賴
 ├── addons/gut/                 測試框架（vendored，版本固定）
 └── .github/workflows/          ci.yml、build-android.yml、art-prototype.yml
@@ -1018,11 +1019,10 @@ P1 的實作：
 ## 6. 呈現層
 
 - `BattleView` 持有 `SimWorld` 的參考，內含各 renderer。
-- `SoldierRenderer`、`EnemyRenderer`、`ProjectileRenderer`：每個兵種／敵人種類一個
-  `MultiMeshInstance3D`，每幀把對應的 sim 陣列寫入 instance transform。
-  命中閃白、隊伍顏色等用 per-instance custom data 加 shader 完成。
-- 動畫：大量單位不使用骨架動畫。P7 以前用程序式位移（上下彈跳、後座力），
-  P7 評估頂點動畫貼圖（VAT）。只有 Boss 使用一般的場景節點與動畫。
+- 士兵由 `ArmyView` 繪製（6.1）；敵人與子彈各由一個 `EntityRenderer`（一個 `MultiMeshInstance3D`）繪製，
+  每幀把對應的 sim 陣列寫入 instance transform。命中閃白、顏色等用 per-instance custom data 加 shader 完成。
+- 動畫：不為每個單位建立節點或 `Skeleton3D`。士兵的骨架動畫預先烘焙成骨骼矩陣貼圖，由頂點 shader 播放（6.1，P4-A6.1）。
+  敵人仍是方塊。只有 Boss 使用一般的場景節點與動畫。
 - 特效、傷害數字、音效播放器全部使用物件池，戰鬥中不 `instantiate`、不 `queue_free`。
 - 渲染器：`gl_compatibility`（OpenGL ES 3），理由見 `DECISIONS.md`。
 
@@ -1061,7 +1061,7 @@ P3 新增的呈現元件（同樣只讀唯讀屬性與事件；所有節點在 `
 | 新事件的回饋 | `src/view/battle_view.gd`、`vfx/battle_vfx.gd`、`audio/`、`haptics.gd`、`battle_camera.gd` | 封印打破：鋼色碎片與音效；未打破就穿過：灰色碎屑與悶響，全隊不閃光；補給箱打破：獎勵顏色爆開；預警：警報音；衝撞命中：重音效、畫面震動、較重的震動；Boss 階段轉換：0.1 秒停頓、閃白、大震動；勝利：大爆炸與音效。新音效每種 0.1 秒內只播一次 |
 | 停頓（hitstop） | `src/view/battle_view.gd`、`src/app/battle_app.gd` | `BOSS_PHASE_CHANGED` 後 0.1 秒內 `BattleView.in_hitstop()` 為真，`BattleApp` 這段時間不累積模擬時間。模擬的步數與輸入序列不變，所以不影響確定性 |
 | Boss 的姿勢與地面標記（P4-A） | `src/view/boss/boss_pose.gd`、`boss_marks.gd` | `BossPose.of(readout)` 只由 readout 算出抬升、壓扁與傾斜（踏步、橫移傾斜、衝撞下壓前傾、跳躍下蹲、拋物線高度 4.5 m、恢復下沉），`BossView` 套在 `rig` 節點上。`BossMarks` 畫陰影（隨高度縮小變淡）與跳躍的圓形預警（半透明圓、亮邊、隨預警填滿的內圈；邊框與淡紅色另以 `no_depth_test` 疊在士兵之上，大型軍團站滿圓時仍看得到），只在跳躍的預警與飛行期間顯示；長條預警只在衝撞的預警期間顯示。預警的材質 `render_priority` 高於子彈。落地：`BattleVfx.shockwave` 地面環與塵土、鏡頭震動 0.55、依設定震動 |
-| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊原地補上的士兵在 0.5 秒內由縮小變暗恢復（依 `soldier_ident` 追蹤，不用索引），並有一道從軍團後方的短光痕（每幀上限 24）。位置永遠是模擬的真實位置，只改大小與明暗（`EntityRenderer.draw` 的 `scales`）；不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動；子彈命中的閃白只混 30%（換階段的大閃光仍是全白），否則持續受擊時本體一直是白色，看不出狂暴顏色。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、「緊急增援！ +N」（P4-A5；P4-A2 的「預備 -N」由 HUD 的補兵狀態行取代，因為延遲補兵下它會整場跳動），在畫面上方三分之一，不擋預警與軍團 |
+| Boss 戰回饋（P4-A2） | `src/view/boss/boss_feedback.gd`、`smash_mark.gd`、`src/ui/hud/boss_notices.gd` | `BossFeedback`：Boss 事件的特效、音效、震動（從 `BattleView` 移出）；落地時倒下的士兵在原地噴出少量往後飛的碎片（每幀上限 40）、受擊區域浮出實際損失「-32」、預備隊抵達時有一道從軍團後方的短光痕（每幀上限 24）；倒地與補上的士兵從 v0.1.8 起由 `ArmyView` 顯示（6.1）。不整隊閃白。換階段的停頓 2 秒內最多一次。`SmashMark`：重拳的橘紅矩形（位置、大小直接讀鎖定值）、亮邊、隨預警填滿的內區，邊與淡色另以 `no_depth_test` 疊在士兵之上。`BossView` 依生命值階段與時間壓力把本體轉為暗紅、胸口核心發光脈動；子彈命中的閃白只混 30%（換階段的大閃光仍是全白），否則持續受擊時本體一直是白色，看不出狂暴顏色。`BossNotices`：「激怒！」「狂暴！」「極限狂暴！」每局各一次、「完美閃避！」「成功迴避！」、「緊急增援！ +N」（P4-A5；P4-A2 的「預備 -N」由 HUD 的補兵狀態行取代，因為延遲補兵下它會整場跳動），在畫面上方三分之一，不擋預警與軍團 |
 | HUD | `src/ui/hud/battle_hud.gd`、`boss_bar.gd` | 頂端關卡進度條（`level.progress`）；Boss 戰時換成 Boss 血條（中文名稱、`phase_thresholds` 刻度）；補給箱短時加成（`射速 +50% 4s`）；`combo ≥ 2` 時顯示 `Combo N`。壓力情境不顯示兩種條 |
 | 結算畫面 | `src/ui/result/result_panel.gd` | 勝利與全軍覆沒共用：擊殺、最高人數、最高 Combo、時間、seed（`TEST_PLAN.md` 第 7 節用它重現），「重新開始」（新 seed、同一關）與「主選單」 |
 | 主選單與設定 | `src/ui/menu/main_menu.gd`、`src/ui/settings/settings_panel.gd`、`src/meta/game_settings.gd` | 選單：開始、設定、左下角版本號。設定：靈敏度（0.5～2 倍）、音量、震動、傷害數字。`GameSettings` 是 `RefCounted`，只在記憶體（P6 的 `SaveStore` 才存檔），變更時發出 `changed` |
@@ -1076,7 +1076,7 @@ P3 手感重構（D23）新增的呈現元件（只讀唯讀屬性與事件；�
 | 爆炸 | `src/view/vfx/battle_vfx.gd`、`src/view/audio/` | `EXPLOSION`：火球、擴散到 `value`（爆炸半徑）的衝擊波光圈、四散的燃燒碎片，每幀最多 3 次；爆炸聲、輕微鏡頭震動（0.4）、短震動 |
 | 尖刺命中 | 同上 | `SPIKE_HIT`：紅色噴濺與小光圈（每幀最多 4 處）、金屬音效 |
 | 金色光圈 | `src/view/vfx/battle_vfx.gd`、`src/view/battle_view.gd` | `GATE_PASSED` 帶來增益（`BattleView.is_gain`：倍率大於 1、其他大於 0）時，在軍團中心放金色擴散光圈（獨立物件池），音效沿用有利門音；`is_big_gain`（倍率門，或至少讓人數翻倍、或達 20 人的人數門）再加一圈大光圈與金色光柱。成長門跨過 0 的同一幀就由紅轉藍（`GateSlot` 比較正負號，不等其他變化） |
-| 相機 | `src/view/battle_camera.gd` | 俯角 32 度。靜止位置依螢幕長寬比由 `rest_for()` 計算：軍團前緣在畫面高度 81%、該排畫面半寬 5.8 m（小隊伍貼牆不觸發後拉）。大陣型照舊沿視線後拉，最後一排下限 93%。地面與跑道加長到 200 m |
+| 相機（v0.1.7 以前；v0.1.8 起見 6.1，這個構圖是最後的備援） | `src/view/battle_camera.gd` | 俯角 32 度。靜止位置依螢幕長寬比由 `rest_for()` 計算：軍團前緣在畫面高度 81%、該排畫面半寬 5.8 m（小隊伍貼牆不觸發後拉）。大陣型照舊沿視線後拉，最後一排下限 93%。地面與跑道加長到 200 m |
 
 **App 與場景流程（P3）**
 
@@ -1094,6 +1094,66 @@ scenes/main.tscn（MainApp，run/main_scene）
   靈敏度乘上相機換算的拖曳比例（`BattleView.drag_scale()`），音量設 `Master` bus（0 時靜音），
   震動設 `Haptics.enabled`，傷害數字呼叫 `BattleView.set_damage_numbers()`。
 - Boss 戰（`Phase.BOSS`）與 `RUNNING` 一樣在兩步之間插值；`LOST`、`WON` 不再步進，畫面停在最後一步並顯示結算畫面。
+
+### 6.1 P4-A6.1：R5 士兵與軍團顯示（D35）
+
+```
+SimWorld（唯讀屬性、事件）
+   │  BattleView.render(alpha, events)
+   ▼
+ArmyView ── take(events)：射擊位置、Boss 攻擊落點、緊急增援
+   │
+   ├─ ArmyMapper.update()          誰代表誰、站哪裡、誰倒下
+   │    ArmyRoster   以 soldier_ident 逐幀比對，找出離開與加入的真人
+   │    ArmyFigures  畫面士兵（穩定 id、兵種、所站的格位）
+   │    ArmyLinks    真人 → 代表（同兵種、最多 3 人、就近）
+   │    ArmyBodies   倒地與退場的人；ArmyBlow 決定被重擊者飛到哪裡
+   │    ArmyFrame    走位與本幀要畫的陣列
+   ├─ SquadAim                     Boss 戰的朝向
+   ├─ SoldierRenderer              一個 MultiMesh、一次 draw call
+   ├─ SoldierShadows               腳底陰影，一次 draw call
+   └─ GunLine ──> EntityRenderer（子彈從前排槍口線出現）
+```
+
+全部只讀 `SimWorld`。為此 `SimWorld` 多一個唯讀屬性 `soldier_type`；沒有新的模擬狀態、事件或亂數，雜湊與基準不變。
+
+**資產。** `assets/infantry/r5/`：`models/soldier_<standard|lite>.res`（`SoldierModel`：網格、動畫表、槍口位置）、
+`animations/…_bones.res`（骨骼矩陣貼圖，一列一格，30 FPS）、`textures/`（Base Color、Normal、AO／Roughness／Metallic）、`shaders/`。
+由 `tools/art/bake_soldiers.sh` 從已驗收的來源 `prototypes/infantry/r5/models/` 產生（來源本身由 `tools/art/r5/game/build_game.py` 重建）。
+`test_soldier_assets.gd` 比對來源雜湊並重烘 Lite，兩邊不一致就失敗；同一支測試確認遊戲載入的資源與 `src/` 都不引用 `prototypes/`。
+
+**人數與站位（`ArmyGrid`、`ArmyRules`）。** 場上 n ≤ 30 全畫；以上畫 `round(30 + (n − 30) × 4／9)`，300 人畫 150。
+畫面士兵站在與模擬相同的六角圓陣格點上，間距 `0.42 × sqrt(n ÷ 顯示人數) × 倍率`，倍率 30 人以內 1.10、到 100 人線性回到 1.00。
+格點依離中心遠近編號，所以小軍團永遠是大軍團的前段：增員從外緣長出，減員由鄰近的人一格一格遞補，其他人不動。
+
+**兵種。** `ArmyRules.apportion()` 用最大餘數法分配，場上有的兵種至少一個；小數相差 0.15 以內視為平手，保留目前的分配。
+`bands()` 把格點由前往後分給各兵種（順序同 `row_priority`，霰彈兵在前），遞補與配對都只在同兵種內進行。
+新的兵種模型完成前，霰彈兵用同一個模型把藍色布料換成綠色（shader 的 `coat_color`）。
+
+**連結。** 真人屬於格位，不屬於站在上面的人。每幀輪流檢查約六分之一的真人：離開自己代表的範圍就換到較近的代表，或與那裡的人互換。
+12 人以上同時失去代表時（過門、重擊）整軍重新分配一次。連結只決定誰倒下、誰顯示受擊。
+
+**傷亡。** 每次變動先單獨結算損失：顯示人數減少幾人，就有幾個代表倒下（同兵種，優先選失去真人的代表；Boss 攻擊時優先選離落點最近的）；
+顯示人數不變時，代表播放局部受擊。Boss 戰以前的原地補兵按比例顯示倒下與替補。Boss 攻擊的倒地者飛到 Boss 兩側的空地，其餘人停 0.4 秒再收攏。
+緊急增援從後方 3.5 m 跑進場。
+
+**動作。** 六種狀態：Idle、Run、Shoot（`AIM`＋`AIM_KICK`）、RunShoot（`RUN_AIM`＋`RUN_AIM_KICK`）是全軍共用的循環，切換時 0.14 秒淡接；
+後座是每個士兵自己的混合值，所以射擊不會重置腳步。Hit、Defeat 是每個士兵各自的一次性動畫，Hit 不影響腿。相位與步速由 id 決定，不用亂數。
+`ArmyView` 的時鐘是模擬時間（`step_index + alpha`）：停頓、暫停、變速時動畫一起停或變速，恢復時從同一格繼續。
+
+**射擊。** 每個 `SHOT_FIRED` 由同兵種、最近的代表播放後座與槍口火焰，同一幀多次只播一次。模擬的子彈從真人腳邊出發；
+`GunLine` 沿最前面的槍口逐欄拉一條線，線後的子彈不畫，過線後在 0.4 m 內出現、1.5 m 內由最近的槍口併回真實彈道、5 m 內降到飛行高度。
+偏移最多 0.35 m，超過就不移。命中、傷害與合併都沒有改。
+
+**相機（`CameraFraming`、`CameraPolicy`、`BattleCamera`）。** 每個螢幕只選一次構圖，依序嘗試：
+C4 38° → 同構圖 32° → 沿視線後拉 → 原本的相機，取第一個在 1～300 人全部符合限制的：
+門排至少 25 m 前可讀、比原相機最多少 0.3 秒、原相機本來就不到 25 m 時不得更差；Boss 頭部不比原相機多被 HUD 遮住（含鏡頭震動）；
+預警範圍（含跳躍圈後緣）入鏡；貼牆軍團與最後一排不被切掉。輸入是 viewport、安全區與 `BattleHud.covered_height()`，
+只在這些改變時重選。人數只影響距離，平滑移動；俯角不變。震動時，會把軍團或車道推出畫面的部分被擋下。
+各螢幕的選擇用 `src/debug/camera_report_cli.gd` 列表。
+
+**畫質（`GameSettings.quality`）。** 高畫質：Standard 模型、MSAA 2×（預設）；效能模式：Lite 模型、MSAA 關。只由玩家在設定頁切換。
+與其他設定一樣目前只存在記憶體（P6 才有存檔）。
 
 ## 7. 永久成長與存檔
 
