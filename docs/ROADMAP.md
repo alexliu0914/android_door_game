@@ -21,7 +21,7 @@ P2.5 的規劃與 P3 手感重構（D23）同時進行，主體已由 P3 實作�
 | P4-A4 | 人數門收益與成長節奏（D29、D30） | v0.1.5 | DONE |
 | P4-A4.5 | 武器取得節奏與成長門可行性（D31） | v0.1.6 | DONE |
 | P4-A5 | Boss 戰生存壓力、延遲補兵與緊急增援（D32、D33） | v0.1.7 | DONE |
-| P4-A6.0 | 普通步兵 3D 建模與 MultiMesh 動畫技術原型（不替換正式模型） | 不發版（維持 v0.1.7） | READY_FOR_ACCEPTANCE |
+| P4-A6.0 | 普通步兵 3D 建模與 MultiMesh 動畫技術原型（不替換正式模型） | 不發版（維持 v0.1.7） | DONE |
 | P4 | 兵種、敵人與進階門 | v0.2.0 | TODO |
 | P5 | 關卡、Boss 與模式 | v0.3.0 | TODO |
 | P6 | 永久成長、存檔與沙盒 | v0.4.0 | TODO |
@@ -486,7 +486,7 @@ bot 決策；`BACKLOG.md` 的 P4-A5 觀察項目；P4-A6。
 
 軍團視覺、士兵模型與射擊表現、士兵辨識度。
 
-#### P4-A6.0 普通步兵 3D 建模與 MultiMesh 動畫技術原型（`READY_FOR_ACCEPTANCE`）
+#### P4-A6.0 普通步兵 3D 建模與 MultiMesh 動畫技術原型（`DONE`）
 
 美術規範與概念圖由 Codex 提供（PR #12，`docs/art/reference/`）。本批只做獨立原型，供使用者與 Codex 做視覺審查，
 **不替換正式遊戲的士兵、不改版本號**。
@@ -502,7 +502,7 @@ bot 決策；`BACKLOG.md` 的 P4-A5 觀察項目；P4-A6。
 驗收條件：使用者與 Codex 的視覺審查，以及實機上的幀時間（清單見 `docs/acceptance/P4A6_0.md`，
 報告見 `docs/art/p4a6_0/README.md`）。自動檢查通過不等於驗收通過。
 
-**第二輪 P4-A6.0-R2（同一個 PR，`READY_FOR_ACCEPTANCE`）。** 第一輪審查：技術方向（bpy → GLB → MultiMesh → vertex shader）通過，
+**第二輪 P4-A6.0-R2（同一個 PR，`DONE`）。** 第一輪審查：技術方向（bpy → GLB → MultiMesh → vertex shader）通過，
 美術未通過。R2 的範圍：
 
 1. R2 模型：身體加厚、腿縮短、手臂靴子步槍加粗、背包提高、頭盔不放大；Lite 400～550 面、Standard 800～1100 面。R1 保留作對照。
@@ -513,7 +513,7 @@ bot 決策；`BACKLOG.md` 的 P4-A5 觀察項目；P4-A6。
 
 報告：`docs/art/p4a6_0/r2/README.md`。
 
-**第三輪 P4-A6.0-R3（同一個 PR，`READY_FOR_ACCEPTANCE`）。** R2 實機審查（Adreno 740、R2 Standard、300 人、縮放 0.85、光照 C、
+**第三輪 P4-A6.0-R3（同一個 PR，`DONE`）。** R2 實機審查（Adreno 740、R2 Standard、300 人、縮放 0.85、光照 C、
 跑步射擊：120 FPS，P50／P95／P99 8.3 ms）：技術驗證通過，美術未通過（像積木、頭盔過大、材質廉價、與概念圖差距大）。
 R3 改走「高品質母模型優先」：先用 Blender Python 把造型做到接近新的參考圖，美術通過後才做遊戲用的減面版本。範圍：
 
@@ -528,7 +528,7 @@ R3 改走「高品質母模型優先」：先用 Blender Python 把造型做到�
 再做完整角色與軍團構圖（R5）。使用者決定「角色局部修正後採用」，並把 C2 與 C4 兩種軍團顯示做成手機原型，實機比較後再定案。
 R5 高模的可重建原始碼在 `tools/art/r5/`；`.blend`、高模 GLB 與審查圖是交付檔，不進 repo。
 
-**P4-A6.0-R5-3 骨架、動畫、烘焙與 Android 軍團視覺原型（同一個 PR，`READY_FOR_ACCEPTANCE`）。** 範圍：
+**P4-A6.0-R5-3 骨架、動畫、烘焙與 Android 軍團視覺原型（同一個 PR，`DONE`）。** 範圍：
 
 1. R5 局部修正：右前臂、手套輪廓、下巴帶；褲側與口袋鋸齒在低模處理。
 2. R5-3a 骨架與權重：22 根骨骼加記錄在案的輔助骨骼、IK／FK 控制器，左手兩種手形。
@@ -539,10 +539,10 @@ R5 高模的可重建原始碼在 `tools/art/r5/`；`.blend`、高模 GLB 與審
    兩種環境；Debug Overlay；獨立 release APK 與效能統計。
 
 計畫：`docs/art/p4a6_0/r5/R5-3_plan.md`；報告：`docs/art/p4a6_0/r5/R5-3_report.md`；手機驗收清單：`docs/acceptance/P4A6_0.md`
-的 R5-3 一節。手機效能已由使用者實測達標，美術與手感待驗收。C2、C4 與海島環境都只是原型，不寫入遊戲規則；不改 sim、平衡、正式相機與正式角色。
+的 R5-3 一節。手機效能已由使用者實測達標，美術與拖曳手感已由使用者整體驗收通過（D34）。C2、C4 與海島環境都只是原型，不寫入遊戲規則；不改 sim、平衡、正式相機與正式角色。
 
 不做：替換正式 `SoldierMesh`、修改 `EntityRenderer`／sim／平衡／相機／隊形、其他兵種、敵人、Boss、場景、UI。
-審查通過後的整合屬於 P4-A6.1，另行開工。
+P4-A6.1（預定 v0.1.8）先做唯讀調查，技術方案審查後再整合。
 
 ## P4 兵種、敵人與進階門 → v0.2.0
 
