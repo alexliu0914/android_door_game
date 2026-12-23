@@ -263,7 +263,7 @@ func test_the_table_states_the_smoothing_it_was_measured_with() -> void:
 	for level: Array in [[Viewport.MSAA_DISABLED, "MSAA 關（同正式遊戲）"], [Viewport.MSAA_2X, "MSAA 2×"]]:
 		get_viewport().msaa_3d = level[0]
 		perf.start(Cases.Kind.CASES, _preview.stage())
-		await perf.finished
+		await wait_for_signal(perf.finished, 20.0)
 		var shown := ""
 		for label: Label in _preview.table().find_children("*", "Label", true, false):
 			shown += label.text
