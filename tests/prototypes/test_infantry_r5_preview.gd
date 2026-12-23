@@ -130,6 +130,7 @@ func test_choices_stay_lit_across_tabs() -> void:
 func test_pages_settle_at_any_height() -> void:
 	var menu := _preview.menu()
 	_preview.open_menu(true)
+	var edge := get_viewport().get_visible_rect().size.y * Preview.MENU_BOTTOM
 	var changes := [0]
 	for page in menu._pages:
 		page.minimum_size_changed.connect(func() -> void: changes[0] += 1)
@@ -139,12 +140,14 @@ func test_pages_settle_at_any_height() -> void:
 			menu.open_tab(tab)
 			await wait_process_frames(1)
 			assert_gt(menu._pages[tab].size.x, 900.0, "tab %d keeps its width at %d" % [tab, most])
+			var lower := menu.get_global_rect().end.y
+			assert_almost_eq(lower, edge, 1.0, "tab %d opens upwards at %d" % [tab, most])
 	assert_lt(changes[0], 200)
 
 
 func test_buttons_are_big_enough_for_a_thumb() -> void:
 	for found in _preview.find_children("*", "Button", true, false):
-		assert_gte((found as Button).custom_minimum_size.y, 72.0, (found as Button).text)
+		assert_gte((found as Button).custom_minimum_size.y, 112.0, (found as Button).text)
 
 
 func test_missing_models_leave_r2_and_a_message() -> void:
@@ -160,12 +163,34 @@ func test_missing_models_leave_r2_and_a_message() -> void:
 
 
 func test_the_first_picture() -> void:
-	assert_eq(_stage.model, Models.Model.STANDARD)
-	assert_eq([_stage.army.real_count(), _stage.army.mode()], [100, Rules.Mode.C2])
+	assert_eq(_stage.models.first_choice(), Models.Model.LITE)
+	assert_eq([_stage.army.real_count(), _stage.army.mode()], [100, Rules.Mode.C4])
+	assert_eq([_stage.plan.mode, _stage.plan.pitch], [Rules.Mode.C4, 38.0])
+	assert_eq([_stage.plan.factor, _stage.plan.spread_at_30], [1.20, 1.10])
 	assert_eq([_stage.env, _stage.anim], [Stage.Env.ISLAND, Troops.Anim.RUN_SHOOT])
 	assert_eq(_stage.view, Stage.View.GAME)
-	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_2X)
+	assert_eq([_stage.volleys, _stage.half_textures], [false, false])
+	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_DISABLED, "as the game")
+	assert_string_contains("".join(_preview.hud().lines({"frames": 0})), "反鋸齒 關")
+	_press("MSAA 2×")
+	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_2X, "one tap away")
 	assert_string_contains("".join(_preview.hud().lines({"frames": 0})), "反鋸齒 2×")
+
+
+## Pitch, size and spacing belong to C4. In the other modes nothing of them is lit, and a tap shows
+## C4 with the choice instead of doing nothing.
+func test_a_choice_of_c4s_camera_shows_c4() -> void:
+	var taps := {"40 度": "38 度", "+25%": "+20%", "×1.00": "×1.10"}
+	for mode: Rules.Mode in [Rules.Mode.C2, Rules.Mode.BASELINE]:
+		for text: String in taps:
+			_stage.set_mode(mode)
+			_preview.menu().refresh()
+			for title: String in ["38 度", "40 度", "+20%", "+25%", "×1.10", "×1.00"]:
+				assert_false(_button(title).button_pressed, "%s looks active" % title)
+			_press(text)
+			assert_eq([_stage.army.mode(), _stage.plan.mode], [Rules.Mode.C4, Rules.Mode.C4], text)
+			assert_true(_button(text).button_pressed)
+			_press(taps[text])
 
 
 func test_back_closes_one_thing_at_a_time() -> void:
@@ -180,6 +205,7 @@ func test_back_closes_one_thing_at_a_time() -> void:
 
 
 func test_the_old_prototype_opens_and_closes() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_2X
 	_press("開啟舊版")
 	assert_false(_stage.visible)
 	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_DISABLED)

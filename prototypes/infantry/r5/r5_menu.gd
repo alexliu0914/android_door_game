@@ -1,7 +1,8 @@
 extends "res://prototypes/infantry/r5/r5_menu_base.gd"
-## The R5 preview's menu, at the upper edge so the army below stays in sight while it is open.
+## The R5 preview's menu: what the choices are. Where it lies on the screen is r5_preview.gd's.
 
-## Something that is not the stage's business: "cases", "compare", "soak", "table", "old".
+## Something that is not the stage's business: "cases", "compare", "soak", "table", "old", and
+## "road" when something comes down the road the menu lies on.
 signal asked(what: StringName)
 
 const Models := preload("res://prototypes/infantry/r5/r5_stage_models.gd")
@@ -14,6 +15,8 @@ const CameraPlan := preload("res://prototypes/infantry/r5/r5_camera.gd")
 const TABS: Array[String] = ["軍團", "動畫", "鏡頭", "環境", "情境", "測試"]
 const COUNTS: Array[int] = [1, 10, 30, 50, 100, 150, 200, 300]
 const STEP_RATES: Array[float] = [1.0, 1.2, 1.4, 1.7, 2.27]
+## Scenarios with something coming down the road.
+const ON_THE_ROAD: Array[StringName] = [&"boss_charge", &"boss_jump", &"gate"]
 const MSAA: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 
 var _stage: Stage
@@ -43,7 +46,7 @@ func refresh() -> void:
 			% [_percent(at.requested), _percent(at.applied), _percent(at.reachable)]
 		)
 	else:
-		_factor_note.text = "俯角、倍率與小軍團間距只在 C4 生效。"
+		_factor_note.text = "俯角、放大與間距只屬於 C4：點任何一項就會切到 C4 近鏡頭。"
 	_replay.disabled = _stage.scenario == null
 
 
@@ -90,7 +93,6 @@ func _build_strength(page: VBoxContainer) -> void:
 	var row := _row(page, "兵力")
 	_press(row, "減少 10", func() -> void: s.lose(10))
 	_press(row, "增加 10", func() -> void: s.set_count(mini(s.army.real_count() + 10, 300)))
-	row = _row(page, "")
 	_switch(
 		row,
 		"快速擴編",
@@ -107,6 +109,8 @@ func _build_strength(page: VBoxContainer) -> void:
 			s.losing = on
 			s.growing = false
 	)
+	for button: Button in row.find_children("*", "Button", true, false):
+		button.add_theme_font_size_override("font_size", Kit.SMALL_FONT_SIZE)
 
 
 func _build_anim(page: VBoxContainer) -> void:
@@ -158,8 +162,8 @@ func _build_camera(page: VBoxContainer) -> void:
 		page,
 		"俯角",
 		_names(CameraPlan.C4_PITCHES, "%d 度"),
-		func() -> int: return CameraPlan.C4_PITCHES.find(s.plan.pitch),
-		func(i: int) -> void: s.plan.pitch = CameraPlan.C4_PITCHES[i]
+		_only_in_c4(func() -> int: return CameraPlan.C4_PITCHES.find(s.plan.pitch)),
+		_to_c4(func(i: int) -> void: s.plan.pitch = CameraPlan.C4_PITCHES[i])
 	)
 	var factors: Array[String] = []
 	for factor in CameraPlan.C4_FACTORS:
@@ -168,8 +172,8 @@ func _build_camera(page: VBoxContainer) -> void:
 		page,
 		"放大",
 		factors,
-		func() -> int: return CameraPlan.C4_FACTORS.find(s.plan.factor),
-		func(i: int) -> void: s.plan.factor = CameraPlan.C4_FACTORS[i]
+		_only_in_c4(func() -> int: return CameraPlan.C4_FACTORS.find(s.plan.factor)),
+		_to_c4(func(i: int) -> void: s.plan.factor = CameraPlan.C4_FACTORS[i])
 	)
 	_factor_note = Kit.note("")
 	page.add_child(_factor_note)
@@ -177,8 +181,8 @@ func _build_camera(page: VBoxContainer) -> void:
 		page,
 		"間距",
 		_names(Rules.C4_SPREADS, "×%.2f"),
-		func() -> int: return Rules.C4_SPREADS.find(s.plan.spread_at_30),
-		func(i: int) -> void: s.set_spread(Rules.C4_SPREADS[i])
+		_only_in_c4(func() -> int: return Rules.C4_SPREADS.find(s.plan.spread_at_30)),
+		_to_c4(func(i: int) -> void: s.set_spread(Rules.C4_SPREADS[i]))
 	)
 	_choices(
 		page,
@@ -187,6 +191,18 @@ func _build_camera(page: VBoxContainer) -> void:
 		func() -> int: return s.view,
 		func(i: int) -> void: s.view = i as Stage.View
 	)
+
+
+## Nothing is lit in the other modes, which have the game's own camera.
+func _only_in_c4(chosen: Callable) -> Callable:
+	return func() -> int: return chosen.call() if _stage.plan.mode == Rules.Mode.C4 else -1
+
+
+## A choice of C4's camera shows C4, or the tap would do nothing one could see.
+func _to_c4(pick: Callable) -> Callable:
+	return func(i: int) -> void:
+		pick.call(i)
+		_stage.set_mode(Rules.Mode.C4)
 
 
 func _build_scenery(page: VBoxContainer) -> void:
@@ -211,7 +227,7 @@ func _build_scenery(page: VBoxContainer) -> void:
 	_choices(
 		page,
 		"反鋸齒",
-		["關（同遊戲）", "MSAA 2×（預設）", "MSAA 4×"],
+		["關（同正式遊戲）", "MSAA 2×", "MSAA 4×"],
 		func() -> int: return MSAA.find(get_viewport().msaa_3d) if is_inside_tree() else 0,
 		func(i: int) -> void: get_viewport().msaa_3d = MSAA[i]
 	)
@@ -257,6 +273,7 @@ func _build_effects(page: VBoxContainer) -> void:
 		func(on: bool) -> void:
 			if on:
 				s.acts.start_busy()
+				asked.emit(&"road")
 			else:
 				s.acts.clear()
 	)
@@ -265,11 +282,11 @@ func _build_effects(page: VBoxContainer) -> void:
 func _build_scenarios(page: VBoxContainer) -> void:
 	var s := _stage
 	var row := _row(page, "現在")
-	_press(row, "Boss 衝撞", s.play.bind(&"boss_charge", true))
-	_press(row, "Boss 跳砸", s.play.bind(&"boss_jump", true))
-	_press(row, "數字門", s.play.bind(&"gate", true))
+	_press(row, "Boss 衝撞", _play.bind(&"boss_charge", true))
+	_press(row, "Boss 跳砸", _play.bind(&"boss_jump", true))
+	_press(row, "數字門", _play.bind(&"gate", true))
 	row = _row(page, "")
-	_replay = _press(row, "重播情境", func() -> void: s.play(s.scenario.id))
+	_replay = _press(row, "重播情境", func() -> void: _play(s.scenario.id))
 	_press(row, "重新開始", s.restart)
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -281,11 +298,17 @@ func _build_scenarios(page: VBoxContainer) -> void:
 	for i in titles.size():
 		var button := Kit.button(titles[i], true)
 		button.add_theme_font_size_override("font_size", Kit.SMALL_FONT_SIZE)
-		button.pressed.connect(_do.bind(s.play.bind(Scenarios.IDS[i])))
+		button.pressed.connect(_do.bind(_play.bind(Scenarios.IDS[i])))
 		grid.add_child(button)
 		buttons.append(button)
 	var chosen := func() -> int: return Scenarios.IDS.find(s.scenario.id) if s.is_playing() else -1
 	_rows.append([buttons, chosen])
+
+
+func _play(id: StringName, live: bool = false) -> void:
+	_stage.play(id, live)
+	if id in ON_THE_ROAD:
+		asked.emit(&"road")
 
 
 func _build_tests(page: VBoxContainer) -> void:

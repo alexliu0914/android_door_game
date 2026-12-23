@@ -1,8 +1,9 @@
 extends RefCounted
 ## The look of the R5 preview's panels and buttons, and the rows the menu is made of. Sizes are
-## pixels of the 1080 wide layout: buttons are at least 84 high, about 9 mm on the phone.
+## pixels of the 1080 wide layout, which is 73 mm across on the owner's 6.8 inch phone: 112 high is
+## 7.6 mm, Android's 48 dp.
 
-const BUTTON_HEIGHT := 84.0
+const BUTTON_HEIGHT := 112.0
 const FONT_SIZE := 30
 const SMALL_FONT_SIZE := 26
 const GAP := 10

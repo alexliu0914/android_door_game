@@ -13,14 +13,23 @@ const Stage := preload("res://prototypes/infantry/r5/r5_stage.gd")
 const Table := preload("res://prototypes/infantry/r5/r5_perf_table.gd")
 const OLD_SCENE := "res://prototypes/infantry/infantry_preview.tscn"
 const SIDE := 20
-## Share of the screen the open menu's page may take; below it stands the army.
-const MENU_SHARE := 0.34
+## Height of the main bar's lower edge above the screen's: the system's swipe area on a phone
+## without buttons (16 dp). The app hides the system's bars, so no inset tells of it.
+const GESTURE := 48
+## Free width in the middle of the main bar: there the army's last men stand.
+const BAR_GAP := 300.0
+## The open menu's lower edge, as a share of the screen: as low as it can be without covering a
+## soldier (300 men in C4 begin here), so the thumb reaches it and the army is seen to change.
+## It covers empty road and closes by itself when something comes down there.
+const MENU_BOTTOM := 0.612
+## Share of the screen the menu's page may take; what is longer scrolls.
+const MENU_SHARE := 0.26
 const MENU_REFRESH := 0.5
 ## A touch counts as a tap while it is shorter than this and stays within these pixels.
 const TAP_SECONDS := 0.3
 const TAP_REACH := 20.0
-## The game has none; without it the soldiers' outlines look torn at this size on the screen.
-const START_MSAA := Viewport.MSAA_2X
+## As the game, or the performance targets would be measured under other terms. The menu has 2x.
+const START_MSAA := Viewport.MSAA_DISABLED
 
 ## True when somebody else calls the stage's step(): the capture tool and the tests.
 var manual: bool = false
@@ -28,14 +37,15 @@ var manual: bool = false
 var _stage: Stage
 var _input: InputAdapter
 var _layer: CanvasLayer
-var _column: VBoxContainer
+var _screen: Control
+var _top: VBoxContainer
 var _bar: HBoxContainer
 var _menu_button: Button
 var _hud_button: Button
 var _menu: Menu
 var _hud: Hud
 var _perf: Perf
-var _status_bar: HBoxContainer
+var _halt: Button
 var _status: Label
 var _table: Table
 var _old: Node
@@ -159,7 +169,8 @@ func show_hud(on: bool) -> void:
 
 
 func show_report(report: Dictionary) -> void:
-	_table.show_report(report, _perf.saved_to, UiKit.safe_top(get_viewport()))
+	var view := get_viewport()
+	_table.show_report(report, _perf.saved_to, UiKit.safe_top(view), _bottom_margin())
 	_table.visible = true
 	set_ui_visible(true)
 
@@ -185,43 +196,37 @@ func go_back() -> bool:
 # --- panels --------------------------------------------------------------------------------------
 
 
+## The numbers over the sky, the main bar at the lower edge, and the menu between the two.
 func _build_panels() -> void:
 	_layer = CanvasLayer.new()
 	add_child(_layer)
-	_column = VBoxContainer.new()
-	_column.theme = Kit.theme()
-	_column.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_column)
-	_bar = HBoxContainer.new()
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.add_child(_bar)
-	_menu_button = _bar_button("選單", true, open_menu)
-	_hud_button = _bar_button("數據", true, show_hud)
-	_bar_button("重新開始", false, func(_on: bool) -> void: _stage.restart())
-	_bar_button("隱藏全部", false, func(_on: bool) -> void: set_ui_visible(false))
-	_status_bar = HBoxContainer.new()
-	_status_bar.visible = false
-	_column.add_child(_status_bar)
-	_status = Kit.label("", 26)
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_constant_override("outline_size", 8)
-	_status.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_status_bar.add_child(_status)
-	var halt := Kit.button("停止測試")
-	halt.size_flags_horizontal = Control.SIZE_SHRINK_END
-	halt.custom_minimum_size.x = 180.0
-	halt.pressed.connect(func() -> void: _perf.stop())
-	_status_bar.add_child(halt)
+	_screen = Control.new()
+	_screen.theme = Kit.theme()
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_screen)
+	_top = VBoxContainer.new()
+	_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.add_child(_top)
+	_build_bar()
 	_menu = Menu.new()
 	_menu.visible = false
-	_column.add_child(_menu)
+	_screen.add_child(_menu)
 	_menu.setup(_stage)
 	_menu.asked.connect(_on_menu_asked)
+	_menu.anchor_right = 1.0
+	_menu.anchor_top = MENU_BOTTOM
+	_menu.anchor_bottom = MENU_BOTTOM
+	_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_status = Kit.label("", 26)
+	_status.visible = false
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_stylebox_override("normal", Kit.box(Kit.PANEL))
+	_top.add_child(_status)
 	_hud = Hud.new()
 	_hud.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_column.add_child(_hud)
+	_top.add_child(_hud)
 	_hud.setup(_stage)
 	show_hud(true)
 	_table = Table.new()
@@ -229,6 +234,31 @@ func _build_panels() -> void:
 	_table.visible = false
 	_table.closed.connect(func() -> void: _table.visible = false)
 	_layer.add_child(_table)
+
+
+## While a test runs only its stop button is there.
+func _build_bar() -> void:
+	_bar = HBoxContainer.new()
+	_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.add_child(_bar)
+	_menu_button = _bar_button("選單", true, open_menu)
+	_hud_button = _bar_button("數據", true, show_hud)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = BAR_GAP
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.add_child(gap)
+	_bar_button("重新開始", false, func(_on: bool) -> void: _stage.restart())
+	_bar_button("隱藏全部", false, func(_on: bool) -> void: set_ui_visible(false))
+	_halt = Kit.button("停止測試")
+	_halt.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_halt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_halt.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_halt.custom_minimum_size.x = 260.0
+	_halt.visible = false
+	_halt.pressed.connect(func() -> void: _perf.stop())
+	_screen.add_child(_halt)
 
 
 func _bar_button(text: String, lit: bool, act: Callable) -> Button:
@@ -256,10 +286,21 @@ func _fit_screen() -> void:
 	var top := UiKit.safe_top(view)
 	var left := UiKit.safe_left(view)
 	_stage.set_screen(size, top, UiKit.safe_bottom(view))
-	_column.offset_top = top + 12
-	_column.offset_left = left + SIDE
-	_column.offset_right = -SIDE
+	for panel: Control in [_top, _menu, _bar]:
+		panel.offset_left = left + SIDE
+		panel.offset_right = -SIDE
+	_top.offset_top = top + 12
+	for low: Control in [_bar, _halt]:
+		low.offset_bottom = -_bottom_margin()
+		low.offset_top = low.offset_bottom
+	_halt.offset_right = -SIDE
+	_halt.offset_left = _halt.offset_right
 	_menu.fit(size.y * MENU_SHARE)
+
+
+## Pixels under the lowest button.
+func _bottom_margin() -> float:
+	return maxf(UiKit.safe_bottom(get_viewport()), GESTURE)
 
 
 # --- tests and the old prototype -----------------------------------------------------------------
@@ -278,13 +319,16 @@ func _on_menu_asked(what: StringName) -> void:
 				show_report(_perf.last_report)
 		&"old":
 			_open_old()
+		&"road":
+			open_menu(false)
 
 
 func _start_test(kind: Cases.Kind) -> void:
 	open_menu(false)
 	_bar.visible = false
 	_hud.visible = false
-	_status_bar.visible = true
+	_halt.visible = true
+	_status.visible = true
 	_perf.start(kind, _stage)
 	_show_status()
 
@@ -295,7 +339,8 @@ func _show_status() -> void:
 
 func _on_perf_finished(report: Dictionary) -> void:
 	_bar.visible = true
-	_status_bar.visible = false
+	_halt.visible = false
+	_status.visible = false
 	_hud.visible = _hud_button.button_pressed
 	_hud.forget()
 	_stage.plan.reset()
@@ -319,7 +364,8 @@ func _open_old() -> void:
 	add_child(_old_layer)
 	var back := Kit.button("返回 R5")
 	back.theme = Kit.theme()
-	back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 28)
+	var corner := Control.PRESET_BOTTOM_LEFT
+	back.set_anchors_and_offsets_preset(corner, Control.PRESET_MODE_MINSIZE, int(_bottom_margin()))
 	back.custom_minimum_size.x = 200.0
 	back.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	back.pressed.connect(_close_old)

@@ -30,6 +30,9 @@ void fragment() {
 	vec2 uv = vec2((p.x + drift) / strip.x + 0.5, 1.0 - (p.y + 12.0 - strip.y) / (strip.z - strip.y));
 	vec4 cloud = texture(clouds, uv);
 	float inside = step(0.0, uv.y) * step(uv.y, 1.0);
-	colour = mix(colour, cloud.rgb, cloud.a * inside);
+	// To the side of the strip and down at the horizon its clouds are squeezed into thin upright
+	// streaks: a camera close to the ground, or one turned sideways, sees no clouds there.
+	float seen = smoothstep(0.55, 0.8, -d.z) * smoothstep(0.012, 0.045, d.y);
+	colour = mix(colour, cloud.rgb, cloud.a * inside * seen);
 	ALBEDO = mix(sea, colour, smoothstep(-0.0015, 0.0015, d.y));
 }

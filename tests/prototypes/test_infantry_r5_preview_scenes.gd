@@ -8,6 +8,7 @@ const Preview := preload("res://prototypes/infantry/r5/r5_preview.gd")
 const Fixture := preload("res://tests/prototypes/r5_fixture.gd")
 const Bank := preload("res://prototypes/infantry/r5/r5_bank.gd")
 const Show := preload("res://prototypes/infantry/r5/r5_stage_show.gd")
+const Rules := preload("res://prototypes/infantry/r5/r5_rules.gd")
 const Stage := preload("res://prototypes/infantry/r5/r5_stage.gd")
 const Troops := preload("res://prototypes/infantry/r5/r5_stage_troops.gd")
 const STEP := 1.0 / 60.0
@@ -88,6 +89,41 @@ func test_a_warning_goes_with_its_switch() -> void:
 	assert_false(_stage.lane.warnings.strip.visible)
 
 
+## The busy scene once kept the aim of the attack before it: he charged down the middle and the
+## strip lay on the right.
+func test_the_busy_scene_warns_where_its_boss_attacks() -> void:
+	for id: StringName in [&"boss_charge", &"boss_jump"]:
+		_stage.restart(30)
+		_stage.step(STEP, 2.5)
+		_play(60)
+		_stage.play(id, true)
+		while _stage.is_playing():
+			_stage.step(STEP)
+		assert_gt(_stage.acts._aim_x, 1.0, "%s was off centre" % id)
+		_stage.acts.start_busy()
+		var seen := [0, 0]
+		for i in int(Show.ROUND * 60.0):
+			_stage.step(STEP)
+			var warnings := _stage.lane.warnings
+			var boss_x: float = _stage.lane.props._rig.position.x
+			if warnings.strip.visible:
+				seen[0] += 1
+				assert_almost_eq(warnings.strip.position.x, boss_x, 0.01)
+			if warnings.marks.circle.visible:
+				seen[1] += 1
+				assert_almost_eq(warnings.marks.circle.position.x, boss_x, 0.01)
+		assert_gt(seen[0], 30, "a charge")
+		assert_gt(seen[1], 30, "and a jump")
+
+
+## The clip leans back furthest from its third frame on.
+func test_the_white_of_a_hit_is_gone_before_the_strongest_pose() -> void:
+	assert_gt(Troops.flash_after(0.0), 0.4, "it does flash")
+	assert_lt(Troops.flash_after(1.0 / 30.0), 0.2)
+	assert_eq(Troops.flash_after(2.2 / 30.0), 0.0)
+	assert_eq(Troops.flash_after(-0.1), 0.0, "not before the hit")
+
+
 func test_a_chosen_size_holds_against_a_scenario() -> void:
 	_stage.play(&"refills")
 	_play(60)
@@ -126,3 +162,15 @@ func test_recoil_is_drawn_and_moves_nobody() -> void:
 	_stage.set_volleys(true)
 	_play(5)
 	assert_almost_eq(r5.recoil, Troops.RECOIL, 0.001)
+
+
+func test_the_side_view_sees_the_boots_over_the_hedge() -> void:
+	_stage.set_mode(Rules.Mode.C4)
+	_stage.view = Stage.View.SIDE
+	for n: int in [1, 30, 100, 300]:
+		_stage.set_count(n)
+		_play(60)
+		var eye := _stage.camera.position
+		var near := _stage.army.frame.squad_x + _stage.army.extent().x
+		var over := eye.y * (5.6 - near) / (eye.x - near)
+		assert_true(eye.x < 5.6 or over > 1.2, "%d soldiers: %.2f m over the hedge" % [n, over])

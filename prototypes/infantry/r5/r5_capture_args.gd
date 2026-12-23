@@ -22,7 +22,7 @@ const USAGE := """usage: -- --out <dir> [options]
   --scenario <id of r5_scenarios.gd> [--live]       with its own army unless --count is given
   --busy                 boss, robots and gate without end
   --frames <n> --every <n> --warm <n frames before the first picture> --fps <30|60> --seed <n>
-  --no-shadow --no-bullets --no-animation --no-normal-map --half-textures --msaa <0|2|4> (default 2)
+  --no-shadow --no-bullets --no-animation --no-normal-map --half-textures --msaa <0|2|4> (default 0)
   --overlay --hud --menu <0..5>   panels are hidden unless asked for"""
 const MODEL_NAMES: Array[String] = ["r2", "lite", "standard"]
 const MODE_NAMES: Array[String] = ["baseline", "c2", "c4"]
@@ -142,7 +142,7 @@ func apply(preview: Node) -> String:
 	if flags.has("busy"):
 		stage.acts.start_busy()
 	var levels := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}
-	preview.get_viewport().msaa_3d = levels.get(int(numbers.get("msaa", 2)), 0)
+	preview.get_viewport().msaa_3d = levels.get(int(numbers.get("msaa", 0)), 0)
 	preview.call("set_ui_visible", flags.has("hud") or numbers.has("menu"))
 	preview.call("show_hud", flags.has("hud"))
 	if numbers.has("menu"):

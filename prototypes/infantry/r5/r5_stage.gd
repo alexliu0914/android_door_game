@@ -25,6 +25,11 @@ const START_COUNT := 100
 ## The close-up camera: field of view across, and degrees about the soldier for each View.
 const ORBIT_FOV := 24.0
 const VIEW_YAW: Array[float] = [180.0, 0.0, 90.0, 180.0, 0.0]
+## The hedge beside the road: metres from the middle and up. A big army moves the side view behind
+## it, so that camera rises until it sees the nearest boots. LEAST_ROOM keeps it from ending up
+## overhead when the army leans on the wall.
+const HEDGE := Vector2(5.8, 1.5)
+const LEAST_ROOM := 1.5
 const SWAY_SECONDS := 6.0
 ## 快速擴編 and 連續陣亡: soldiers a second, and how many are left standing at the end.
 const GROW_RATE := 75.0
@@ -101,7 +106,7 @@ func _ready() -> void:
 	add_child(camera)
 	set_env(env)
 	set_model(models.first_choice())
-	set_mode(Rules.Mode.C2)
+	set_mode(Rules.Mode.C4)
 	restart(START_COUNT)
 
 
@@ -344,4 +349,7 @@ func _place_camera(delta: float) -> void:
 	var target := Vector3(army.frame.squad_x, 0.46, army.extent().y * 0.5)
 	var away := orbit.y + army.extent().length() * 2.2
 	var eye := target + Vector3(sin(yaw) * away, orbit.z - target.y, -cos(yaw) * away)
+	if view == View.SIDE and eye.x > HEDGE.x:
+		var near := army.frame.squad_x + army.extent().x
+		eye.y = maxf(eye.y, HEDGE.y * (eye.x - near) / maxf(HEDGE.x - near, LEAST_ROOM))
 	camera.look_at_from_position(eye, target)

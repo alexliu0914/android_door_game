@@ -38,14 +38,12 @@ func _init() -> void:
 	add_child(_column)
 
 
-## `top`: pixels taken by the camera hole.
-func show_report(report: Dictionary, saved_to: String, top: float) -> void:
+## `top` and `bottom`: pixels the camera hole and the gesture bar take.
+func show_report(report: Dictionary, saved_to: String, top: float, bottom: float) -> void:
 	for child in _column.get_children():
 		_column.remove_child(child)
 		child.queue_free()
-	var space := Control.new()
-	space.custom_minimum_size.y = top
-	_column.add_child(space)
+	_leave(top)
 	_column.add_child(Kit.label("%s結果" % report["title"], 44))
 	_column.add_child(Kit.note(_facts(report)))
 	_fill_grid(report["rows"])
@@ -58,9 +56,19 @@ func show_report(report: Dictionary, saved_to: String, top: float) -> void:
 	_column.add_child(Kit.note(_reading(report)))
 	var where := saved_to if not saved_to.is_empty() else "（寫檔失敗，請截圖）"
 	_column.add_child(Kit.note("紀錄檔：%s" % where))
+	# At the lower edge, where the thumb is.
+	_leave(0.0).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var close := Kit.button("關閉")
 	close.pressed.connect(func() -> void: closed.emit())
 	_column.add_child(close)
+	_leave(bottom)
+
+
+func _leave(pixels: float) -> Control:
+	var space := Control.new()
+	space.custom_minimum_size.y = pixels
+	_column.add_child(space)
+	return space
 
 
 ## One sentence for the whole report.
@@ -87,6 +95,9 @@ static func warnings(report: Dictionary) -> PackedStringArray:
 		out.append("標＊的列中途離開過 App，已重新暖機再量。這不是連續五分鐘，發熱的結論不算數，請重做。")
 	elif cut > 0:
 		out.append("標＊的列中途離開過 App，已從頭重量。")
+	if report.get("msaa", Viewport.MSAA_DISABLED) != Viewport.MSAA_DISABLED:
+		var level := Stats.MSAA_NAMES[report["msaa"]]
+		out.append("反鋸齒 MSAA %s 開著。正式遊戲沒有開，這張表的達標與否不能算數。" % level)
 	var hz: float = report["refresh_hz"]
 	if hz > 0.0 and hz <= SLOW_SCREEN_HZ:
 		out.append("螢幕目前只有 %.0f Hz，平均最高就是這個數字，看不出手機還有多少餘力。" % hz)
@@ -115,11 +126,13 @@ static func memory(rows: Array) -> String:
 func _facts(report: Dictionary) -> String:
 	var hz: float = report["refresh_hz"]
 	var screen: Array = report["screen"]
-	var msaa: String = Stats.MSAA_NAMES[report["msaa"]]
+	var msaa := "關（同正式遊戲）"
+	if report["msaa"] != Viewport.MSAA_DISABLED:
+		msaa = Stats.MSAA_NAMES[report["msaa"]]
 	var build := "除錯版（較慢）" if report["debug_build"] else "正式版"
 	return (
 		(
-			"%s　%s　%s\n%d×%d　螢幕 %s Hz　反鋸齒 %s　%s\n"
+			"%s　%s　%s\n%d×%d　螢幕 %s Hz　反鋸齒 MSAA %s　%s\n"
 			% [
 				report["at"],
 				report["device"],

@@ -64,7 +64,6 @@ func _make_tabs(titles: Array[String]) -> void:
 	var column := VBoxContainer.new()
 	add_child(column)
 	var bar := HBoxContainer.new()
-	column.add_child(bar)
 	for i in titles.size():
 		var tab := Kit.button(titles[i], true)
 		tab.pressed.connect(open_tab.bind(i))
@@ -77,6 +76,8 @@ func _make_tabs(titles: Array[String]) -> void:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_scroll.scroll_deadzone = TAP_SLOP
 	column.add_child(_scroll)
+	# Under the page: nearest the thumb, and on the same place however high the page is.
+	column.add_child(bar)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(stack)

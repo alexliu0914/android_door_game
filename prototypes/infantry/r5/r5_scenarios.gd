@@ -268,13 +268,14 @@ func _play_boss(army: Army, what: Do, jump: bool) -> Dictionary:
 		Do.LEAP:
 			return _cue(what, _boss.jump_reach, _boss.jump_radius[0], _boss.jump_airtime[0])
 	var fell := 0
+	var middle := Vector2(_aim_x, _boss.jump_reach if jump else 0.0)
 	if jump:
 		var ratio := _boss.jump_hit_ratio[0]
-		fell = army.real.pick_circle(_aim_x, _boss.jump_reach, _boss.jump_radius[0], ratio)
+		fell = army.real.pick_circle(middle.x, middle.y, _boss.jump_radius[0], ratio)
 	else:
 		fell = army.real.pick_strip(_aim_x, _boss.strip_width[0], _boss.hit_ratio[0])
-	army.bury()
-	var cue := _cue(what, _boss.jump_reach if jump else 0.0, 0.0, 0.0)
+	army.bury(Army.Blow.new(middle, jump))
+	var cue := _cue(what, middle.y, 0.0, 0.0)
 	cue["fell"] = fell
 	return cue
 

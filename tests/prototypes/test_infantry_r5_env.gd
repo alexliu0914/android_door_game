@@ -96,6 +96,38 @@ func test_gates_say_what_the_game_says() -> void:
 		assert_has(texts, TextFormat.signed_count(-10.0))
 
 
+func test_a_gates_lamps_have_its_own_colour() -> void:
+	var lane := _lanes[1]
+	var gate: Object = lane.props._gates[0]
+	for values: Array in [[-20.0, 40.0], [40.0, -20.0]]:
+		lane.show_gate(-17.0, values[0], values[1])
+		var frame := gate.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var posts := frame.material_override as ShaderMaterial
+		for side in 2:
+			var lamp: Color = posts.get_shader_parameter("lamp_" + ["left", "right"][side])
+			assert_eq(lamp.g > lamp.r, values[side] > 0.0, "%s on side %d" % [values[side], side])
+
+
+## Red on red said nothing: the island's boss is red all the time.
+func test_the_islands_boss_glows_brightly_before_an_attack() -> void:
+	var lane := _lanes[1]
+	var act := Base.Warnings.Act
+	var body: ShaderMaterial = lane.props._boss_material
+	lane.show_boss(Vector3.ZERO, lane.boss_pose(act.IDLE))
+	assert_eq((body.get_shader_parameter("shade") as Color).a, 0.0, "his own red at rest")
+	var brightest := 0.0
+	var dullest := 1.0
+	for i in 60:
+		lane.advance(FRAME)
+		lane.show_boss(Vector3.ZERO, lane.boss_pose(act.CHARGE_WARN, 0.2 + i / 80.0))
+		var glow: Color = body.get_shader_parameter("shade")
+		assert_gte(glow.a, 0.45)
+		assert_gt(glow.g, 0.45, "orange or lighter, never red")
+		brightest = maxf(brightest, glow.g * glow.a)
+		dullest = minf(dullest, glow.g * glow.a)
+	assert_gt(brightest, dullest * 2.0, "and it pulses")
+
+
 func test_only_the_active_environment_brings_sky_and_sun() -> void:
 	_lanes[0].set_active(false)
 	assert_null(_lanes[0].world_environment.environment)

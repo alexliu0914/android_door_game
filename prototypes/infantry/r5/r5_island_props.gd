@@ -22,8 +22,13 @@ const HOP := 0.05
 const PHASE_STEP := 0.6180339887
 ## Shadows fall to the left and up the lane, away from the sun.
 const SHADOW_OFFSET := Vector2(-0.16, -0.08)
-## How far the boss's body turns to the warning red; it is red already and must keep its shape.
-const BOSS_BLUSH := 0.3
+## Before an attack the boss glows. The game's turns red, which this one is already, so here he
+## pulses between orange and nearly white: beats a second, and the least and most share of it.
+const BOSS_GLOW := Color(1.0, 0.5, 0.0)
+const BOSS_GLOW_PEAK := Color(1.0, 0.9, 0.5)
+const GLOW_RATE := 4.0
+const GLOW_LEAST := 0.5
+const GLOW_MOST := 0.9
 
 ## Set before setup().
 var assets: Assets
@@ -128,8 +133,10 @@ func _make_boss() -> void:
 
 
 func _tint_boss(urgency: float) -> void:
-	var blush := Color(BossView.EYE_WARN_COLOR, BOSS_BLUSH * urgency)
-	_boss_material.set_shader_parameter("shade", blush)
+	var beat := 0.5 - 0.5 * cos(_clock * TAU * GLOW_RATE)
+	var glow := BOSS_GLOW.lerp(BOSS_GLOW_PEAK, beat)
+	glow.a = lerpf(GLOW_LEAST, GLOW_MOST, beat) * minf(urgency * 8.0, 1.0)
+	_boss_material.set_shader_parameter("shade", glow)
 
 
 func _draw_enemies() -> void:

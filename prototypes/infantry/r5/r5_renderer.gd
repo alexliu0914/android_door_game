@@ -45,6 +45,12 @@ var recoil: float = 0.0:
 			recoil = metres
 			set_param("recoil", metres)
 
+## Height above the ground and turn about the upright axis, by the same index as draw()'s arrays,
+## for the instances from `lifted_from` on: only bodies thrown by a blow have any.
+var lift := PackedFloat32Array()
+var turn := PackedFloat32Array()
+var lifted_from: int = 0
+
 var _bank: Bank
 var _capacity: int = 0
 var _buffer := PackedFloat32Array()
@@ -174,7 +180,10 @@ func draw(
 		var o := i * STRIDE
 		var s := size[i] * model_scale
 		_buffer[o] = s
+		_buffer[o + 2] = 0.0
 		_buffer[o + 5] = s
+		_buffer[o + 7] = 0.0
+		_buffer[o + 8] = 0.0
 		_buffer[o + 10] = s
 		_buffer[o + 3] = x[i]
 		_buffer[o + 11] = z[i]
@@ -187,6 +196,8 @@ func draw(
 			_put_once(o + COLOR_AT, once[i], once_frame[i])
 		else:
 			_buffer[o + COLOR_AT + 2] = 0.0
+	for i in range(lifted_from, mini(count, lift.size())):
+		_lift(i * STRIDE, size[i] * model_scale, lift[i], turn[i])
 	multimesh.buffer = _buffer
 	multimesh.visible_instance_count = count
 
@@ -244,6 +255,16 @@ func stats() -> Dictionary:
 		"texture_bytes": maps,
 		"texture_size": 0 if _bank.base_color == null else _textures()[0].get_width(),
 	}
+
+
+func _lift(at: int, size: float, height: float, angle: float) -> void:
+	var c := cos(angle) * size
+	var s := sin(angle) * size
+	_buffer[at] = c
+	_buffer[at + 2] = s
+	_buffer[at + 7] = height
+	_buffer[at + 8] = -s
+	_buffer[at + 10] = c
 
 
 func _put_once(at: int, id: int, frame: float) -> void:

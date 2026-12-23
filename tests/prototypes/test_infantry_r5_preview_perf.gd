@@ -255,3 +255,19 @@ func test_the_table_tells_memory_and_a_slow_screen() -> void:
 	assert_eq(Table.warnings(report).size(), 1)
 	report["refresh_hz"] = 120.0
 	assert_eq(Table.warnings(report).size(), 0)
+
+
+func test_the_table_states_the_smoothing_it_was_measured_with() -> void:
+	_adopt()
+	var perf := _preview.perf()
+	for level: Array in [[Viewport.MSAA_DISABLED, "MSAA 關（同正式遊戲）"], [Viewport.MSAA_2X, "MSAA 2×"]]:
+		get_viewport().msaa_3d = level[0]
+		perf.start(Cases.Kind.CASES, _preview.stage())
+		await perf.finished
+		var shown := ""
+		for label: Label in _preview.table().find_children("*", "Label", true, false):
+			shown += label.text
+		assert_string_contains(shown, level[1])
+		assert_eq(shown.contains("不能算數"), level[0] != Viewport.MSAA_DISABLED)
+		DirAccess.remove_absolute(perf.saved_to)
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED

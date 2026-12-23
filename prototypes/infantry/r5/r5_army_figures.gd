@@ -19,6 +19,10 @@ const FALL_SECONDS := 0.8
 const FALL_FADE_SECONDS := 0.3
 const FALL_CAPACITY := 300
 const FADE_SECONDS := 0.25
+## form_up(): most rounds of changing places, and how far two ways must cross to count, in metres
+## times spacings.
+const UNTANGLE_TURNS := 20
+const CROSSING := 1e-4
 
 var count: int = 0
 ## By slot: who stands there, how many real soldiers belong to it, and which: MAX_LOAD entries for
@@ -43,6 +47,19 @@ var fall_x := PackedFloat32Array()
 var fall_z := PackedFloat32Array()
 var fall_id := PackedInt32Array()
 var fall_time := PackedFloat32Array()
+## Height above the ground and turn about the upright axis while and after it was thrown.
+var fall_y := PackedFloat32Array()
+var fall_turn := PackedFloat32Array()
+## Seconds until it shrinks away.
+var fall_stay := PackedFloat32Array()
+## A throw (r5_army_blow.gd): the whole way, its height, seconds before it and in the air (0 for
+## one that drops where it stood), and the turn it ends with.
+var fall_way_x := PackedFloat32Array()
+var fall_way_z := PackedFloat32Array()
+var fall_high := PackedFloat32Array()
+var fall_wait := PackedFloat32Array()
+var fall_air := PackedFloat32Array()
+var fall_facing := PackedFloat32Array()
 ## Figures a change of mode no longer needs: they stand still in the squad and shrink away.
 var fade_count: int = 0
 var fade_x := PackedFloat32Array()
@@ -50,6 +67,7 @@ var fade_z := PackedFloat32Array()
 var fade_id := PackedInt32Array()
 var fade_time := PackedFloat32Array()
 
+var _fall_lists: Array = []
 var _free := PackedInt32Array()
 var _next_id: int = 1
 
@@ -60,7 +78,22 @@ func _init() -> void:
 	for array: Variant in [last_x, last_z, age, hit, kick]:
 		array.resize(CAPACITY)
 	members.resize(CAPACITY * MAX_LOAD)
-	for array: Variant in [fall_x, fall_z, fall_id, fall_time]:
+	_fall_lists = [
+		fall_x,
+		fall_z,
+		fall_id,
+		fall_time,
+		fall_y,
+		fall_turn,
+		fall_stay,
+		fall_way_x,
+		fall_way_z,
+		fall_high,
+		fall_wait,
+		fall_air,
+		fall_facing,
+	]
+	for array: Variant in _fall_lists:
 		array.resize(FALL_CAPACITY)
 	for array: Variant in [fade_x, fade_z, fade_id, fade_time]:
 		array.resize(CAPACITY)
@@ -131,6 +164,10 @@ func drop_body(h: int) -> void:
 	fall_z[fall_count] = last_z[h]
 	fall_id[fall_count] = ids[h]
 	fall_time[fall_count] = 0.0
+	fall_y[fall_count] = 0.0
+	fall_turn[fall_count] = 0.0
+	fall_air[fall_count] = 0.0
+	fall_stay[fall_count] = FALL_SECONDS
 	fall_count += 1
 
 
@@ -174,6 +211,48 @@ func close_ranks(left: int) -> void:
 	count = left
 
 
+## After a blow that took whole rows, instead of close_ranks(): everybody forms up anew, each on
+## the nearest place that keeps left men left and front men in front. Lines of neighbours, one for
+## each of so many holes, would send people through each other.
+func form_up(left: int) -> void:
+	var standing := PackedInt32Array()
+	for slot in count:
+		if slot_figure[slot] != NOBODY:
+			standing.append(slot_figure[slot])
+	slot_figure.fill(NOBODY)
+	for slot in left:
+		slot_figure[slot] = standing[slot]
+	count = left
+	for turn in UNTANGLE_TURNS:
+		if not _untangle():
+			break
+
+
+## Two figures whose ways would cross change places. Once there are none left, nobody comes nearer
+## to another than 0.7 of their distance, as long as all set out and arrive together.
+func _untangle() -> bool:
+	var points := Rules.points()
+	var changed := false
+	for a in range(1, count):
+		var h := slot_figure[a]
+		var x := last_x[h]
+		var z := last_z[h]
+		var place := points[a]
+		for b in a:
+			var other := slot_figure[b]
+			var to := points[b]
+			var dx := x - last_x[other]
+			var dz := z - last_z[other]
+			if dx * (place.x - to.x) + dz * (place.y - to.y) < -CROSSING:
+				slot_figure[b] = h
+				h = other
+				x = last_x[h]
+				z = last_z[h]
+				changed = true
+		slot_figure[a] = h
+	return changed
+
+
 ## Puts exactly these figures on the slots, in this order.
 func arrange(handles: PackedInt32Array) -> void:
 	count = handles.size()
@@ -200,10 +279,15 @@ func pack(left: int) -> void:
 ## Ages the fallen and the fading and drops those that are done. The ground moves towards the
 ## camera at ground_speed.
 func tick_leaving(delta: float, ground_speed: float) -> void:
+	var gone_bodies := 0
 	for k in fall_count:
+		if fall_air[k] > 0.0:
+			_fly(k, delta)
 		fall_time[k] += delta
 		fall_z[k] += ground_speed * delta
-	_forget_fallen(_done(fall_time, fall_count, FALL_SECONDS + FALL_FADE_SECONDS))
+		if gone_bodies == k and fall_time[k] >= fall_stay[k] + FALL_FADE_SECONDS:
+			gone_bodies += 1
+	_forget_fallen(gone_bodies)
 	for k in fade_count:
 		fade_time[k] += delta
 	var gone := _done(fade_time, fade_count, FADE_SECONDS)
@@ -218,7 +302,18 @@ func tick_leaving(delta: float, ground_speed: float) -> void:
 
 ## Size of fallen body k: whole while it goes down, then it shrinks away.
 func fall_scale(k: int) -> float:
-	return 1.0 - clampf((fall_time[k] - FALL_SECONDS) / FALL_FADE_SECONDS, 0.0, 1.0)
+	return 1.0 - clampf((fall_time[k] - fall_stay[k]) / FALL_FADE_SECONDS, 0.0, 1.0)
+
+
+## A thrown body goes on along its arc. By shares of the way, so it lands on the same place at
+## every frame rate.
+func _fly(k: int, delta: float) -> void:
+	var before := clampf((fall_time[k] - fall_wait[k]) / fall_air[k], 0.0, 1.0)
+	var now := clampf((fall_time[k] + delta - fall_wait[k]) / fall_air[k], 0.0, 1.0)
+	fall_x[k] += fall_way_x[k] * (now - before)
+	fall_z[k] += fall_way_z[k] * (now - before)
+	fall_y[k] = 4.0 * fall_high[k] * now * (1.0 - now)
+	fall_turn[k] = fall_facing[k] * minf(now * 2.0, 1.0)
 
 
 ## How many at the head of a list, oldest first, have lasted `seconds`.
@@ -233,11 +328,9 @@ static func _done(times: PackedFloat32Array, n: int, seconds: float) -> int:
 func _forget_fallen(gone: int) -> void:
 	if gone == 0:
 		return
-	for k in range(gone, fall_count):
-		fall_x[k - gone] = fall_x[k]
-		fall_z[k - gone] = fall_z[k]
-		fall_id[k - gone] = fall_id[k]
-		fall_time[k - gone] = fall_time[k]
+	for list: Variant in _fall_lists:
+		for k in range(gone, fall_count):
+			list[k - gone] = list[k]
 	fall_count -= gone
 
 

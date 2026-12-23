@@ -45,9 +45,9 @@ func problem(model: Model) -> String:
 	return _problems.get(model, "")
 
 
-## The best model there is, for the start.
+## The model for the start: Lite, which an army on the phone cannot be told from Standard.
 func first_choice() -> Model:
-	for model: Model in [Model.STANDARD, Model.LITE]:
+	for model: Model in [Model.LITE, Model.STANDARD]:
 		if has(model):
 			return model
 	return Model.R2

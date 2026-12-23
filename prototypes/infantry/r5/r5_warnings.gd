@@ -6,7 +6,7 @@ extends Node3D
 
 enum Act { IDLE, WALK, CHARGE_WARN, CHARGE, JUMP_WARN, JUMP, RECOVER }
 
-const FLASH_SECONDS := 0.22
+const FLASH_SECONDS := 0.14
 const FLASH_COLOR := Color(1.0, 0.72, 0.42)
 const FLASH_ALPHA := 0.8
 

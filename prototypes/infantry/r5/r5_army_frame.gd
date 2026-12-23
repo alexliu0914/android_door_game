@@ -34,6 +34,11 @@ var real_x := PackedFloat32Array()
 var real_z := PackedFloat32Array()
 ## Where the squad's middle is drawn.
 var squad_x: float = 0.0
+## Seconds the figures of C2 and C4 still hold their places (they slide with the squad).
+var hold: float = 0.0
+## Seconds until everybody is on his place, while they close up after a blow: all arrive together,
+## so nobody runs into another. 0: each goes at walking speed.
+var march: float = 0.0
 
 ## How far the squad's middle slid this frame.
 var _slide: float = 0.0
@@ -114,6 +119,13 @@ func walk_to_slots(grid: Vector2, inwards: bool, delta: float) -> void:
 	var last_z := f.last_z
 	var ages := f.age
 	var reach := _real.walk_speed() * delta
+	var part := 1.0
+	if hold > 0.0:
+		hold -= delta
+		reach = 0.0
+	elif march > 0.0:
+		part = minf(delta / march, 1.0)
+		march -= delta
 	var middle := squad_x
 	var carried_left := minf(_slide, 0.0)
 	var carried_right := maxf(_slide, 0.0)
@@ -136,13 +148,34 @@ func walk_to_slots(grid: Vector2, inwards: bool, delta: float) -> void:
 			own_x += clampf(to_x - own_x, carried_left, carried_right)
 			var dx := to_x - own_x
 			var dz := to_z - last_z[h]
-			var distance := dx * dx + dz * dz
+			var distance := (dx * dx + dz * dz) * part * part
+			var share := part
 			if distance > reach * reach:
-				var share := reach / sqrt(distance)
+				share *= reach / sqrt(distance)
+			if share < 1.0:
 				to_x = own_x + dx * share
 				to_z = last_z[h] + dz * share
 		x[slot] = to_x
 		z[slot] = to_z
+
+
+## After a blow: stand for `seconds`, then close up. `grid` as in walk_to_slots().
+func halt(seconds: float, grid: Vector2) -> void:
+	var f := _figures
+	var points := Rules.points()
+	var longest := 0.0
+	for slot in f.count:
+		var h := f.slot_figure[slot]
+		var to := points[slot] * grid.x + Vector2(squad_x, grid.y)
+		longest = maxf(longest, to.distance_to(Vector2(f.last_x[h], f.last_z[h])))
+	hold = seconds
+	march = longest / _real.walk_speed()
+
+
+## Forget halt(): the places changed.
+func go() -> void:
+	hold = 0.0
+	march = 0.0
 
 
 ## Everything but the places, and the figures shrinking away behind the standing ones.

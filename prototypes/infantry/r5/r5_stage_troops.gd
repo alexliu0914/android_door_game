@@ -38,8 +38,9 @@ const HIT_EVERY := 0.9
 const DEFEAT_EVERY := 2.2
 ## Before it falls the next one grows in and is seen standing.
 const DEFEAT_AFTER := 0.5
-const FLASH_SECONDS := 0.10
-const FLASH := 0.55
+## The white of a hit is gone before the clip leans furthest back (its third frame).
+const FLASH_SECONDS := 0.07
+const FLASH := 0.5
 ## A figure smaller than this has not really arrived and fires no visible shot.
 const SHOOTS_FROM := 0.4
 ## How far a shot throws a soldier back, in metres. Every man of a small squad and a volley show it
@@ -83,13 +84,15 @@ var _flash := PackedFloat32Array()
 var _phase := PackedFloat32Array()
 var _kick := PackedFloat32Array()
 var _size := PackedFloat32Array()
+var _lift := PackedFloat32Array()
+var _turn := PackedFloat32Array()
 var _once := PackedByteArray()
 var _once_frame := PackedFloat32Array()
 
 
 func setup(models: Models) -> void:
 	_models = models
-	for array: Variant in [_x, _z, _flash, _phase, _kick, _size, _once, _once_frame]:
+	for array: Variant in [_x, _z, _flash, _phase, _kick, _size, _lift, _turn, _once, _once_frame]:
 		array.resize(CAPACITY)
 	_r2 = OldRenderer.new()
 	_r2.name = "R2"
@@ -162,6 +165,9 @@ func draw(army: Army, delta: float) -> void:
 		if not army.real.volley:
 			crowd = smoothstep(SQUAD_FIGURES, CROWD_FIGURES, float(drawn))
 		_r5.recoil = lerpf(RECOIL, RECOIL_IN_CROWD, crowd)
+		_r5.lift = _lift
+		_r5.turn = _turn
+		_r5.lifted_from = drawn - fallen
 		_r5.draw(drawn, _x, _z, _flash, _phase, _kick, _size, _once, _once_frame)
 	else:
 		_draw_r2()
@@ -190,6 +196,14 @@ func fire(army: Army, bullets: Bullets) -> void:
 			at = calm[frame].lerp(kicked[frame], _kick[i])
 			at.z += _r5.recoil_at(at.y, _kick[i])
 		bullets.fire(Vector3(_x[i] + at.x * size, at.y * size, _z[i] + at.z * size))
+
+
+## Share of white so long after a hit; below 0 seconds it is still to come.
+static func flash_after(seconds: float) -> float:
+	if seconds < 0.0 or seconds >= FLASH_SECONDS:
+		return 0.0
+	var left := 1.0 - seconds / FLASH_SECONDS
+	return FLASH * left * left
 
 
 func _runs() -> bool:
@@ -234,7 +248,7 @@ func _fill_standing(army: Army) -> void:
 		_kick[i] = kicks[i]
 		_phase[i] = _phase_for(id)
 		var since := hits[i]
-		_flash[i] = FLASH if since < FLASH_SECONDS else 0.0
+		_flash[i] = flash_after(since)
 		if since < hit_seconds:
 			_once[i] = Renderer.ONCE_HIT
 			_once_frame[i] = since * FPS
@@ -257,7 +271,7 @@ func _replay(ids: PackedInt32Array) -> void:
 			# The next one grows in where the last one lay.
 			_size[i] *= minf(minf(since, every - since) * 8.0 + 0.001, 1.0)
 			since -= DEFEAT_AFTER
-		_flash[i] = FLASH if since >= 0.0 and since < FLASH_SECONDS else 0.0
+		_flash[i] = flash_after(since)
 		_once_frame[i] = maxf(since, 0.0) * FPS
 		_once[i] = Renderer.ONCE_DEFEAT if falls else Renderer.ONCE_HIT
 		if since < 0.0:
@@ -274,7 +288,9 @@ func _fill_fallen(army: Army) -> void:
 		_size[i] = g.fall_scale(k)
 		_kick[i] = 0.0
 		_phase[i] = _phase_for(g.fall_id[k] - _first_id)
-		_flash[i] = FLASH if g.fall_time[k] < FLASH_SECONDS else 0.0
+		_flash[i] = flash_after(g.fall_time[k])
+		_lift[i] = g.fall_y[k]
+		_turn[i] = g.fall_turn[k]
 		_once[i] = Renderer.ONCE_DEFEAT
 		_once_frame[i] = g.fall_time[k] * FPS
 	drawn += fallen
@@ -292,5 +308,9 @@ func _draw_r2() -> void:
 		if falls:
 			var part := minf(_once_frame[i] / FPS / R2_FALL_SECONDS, 1.0)
 			turn = Basis(Vector3.RIGHT, R2_FALL_ANGLE * part * part)
-		var place := Transform3D(turn.scaled(Vector3.ONE * _size[i]), Vector3(_x[i], 0.0, _z[i]))
+		var up := 0.0
+		if i >= drawn - fallen:
+			up = _lift[i]
+			turn = Basis(Vector3.UP, _turn[i]) * turn
+		var place := Transform3D(turn.scaled(Vector3.ONE * _size[i]), Vector3(_x[i], up, _z[i]))
 		_r2.multimesh.set_instance_transform(i, place)

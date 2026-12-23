@@ -12,6 +12,8 @@ const Lane := preload("res://prototypes/infantry/r5/r5_lane_base.gd")
 ## Seconds the boss of "boss_charge" has to walk up before its warning (r5_scenarios.gd).
 const WALK_IN := 1.0
 const GATE_GONE_Z := 1.0
+## Share of his recovery a boss stands still where he struck before he steps back.
+const STANDS_SHARE := 0.1
 ## The busy scene: one round of a charge and a jump, and what stands on the road.
 const ROUND := 7.0
 const CHARGE_AT := 1.0
@@ -148,7 +150,7 @@ func _strike(z: float) -> void:
 		_lane.strike_charge(_aim_x, _size)
 	if jumped:
 		_at = _to
-		_go(Act.RECOVER, _boss.jump_recover[0], _at)
+		_go(Act.RECOVER, _boss.jump_recover[0], _before_army())
 
 
 func _advance_boss(delta: float) -> void:
@@ -173,6 +175,9 @@ func _advance_boss(delta: float) -> void:
 			_at = _from.lerp(_to, part)
 			pose = acts.JUMP
 		Act.RECOVER:
+			# In the game he stands among the soldiers for as long. Here he steps back out of them
+			# meanwhile, so what he struck down is seen and nobody closes up through him.
+			_at = _from.lerp(_to, smoothstep(STANDS_SHARE, 1.0, part))
 			pose = acts.RECOVER
 	_lane.show_boss(_at, _lane.boss_pose(pose, part))
 	if warnings_on and _act == Act.WARN_CHARGE:
@@ -188,7 +193,7 @@ func _next_act() -> void:
 	match _act:
 		Act.CHARGE:
 			_lane.warn_charge(_aim_x, _size, -1.0)
-			_go(Act.RECOVER, _boss.recover[0], _at)
+			_go(Act.RECOVER, _boss.recover[0], _before_army())
 		Act.JUMP:
 			# In a scenario the landing is a cue of its own, with the soldiers it hits.
 			if busy:
@@ -242,6 +247,11 @@ func _passed(before: float, second: float) -> bool:
 
 func _home() -> Vector3:
 	return Vector3(0.0, 0.0, _boss.home_z)
+
+
+## As near to the army as he stands without touching it, at the place of his attack.
+func _before_army() -> Vector3:
+	return Vector3(_at.x, 0.0, _near_z())
 
 
 ## Where the boss starts a charge: its front near_gap before the army.

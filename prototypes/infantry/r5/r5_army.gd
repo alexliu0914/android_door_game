@@ -17,6 +17,7 @@ const Real := preload("res://prototypes/infantry/r5/r5_army_real.gd")
 const Figures := preload("res://prototypes/infantry/r5/r5_army_figures.gd")
 const Links := preload("res://prototypes/infantry/r5/r5_army_links.gd")
 const Frame := preload("res://prototypes/infantry/r5/r5_army_frame.gd")
+const Blow := preload("res://prototypes/infantry/r5/r5_army_blow.gd")
 
 const DT := Real.DT
 const CAPACITY := Rules.CAPACITY
@@ -42,6 +43,9 @@ var real: Real
 var figures: Figures
 
 var _links: Links
+## For how bodies are thrown. Its own numbers, so a throw never changes who falls next.
+var _dice := RandomNumberGenerator.new()
+var _seed: int
 var _mode: Rules.Mode = Rules.Mode.C2
 var _c4_spread: float = Rules.C4_SPREAD
 var _clock: float = 0.0
@@ -54,6 +58,7 @@ var _lost_z := PackedFloat32Array()
 
 
 func _init(rng_seed: int = 1) -> void:
+	_seed = rng_seed
 	real = Real.new(rng_seed)
 	figures = Figures.new()
 	_links = Links.new(figures, real)
@@ -65,6 +70,8 @@ func reset(n: int) -> void:
 	real.clear()
 	figures.clear()
 	_links.clear()
+	_dice.seed = _seed
+	frame.go()
 	target_x = 0.0
 	_clock = 0.0
 	frame.put_squad(0.0)
@@ -87,6 +94,7 @@ func set_mode(new_mode: Rules.Mode) -> void:
 		return
 	var from_places := _mode == Rules.Mode.BASELINE
 	_mode = new_mode
+	frame.go()
 	# Losses since the last frame may have moved soldiers to another index.
 	frame.place_real(_clock / DT)
 	if new_mode == Rules.Mode.BASELINE:
@@ -137,6 +145,8 @@ func figure_of(i: int) -> int:
 ## Soldiers beyond a full field wait in the reserve and take the places of the fallen, as in the
 ## game outside the boss fight.
 func add(n: int) -> void:
+	# The newcomers' places must be free.
+	frame.go()
 	real.add(n)
 	_army_changed(true)
 
@@ -147,7 +157,9 @@ func set_reserve(n: int) -> void:
 
 ## Losses: mark soldiers with one of real.pick_...(), then call bury(). For each the figure that
 ## stands for it goes down as long as fewer figures are due; otherwise it only shows a hit.
-func bury() -> void:
+## With a `blow` the bodies are thrown clear of the boss and the figures left hold still a moment
+## before they close up. BASELINE stays the game's picture: there they close up at once.
+func bury(blow: Blow = null) -> void:
 	var so := real.soldiers
 	var touched := PackedInt32Array()
 	_lost_x.clear()
@@ -168,8 +180,13 @@ func bury() -> void:
 			figures.replace(real.link[i], moved, i)
 	if touched.is_empty():
 		return
-	_let_fall(touched, figures.count - Rules.drawn_count(so.count, _mode))
+	if blow == null:
+		_let_fall(touched, figures.count - Rules.drawn_count(so.count, _mode))
+	else:
+		_strike_down(touched, figures.count - Rules.drawn_count(so.count, _mode), blow)
 	_army_changed(false)
+	if blow != null:
+		frame.halt(Blow.HOLD_SECONDS, Vector2(_spacing, _shift))
 
 
 ## Plays `delta` seconds: whole steps of the game, then the figures.
@@ -291,11 +308,37 @@ func _let_fall(touched: PackedInt32Array, due: int) -> void:
 			if left > 0 and figures.slot_figure[slot] >= 0 and figures.load[slot] == load:
 				_fall(slot)
 				left -= 1
-	var k := 0
-	while left > 0:
-		_fall(_nearest_standing(_lost_x[k], _lost_z[k]))
-		k = (k + 1) % _lost_x.size()
-		left -= 1
+	_let_others_fall(left)
+	_close_up(touched, due, false)
+
+
+## The same for a blow: those nearest to where it struck, or a few whose soldiers live would stand
+## on inside the boss.
+func _strike_down(touched: PackedInt32Array, due: int, blow: Blow) -> void:
+	var nearest: Array[Vector2] = []
+	for slot in touched:
+		var h := figures.slot_figure[slot]
+		var entry := Vector2(blow.depth_of(figures.last_x[h], figures.last_z[h]), slot)
+		if not nearest.has(entry):
+			nearest.append(entry)
+	nearest.sort()
+	var struck := mini(due, nearest.size())
+	for k in struck:
+		_fall(int(nearest[k].y))
+	_let_others_fall(due - struck)
+	_close_up(touched, due, _mode != Rules.Mode.BASELINE)
+	blow.throw(figures, due, frame.squad_x, real.edge(), _dice)
+
+
+func _let_others_fall(left: int) -> void:
+	for k in left:
+		var i := k % _lost_x.size()
+		_fall(_nearest_standing(_lost_x[i], _lost_z[i]))
+
+
+## Shows the hit on those who still stand and fills the holes of `due` fallen: neighbours step in,
+## or, anew, the rows form up from the front.
+func _close_up(touched: PackedInt32Array, due: int, anew: bool) -> void:
 	for slot in touched:
 		if figures.slot_figure[slot] >= 0:
 			figures.hit[figures.slot_figure[slot]] = 0.0
@@ -305,7 +348,10 @@ func _let_fall(touched: PackedInt32Array, due: int) -> void:
 		for slot in figures.count:
 			real.link[figures.member(slot, 0)] = slot
 		return
-	figures.close_ranks(before - due)
+	if anew:
+		figures.form_up(before - due)
+	else:
+		figures.close_ranks(before - due)
 	for slot in range(figures.count, before):
 		_release(slot)
 

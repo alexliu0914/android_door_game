@@ -3,7 +3,7 @@ extends Node3D
 ## and three steel posts. Texts and signs are the game's (GateText).
 
 const SHADER := preload("res://prototypes/infantry/r5/shaders/env_gate.gdshader")
-const BOT_SHADER := preload("res://prototypes/infantry/r5/shaders/env_bot.gdshader")
+const POST_SHADER := preload("res://prototypes/infantry/r5/shaders/env_gate_posts.gdshader")
 const HEIGHT := 2.7
 const POST := 0.14
 const MIDDLE_Y := 1.38
@@ -21,6 +21,7 @@ const BOLD := 1.4
 var labels: Array[Label3D] = []
 
 var _panel := ShaderMaterial.new()
+var _posts := ShaderMaterial.new()
 var _width: float = 4.0
 var _shown: Array = [[INF, INF], [-1, -1]]
 
@@ -28,9 +29,8 @@ var _shown: Array = [[INF, INF], [-1, -1]]
 func setup(posts: Mesh, half_lane: float) -> void:
 	visible = false
 	_width = half_lane - 2.0 * POST
-	var steel := ShaderMaterial.new()
-	steel.shader = BOT_SHADER
-	var frame := _mesh(posts, steel, Vector3.ZERO)
+	_posts.shader = POST_SHADER
+	var frame := _mesh(posts, _posts, Vector3.ZERO)
 	# The posts are modelled for a 9 m lane.
 	frame.scale.x = half_lane / 4.5
 	var font := FontVariation.new()
@@ -58,6 +58,7 @@ func show_row(z: float, values: Array, kinds: Array) -> void:
 		var where := "left" if side == 0 else "right"
 		_panel.set_shader_parameter("tint_" + where, GOOD if good else BAD)
 		_panel.set_shader_parameter("edge_" + where, GOOD_EDGE if good else BAD_EDGE)
+		_posts.set_shader_parameter("lamp_" + where, GOOD_EDGE if good else BAD_EDGE)
 		var text := GateText.value_text(kinds[side], values[side])
 		var letters := minf(LETTERS, _width * WIDEST / (text.length() * GLYPH_ASPECT))
 		labels[side].text = text

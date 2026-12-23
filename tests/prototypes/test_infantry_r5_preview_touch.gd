@@ -91,8 +91,32 @@ func test_the_free_picture_steers_and_the_panels_do_not() -> void:
 	await _swipe(_middle("鏡頭"), Vector2(120, 0))
 	assert_eq(_stage.army.target_x, 0.0, "or off a tab")
 	var size := get_viewport().get_visible_rect().size
-	await _swipe(Vector2(size.x * 0.4, size.y * 0.85), Vector2(120, 0))
-	assert_gt(_stage.army.target_x, 0.5)
+	var bar := _middle("數據").y
+	var above := _preview.menu().get_global_rect().position.y - 60.0
+	for from: Vector2 in [
+		Vector2(size.x * 0.4, size.y * 0.8),
+		Vector2(size.x * 0.45, bar),
+		Vector2(size.x * 0.4, above)
+	]:
+		_stage.army.target_x = 0.0
+		await _swipe(from, Vector2(120, 0))
+		assert_gt(_stage.army.target_x, 0.5, "from %s, with the menu open" % from)
+
+
+func test_the_bar_and_the_tabs_answer_the_thumb() -> void:
+	# Only the left two thirds: the test runner's own window lies over the rest.
+	await _swipe(_middle("鏡頭"), Vector2(3, 6))
+	assert_eq(_preview.menu().current_tab(), 2)
+	await _swipe(_middle("選單"), Vector2(-4, 5))
+	assert_false(_preview.menu().visible, "one tap leaves only the slim bar")
+	await _swipe(_middle("選單"), Vector2(2, -5))
+	assert_true(_preview.menu().visible)
+	assert_eq(_preview.menu().current_tab(), 2, "on the page it was left on")
+	_preview.menu().open_tab(4)
+	await wait_process_frames(3)
+	await _swipe(_middle("Boss 衝撞"), Vector2(0, 4))
+	assert_false(_preview.menu().visible, "the road is free for the boss")
+	assert_true(_stage.is_playing())
 
 
 func test_hidden_panels_let_the_thumb_steer_and_return_on_a_tap() -> void:
