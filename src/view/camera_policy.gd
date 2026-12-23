@@ -3,8 +3,9 @@ extends RefCounted
 ## Which framing a screen gets (P4-A6.1). The closer C4 camera must not cost the player time to
 ## react, and on a short screen it would: looking down more steeply, it sees less road below the
 ## HUD. So the candidates are tried from the closest look to the shipped one, each against the
-## same limits for every army size, and the first that keeps them all is taken. The choice belongs to the screen, never to the head count: while an army grows
-## the pitch stands still and only the distance follows it.
+## same limits for every army size, and the first that keeps them all is taken. The choice belongs
+## to the screen, never to the head count: while an army grows the pitch stands still and only the
+## distance follows it.
 
 enum Kind { C4, C4_FLAT, PULLED, SHIPPED }
 ## What a framing can fail at.
@@ -60,8 +61,9 @@ func plain(degrees: float) -> Array[CameraFraming.Plan]:
 	return out
 
 
-## Metres from which an army of n must be able to read a gate row: road_ahead and at most MAX_REACTION_LOSS less than shipped, but where the shipped
-## camera cannot do road_ahead itself, as much as it does.
+## Metres from which an army of n must be able to read a gate row: road_ahead and at most
+## MAX_REACTION_LOSS less than shipped, but where the shipped camera cannot do road_ahead itself,
+## as much as it does.
 func required_road(n: int) -> float:
 	var usual := _framing.readable_road(shipped(n))
 	var ahead := _framing.scene.road_ahead
