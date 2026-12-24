@@ -20,7 +20,7 @@
 | `appendix/` 其餘 | 隨機模式的基準統計、候選方案、消融與 seed 168410597 |
 | `levels/original/` | c1～c5 的配置、路線、回放（A、B 使用） |
 | `levels/redesign/` | n1～n5 的配置，與 100%、75% 手速的回放（C 使用） |
-| `data/parameters.json` | 每個條件的規則、seed、擾動參數、版本 |
+| `data/parameters.json` | 每個條件的規則、seed、版本（擾動的大小見 `bots.md` 第四節） |
 | `data/abc_runs.json`、`ablation_runs.json` | 每一局的結果 |
 | `data/quality_output.txt`、`ablation_output.txt` | 容錯與單項測試的原始輸出 |
 | `data/tuning_output.txt` | 調整關卡時的掃描結果 |
@@ -59,7 +59,10 @@ export GODOT_BIN=<Godot 4.8-stable 執行檔>
 | 一關的容錯報告 | `python3 lab/quality.py lab/levels/n2.json` | 3 分鐘 |
 | 牆、滿階武器桶的單項測試 | `python3 lab/ablate.py` | 4 分鐘 |
 | 牆造成的損失 | `"$GODOT_BIN" --headless --path . --script res://lab/ram_cli.gd -- lab/levels/n2.json` | 30 秒 |
+| 調整關卡時的掃描 | `python3 lab/scale.py n3 1,1.5,2,3`、`python3 lab/tune6.py 2`（或 `4`、`5`） | 每關 1～2 分鐘 |
 | 俯視圖 | `python3 lab/level_maps.py lab/levels 圖.png n` | 數秒 |
+
+掃描當時第 2～4 關是還沒放大耐久的版本。要重現 `tuning_output.txt`，先把 `lab/make_c.py` 的 `HARDER` 清空並執行一次，否則會再乘一次倍率。
 
 隨機模式（在另一個 `a4780ea` 副本套用 `patches/random_mode_lab.patch`，另需 pandas、tabulate）：
 
@@ -79,7 +82,7 @@ export GODOT_BIN=<Godot 4.8-stable 執行檔>
 
 - 隨機模式：基準是 500 個 seed（101～600）× 3 種 bot；候選方案用 101～300 初篩，F1 再用另一批 601～800 驗證。方案之間用相同的 seed 比較。
   表中是勝率、平均與百分位數，**沒有計算信賴區間或做檢定**。200 局的勝率本身約有 ±5～7 個百分點的抽樣誤差（二項分布粗估），小於這個幅度的差距不要當成差異。
-- 固定關卡：關卡固定、bot 固定，結果就固定，所以每種策略只有一局，不做統計檢定。只有一般玩家（20 seed）、隨機路線（40 條）與擾動（5 seed）有重複，樣本小，只看方向。
+- 固定關卡：關卡固定、bot 固定，結果就固定，所以每種策略只有一局，不做統計檢定。只有一般玩家（20 seed）、隨機路線（40 條）與擾動（10 seed）有重複，樣本小，只看方向。
 
 ## 沒有放進 repo 的資料
 
