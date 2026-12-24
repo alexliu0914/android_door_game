@@ -1,6 +1,6 @@
 # P4-C 前置研究
 
-固定關卡（Campaign）開工前的研究資料。決策在 `docs/DECISIONS.md` D36～D43，規格在 `docs/CAMPAIGN_SPEC.md`。
+固定關卡（Campaign）開工前的研究資料。決策在 `docs/DECISIONS.md` D36～D48，規格在 `docs/CAMPAIGN_SPEC.md`。
 這個資料夾有 `.gdignore`，Godot 不會匯入，也不會進 APK。
 
 ## 文件
@@ -8,6 +8,8 @@
 | 檔案 | 內容 |
 | --- | --- |
 | [`experiments.md`](experiments.md) | **先看這份。** A／B／C 對照實驗、重新設計的五關、容錯、滿階武器桶，以及被推翻的舊結論 |
+| [`threshold_baseline.md`](threshold_baseline.md) | 定案的容錯門檻（D47）對照目前的研究原型，新量測 |
+| [`p4c0_plan.md`](p4c0_plan.md) | P4-C0 B+ 牌子的正式技術實作計畫（待核准） |
 | [`p4c0_proposal.md`](p4c0_proposal.md) | P4-C0 獎勵桶資訊顯示：視覺提案與可行性 |
 | [`view_distance.md`](view_distance.md) | 物件提前顯示的距離：容量、效能與可讀性 |
 | [`report_p4a6_1_5.md`](report_p4a6_1_5.md) | P4-A6.1.5 完整研究報告（保留原文，修正見 `experiments.md` 第 6 節） |
@@ -24,10 +26,11 @@
 | `data/abc_runs.json`、`ablation_runs.json` | 每一局的結果 |
 | `data/quality_output.txt`、`ablation_output.txt` | 容錯與單項測試的原始輸出 |
 | `data/tuning_output.txt` | 調整關卡時的掃描結果 |
+| `data/threshold_baseline.json`、`scripts/thresholds.py` | 定案門檻的新量測與腳本 |
 | `data/raw_manifest.csv` | 沒有放進 repo 的大型資料清單 |
 | `charts/` | 統計圖與兩版五關的俯視圖 |
-| `p4c0/`、`view_distance/` | 對應兩份研究的圖、量測表與腳本 |
-| `patches/` | 四個可套用的原型：隨機模式、固定關卡第 1 與第 2 版、P4-C0 |
+| `p4c0/`、`p4c0_bplus/`、`view_distance/` | 對應研究的圖、量測表與腳本 |
+| `patches/` | 五個可套用的原型：隨機模式、固定關卡第 1 與第 2 版、P4-C0 最初的 B、B+（接在 B 之後） |
 
 ## 版本
 
