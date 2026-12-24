@@ -984,7 +984,7 @@ Boss 戰（`boss_active`）以前的陣亡補位完全不變（4.9：就地替�
 **Debug**：`SimInput.army_field`、`army_reserve`（預設 −1，不作用）：該步把軍團設成指定的場上與預備隊人數（基本兵，`ArmyOps.debug_set`，
 由 `LevelDirector.run` 處理；同時把補兵等待、累積量、緊急增援與「正常補兵已停止」清回初值，一場 Boss 戰可以連續測幾種情境），供 Debug Menu 的 Boss 戰測試情境使用。正常遊玩不會送出這兩個值，所以不影響亂數、確定性與 release 行為。
 
-### 4.19 規劃中：固定關卡（P4-C，D36～D43）
+### 4.19 規劃中：固定關卡（P4-C，D36～D48）
 
 還沒有實作。資料格式、木桶角色、勝利判定順序、容量檢查與回放規格在 [`CAMPAIGN_SPEC.md`](CAMPAIGN_SPEC.md)；
 P4-C1 開工時，先把實際的資料結構寫進本節，再寫程式。不可改變的前提：隨機模式的每一步與狀態雜湊都不變（`tests/debug/test_random_mode_golden.gd`）。

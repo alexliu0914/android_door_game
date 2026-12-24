@@ -20,7 +20,7 @@ Battle Evolution（戰力進化）是一款個人自用的 Android 直式離線�
 5. `docs/TEST_PLAN.md`：測試與驗收方式。
 6. `docs/DECISIONS.md`：已定案的決策，不要重新爭論。
 
-P4-C（固定關卡）另讀 `docs/CAMPAIGN_SPEC.md`（D36～D43；研究資料在 `docs/research/p4c/`）。
+P4-C（固定關卡）另讀 `docs/CAMPAIGN_SPEC.md`（D36～D48；研究資料在 `docs/research/p4c/`）。
 P2.5 起另讀 `docs/REFERENCE_GAMEPLAY.md`（四支參考影片的分析）。D22（救援桶）與 D23（P3 手感重構）更新成長主軸；P2.5 的主體已併入 P3，
 `docs/prompts/P2_5_KICKOFF.md` 只在決定另做救援短關時才當開工指令（對照見 `ROADMAP.md` 的 P2.5 節）。P1、P2 驗收紀錄仍描述當時版本。
 

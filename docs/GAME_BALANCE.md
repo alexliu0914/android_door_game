@@ -260,7 +260,7 @@ P3 的簡化版巨型重裝怪（`data/bosses.json` 的 `brute`）只有兩個�
 2. 執行 `tools/validate_data.sh`。
 3. 執行 `tools/playtest.sh --level <id> --seeds 50`，看 bot 的勝率、通關時間、Boss 前戰力分布（P5 起可用）。
 4. 目標區間：`平庸 bot` 勝率 30～50%，`貪心 bot` 勝率 70～90%。差距代表選擇有意義。
-   **只適用隨機模式**（D42）。固定關卡的驗收看有沒有可行路線與容錯（D43，`CAMPAIGN_SPEC.md`），不看勝率。
+   **只適用隨機模式**（D42）。固定關卡的驗收看有沒有可行路線與容錯（D43、D47，`CAMPAIGN_SPEC.md`），不看勝率。
 5. 手機上實際玩一輪，手感優先於 bot 數字。
 6. 以 `data(balance): ...` 提交，訊息寫明改了什麼、依據是什麼。
 
