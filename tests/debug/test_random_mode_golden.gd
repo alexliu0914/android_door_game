@@ -11,6 +11,13 @@ func before_all() -> void:
 	_golden = RandomModeGolden.load_golden()
 
 
+func test_room_and_distances_are_as_recorded() -> void:
+	var limits := RandomModeGolden.limits(_registry)
+	assert_eq(limits.size(), (_golden["limits"] as Dictionary).size())
+	for key: String in limits:
+		assert_almost_eq(float(limits[key]), float(_golden["limits"][key]), 1e-6, key)
+
+
 func test_every_opening_is_as_recorded() -> void:
 	var openings: Dictionary = _golden["openings"]
 	assert_eq(openings.size(), RandomModeGolden.OPENING_SEEDS)

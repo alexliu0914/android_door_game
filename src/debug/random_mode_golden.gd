@@ -2,8 +2,8 @@ class_name RandomModeGolden
 extends RefCounted
 ## Fingerprint of the random mode as it plays today (D36): the opening of many seeds and a few whole
 ## bot games. Hand-made levels (P4-C) will share the battle systems, and nothing they add may change
-## one step of it. Like GoldenScenarios, tools/update_golden.sh rewrites the file, and only after
-## the change is understood and meant.
+## one step of it. tools/update_golden.sh leaves the file alone unless --random-mode is given, which
+## takes a decision to change the random mode itself.
 
 const PATH := "res://tests/golden/random_mode.json"
 const LEVEL := "level_1"
@@ -17,6 +17,19 @@ const GAMES: Array[Array] = [
 const LIMIT_SECONDS := 120.0
 
 
+## What decides when a barrel or gate row has to wait for room, which no recorded game happens to
+## reach: 32 barrels are on the road in hardly any run, but they can be.
+static func limits(registry: DataRegistry) -> Dictionary:
+	return {
+		"barrels": CrateStore.CAPACITY,
+		"gates": GateStore.CAPACITY,
+		"spikes": HazardStore.CAPACITY,
+		"enemies": EnemyStore.CAPACITY,
+		"spawn_z": registry.battle.spawn_z,
+		"despawn_z": registry.battle.despawn_z,
+	}
+
+
 static func run_all(registry: DataRegistry) -> Dictionary:
 	var openings := {}
 	for run_seed in range(1, OPENING_SEEDS + 1):
@@ -24,7 +37,7 @@ static func run_all(registry: DataRegistry) -> Dictionary:
 	var games := {}
 	for game: Array in GAMES:
 		games["%s %d" % game] = play(registry, game[0], game[1])
-	return {"openings": openings, "games": games}
+	return {"limits": limits(registry), "openings": openings, "games": games}
 
 
 ## State of a run nobody steers after OPENING_STEPS, and its whole schedule.
