@@ -66,6 +66,10 @@ class Scene:
 	var boss_half_width: float
 	## How far behind the front line a warned circle reaches (a jump's landing).
 	var warned_rear: float
+	## Where the last enemy of a wave appears, and how fast enemies come closer while the squad runs.
+	var enemy_spawn_z: float
+	var enemy_speed: float
+	var enemy_height: float = BattleView.ENEMY_HEIGHT
 	var boss_height: float = BossView.HEIGHT * (1.0 + BossView.HEAD_SIZE.y)
 	var gate_height: float = GateSlot.HEIGHT
 
@@ -82,6 +86,9 @@ class Scene:
 		var gap := 0.0
 		for level in registry.levels:
 			gap = maxf(gap, level.encounters.gap_max)
+			var enemy := registry.enemies[level.wave_enemy]
+			out.enemy_speed = maxf(out.enemy_speed, enemy.speed + battle.scroll_speed)
+		out.enemy_spawn_z = battle.spawn_z - battle.spawn_depth
 		out.road_ahead = unit.attack_range + gap * battle.scroll_speed
 		out.boss_near_z = -INF
 		for boss in registry.bosses:
@@ -199,17 +206,19 @@ func wall_x() -> float:
 	return scene.lane_width * 0.5 - scene.soldier_radius
 
 
-## Metres ahead from which a gate row stands in full below the HUD, at most where rows appear.
-## `jolt` moves the camera up by so many metres (a shake).
-func readable_road(plan: Plan, jolt: float = 0.0) -> float:
+## Metres ahead, at most `furthest`, from which something `tall` stands in full below the HUD;
+## unless told otherwise a gate row, seen at most from where rows appear. `jolt` moves the camera up
+## by so many metres (a shake).
+func readable_road(
+	plan: Plan, jolt: float = 0.0, tall: float = scene.gate_height, furthest: float = -scene.spawn_z
+) -> float:
 	var top := top_edge()
 	var gained := sin(plan.angle) - top * cos(plan.angle)
 	# The horizon itself lies below the HUD: everything that far is in sight.
 	if gained <= 0.0:
-		return -scene.spawn_z
-	var tall := scene.gate_height
+		return furthest
 	var spare := top * (plan.distance - tall * sin(plan.angle)) - tall * cos(plan.angle)
-	return clampf((spare + plan.drop + jolt) / gained, 0.0, -scene.spawn_z)
+	return clampf((spare + plan.drop + jolt) / gained, 0.0, furthest)
 
 
 ## Pixels between the HUD and the top of the boss's head, standing anywhere from home to its

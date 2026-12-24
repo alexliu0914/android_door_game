@@ -1150,7 +1150,7 @@ C4 38° → 同構圖 32° → 32° 再沿視線後拉（只有需要的人數�
 門排至少 25 m 前可讀、比原相機最多少 0.3 秒、原相機本來就不到 25 m 時不得更差；Boss 頭部不比原相機多被 HUD 遮住（站立時含鏡頭震動，以及從原位起跳的最高點）；
 預警範圍（含跳躍圈後緣）入鏡；貼牆軍團與最後一排不被切掉。輸入是 viewport、安全區與 `BattleHud.covered_height()`，
 只在這些改變時重選。人數只影響距離，平滑移動；俯角不變。震動時，會把軍團或車道推出畫面的部分被擋下。
-各螢幕的選擇用 `src/debug/camera_report_cli.gd` 列表。
+各螢幕的選擇用 `src/debug/camera_report_cli.gd` 列表。普通敵人的可見距離不是選擇條件，由 `tests/view/test_enemy_visibility.gd` 保證比原相機最多少 0.3 秒。
 
 **畫質（`GameSettings.quality`）。** 高畫質：Standard 模型、MSAA 2×（預設）；效能模式：Lite 模型、MSAA 關。只由玩家在設定頁切換。
 與其他設定一樣目前只存在記憶體（P6 才有存檔）。

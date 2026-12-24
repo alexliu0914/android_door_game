@@ -29,6 +29,8 @@ const EXPLOSION_SHAKE := 0.4
 ## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
 ## the army.
 const BIG_GAIN_SOLDIERS := 20.0
+## An enemy is drawn as a capsule this tall.
+const ENEMY_HEIGHT := 1.2
 
 ## Microseconds the last render() spent on the army.
 var army_usec: int = 0
@@ -61,7 +63,7 @@ var _squad_rear: float = 0.0
 
 func _ready() -> void:
 	_enemies = _add_renderer(
-		_capsule(0.35, 1.2), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
+		_capsule(0.35, ENEMY_HEIGHT), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
 	)
 	# Low, under the enemies' heads and the boss, and thinned and translucent past
 	# BULLETS_SHOWN, so a big volley does not hide what it is shooting at (D24).
