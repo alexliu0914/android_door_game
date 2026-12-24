@@ -1,0 +1,40 @@
+第2關 現況（牆 80k，擊殺 90） | lowest+○78/47s count+○78/45s weapon+○104/39s skilled+○103/39s planner×4/75s | J 13 | 障礙損失 0
+第2關 沒有牆 | lowest+○113/42s count+○113/42s weapon+○133/38s skilled+○127/38s planner×57/57s | J 16 | 障礙損失 0
+第2關 牆 40k | lowest+○87/44s count+○87/44s weapon+○103/39s skilled+○95/40s planner×3/74s | J 14 | 障礙損失 0
+第2關 目標改抵達 | lowest+○91/40s count+○87/40s weapon+○100/40s skilled+○137/40s planner○70/40s | J 20 | 障礙損失 0
+第2關 牆改為撞到就倒 | lowest+×0/34s count+×0/34s weapon+×0/34s skilled+×0/34s planner×0/34s | J 4 | 障礙損失 135
+第1關 現況（4 個武器桶） | lowest+×106/43s count+×106/43s weapon+×1/12s skilled+○128/41s planner○131/41s | J 15 | 障礙損失 0
+第1關 第 4 個改成 +14 人 | lowest+×106/43s count+×106/43s weapon+×1/12s skilled+○142/41s planner○140/41s | J 11 | 障礙損失 0
+第5關 現況（4 個武器桶） | lowest+○327/59s count+○329/59s weapon+○230/60s skilled+○295/59s planner○279/52s | J 5 | 障礙損失 0
+第5關 第 4 個改成攻速 | lowest+○327/59s count+○329/59s weapon+○319/59s skilled+○326/59s planner○279/52s | J 0 | 障礙損失 0
+n1 原加成 ○133/42s nothing ○128/42s J18 count ○143/42s J18 burst ○128/41s J18 attack ○128/41s J18
+n2 原加成 ○125/38s nothing ○125/38s J16 count ○141/38s J15 burst ○256/36s J16 attack ○133/38s J15
+n3 原加成 ○315/57s nothing ○314/57s J10 count ○332/57s J10 burst ○316/57s J10 attack ○388/55s J10
+n4 原加成 ○141/39s nothing ○141/40s J10 count ○155/40s J10 burst ○141/39s J10 attack ○141/40s J10
+n5 原加成 ○369/59s nothing ○395/52s J5 count ○395/52s J5 burst ○395/52s J5 attack ○395/52s J5
+
+ram: lowest+1  撞開 2 個，牆前 137 人，損失 30 人，擊殺 90，過關
+ram: count+1  撞開 2 個，牆前 137 人，損失 30 人，擊殺 90，過關
+ram: weapon+1  撞開 2 個，牆前 137 人，損失 25 人，擊殺 90，過關
+ram: skilled+1  撞開 2 個，牆前 135 人，損失 22 人，擊殺 90，過關
+ram: planner1  撞開 2 個，牆前 112 人，損失 30 人，擊殺 59，失敗
+ram: casual0  撞開 1 個，牆前 224 人，損失 22 人，擊殺 90，過關
+ram: casual1  撞開 1 個，牆前 137 人，損失 7 人，擊殺 90，過關
+ram: casual2  撞開 2 個，牆前 159 人，損失 26 人，擊殺 90，過關
+ram: casual3  撞開 2 個，牆前 167 人，損失 27 人，擊殺 90，過關
+ram: casual4  撞開 1 個，牆前 28 人，損失 5 人，擊殺 32，失敗
+ram: casual5  撞開 2 個，牆前 82 人，損失 23 人，擊殺 45，失敗
+ram: casual6  撞開 2 個，牆前 124 人，損失 23 人，擊殺 90，過關
+ram: casual7  撞開 2 個，牆前 167 人，損失 22 人，擊殺 90，過關
+ram: casual8  撞開 2 個，牆前 77 人，損失 20 人，擊殺 51，失敗
+ram: casual9  撞開 2 個，牆前 109 人，損失 22 人，擊殺 90，過關
+ram: casual10  撞開 2 個，牆前 114 人，損失 25 人，擊殺 90，過關
+ram: casual11  撞開 1 個，牆前 222 人，損失 4 人，擊殺 90，過關
+ram: casual12  撞開 2 個，牆前 65 人，損失 16 人，擊殺 75，失敗
+ram: casual13  撞開 2 個，牆前 137 人，損失 34 人，擊殺 86，失敗
+ram: casual14  撞開 2 個，牆前 87 人，損失 18 人，擊殺 87，失敗
+ram: casual15  撞開 2 個，牆前 114 人，損失 20 人，擊殺 90，過關
+ram: casual16  撞開 2 個，牆前 89 人，損失 25 人，擊殺 57，失敗
+ram: casual17  撞開 1 個，牆前 216 人，損失 21 人，擊殺 90，過關
+ram: casual18  撞開 2 個，牆前 137 人，損失 34 人，擊殺 90，過關
+ram: casual19  撞開 2 個，牆前 231 人，損失 29 人，擊殺 91，過關

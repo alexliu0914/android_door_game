@@ -1,0 +1,287 @@
+{
+ "id": "n4",
+ "version": 2,
+ "name": "第四關：刺與人海",
+ "length": 205,
+ "goal": {
+  "type": "kill",
+  "kills": 185
+ },
+ "start": {
+  "soldiers": 3
+ },
+ "rows": [
+  {
+   "at": 18,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 50,
+     "reward": "count",
+     "amount": 2
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 50,
+     "reward": "count",
+     "amount": 2,
+     "key": true
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 150,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 30,
+   "spikes": {
+    "x": [
+     -4.5,
+     -1.4
+    ],
+    "period": 0.0
+   }
+  },
+  {
+   "at": 38,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 260,
+     "reward": "weapon",
+     "amount": 0.5
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 120,
+     "reward": "count",
+     "amount": 3
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 180,
+     "reward": "count",
+     "amount": 6,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 52,
+   "enemies": {
+    "n": 18,
+    "x": [
+     -0.5,
+     3.6
+    ],
+    "depth": 6,
+    "hp": 130
+   }
+  },
+  {
+   "at": 60,
+   "spikes": {
+    "x": [
+     0.8,
+     4.5
+    ],
+    "period": 0.0
+   }
+  },
+  {
+   "at": 68,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 1400.0,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 450.0,
+     "reward": "count",
+     "amount": 5
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 750.0,
+     "reward": "count",
+     "amount": 8
+    }
+   ]
+  },
+  {
+   "at": 84,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "unit",
+     "start": 10,
+     "unit": 1,
+     "seal": 5000
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 10
+    }
+   ]
+  },
+  {
+   "at": 98,
+   "enemies": {
+    "n": 50,
+    "x": [
+     -3.6,
+     0.5
+    ],
+    "depth": 6,
+    "hp": 170
+   }
+  },
+  {
+   "at": 106,
+   "spikes": {
+    "x": [
+     -4.5,
+     -0.4
+    ],
+    "period": 2.0
+   }
+  },
+  {
+   "at": 116,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 7500.0,
+     "reward": "count",
+     "amount": 30,
+     "key": true
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 2200.0,
+     "reward": "count",
+     "amount": 12
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 3900.0,
+     "reward": "atk",
+     "amount": 0.5
+    }
+   ]
+  },
+  {
+   "at": 126,
+   "spikes": {
+    "x": [
+     1.4,
+     4.5
+    ],
+    "period": 0.0
+   }
+  },
+  {
+   "at": 138,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": -25,
+     "top": 70,
+     "steps": 39,
+     "damage": 20000
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 15
+    }
+   ]
+  },
+  {
+   "at": 152,
+   "enemies": {
+    "n": 80,
+    "x": [
+     -3.6,
+     3.6
+    ],
+    "depth": 8,
+    "hp": 420
+   }
+  },
+  {
+   "at": 162,
+   "spikes": {
+    "x": [
+     -1.6,
+     1.6
+    ],
+    "period": 2.0
+   }
+  },
+  {
+   "at": 174,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 21000.0,
+     "reward": "count",
+     "amount": 40
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 6000.0,
+     "reward": "count",
+     "amount": 15
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 14000.0,
+     "reward": "spd",
+     "amount": 0.5
+    }
+   ]
+  },
+  {
+   "at": 196,
+   "enemies": {
+    "n": 130,
+    "x": [
+     -3.6,
+     3.6
+    ],
+    "depth": 14,
+    "hp": 900
+   }
+  }
+ ]
+}

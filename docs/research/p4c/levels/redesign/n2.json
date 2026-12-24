@@ -1,0 +1,259 @@
+{
+ "id": "n2",
+ "version": 3,
+ "name": "第二關：打開那面牆",
+ "length": 200,
+ "goal": {
+  "type": "kill",
+  "kills": 90
+ },
+ "start": {
+  "soldiers": 3
+ },
+ "rows": [
+  {
+   "at": 18,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 40,
+     "reward": "count",
+     "amount": 2
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 40,
+     "reward": "count",
+     "amount": 2
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 200,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 34,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 90,
+     "reward": "count",
+     "amount": 3
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 90,
+     "reward": "spd",
+     "amount": 0.5
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 360,
+     "reward": "count",
+     "amount": 10,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 52,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 1200.0,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 280.0,
+     "reward": "count",
+     "amount": 4
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 380.0,
+     "reward": "count",
+     "amount": 5
+    }
+   ]
+  },
+  {
+   "at": 66,
+   "enemies": {
+    "n": 14,
+    "x": [
+     -3,
+     3
+    ],
+    "depth": 6,
+    "hp": 130
+   }
+  },
+  {
+   "at": 80,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 810.0,
+     "reward": "count",
+     "amount": 8
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 810.0,
+     "reward": "count",
+     "amount": 8
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 5200.0,
+     "reward": "count",
+     "amount": 40,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 98,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": 10
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": -15,
+     "top": 40,
+     "steps": 40,
+     "damage": 6000
+    }
+   ]
+  },
+  {
+   "at": 114,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 2800.0,
+     "reward": "atk",
+     "amount": 0.5
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 9400.0,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 2800.0,
+     "reward": "count",
+     "amount": 15
+    }
+   ]
+  },
+  {
+   "at": 130,
+   "enemies": {
+    "n": 36,
+    "x": [
+     -3.5,
+     3.5
+    ],
+    "depth": 8,
+    "hp": 380
+   }
+  },
+  {
+   "at": 146,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 6900.0,
+     "reward": "count",
+     "amount": 25
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 3100.0,
+     "reward": "count",
+     "amount": 12
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 30000.0,
+     "reward": "count",
+     "amount": 80,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 168,
+   "barrels": [
+    {
+     "x": -3.0,
+     "w": 2.85,
+     "hp": 80000,
+     "reward": "none",
+     "amount": 0.5
+    },
+    {
+     "x": 0,
+     "w": 2.85,
+     "hp": 80000,
+     "reward": "none",
+     "amount": 0.5
+    },
+    {
+     "x": 3.0,
+     "w": 2.85,
+     "hp": 80000,
+     "reward": "none",
+     "amount": 0.5
+    }
+   ]
+  },
+  {
+   "at": 180,
+   "enemies": {
+    "n": 110,
+    "x": [
+     -4,
+     4
+    ],
+    "depth": 8,
+    "hp": 1700
+   }
+  }
+ ]
+}
