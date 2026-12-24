@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless entry point for tools/update_golden.sh and tools/check_determinism.sh.
 ##
-##   -- --write    run every scenario and write tests/golden/p1.json
+##   -- --write    run every scenario and write tests/golden/p1.json and random_mode.json
 ##   -- --verify   run every scenario, print one line each, exit 1 if any hash differs from
 ##                 the golden file
 
@@ -33,14 +33,27 @@ func _write(registry: DataRegistry) -> int:
 		),
 		"scenarios": results,
 	}
-	var file := FileAccess.open(GoldenScenarios.GOLDEN_PATH, FileAccess.WRITE)
-	if file == null:
-		printerr("cannot write ", GoldenScenarios.GOLDEN_PATH)
+	var random_mode := RandomModeGolden.run_all(registry)
+	random_mode["note"] = doc["note"]
+	if (
+		not _store(GoldenScenarios.GOLDEN_PATH, doc)
+		or not _store(RandomModeGolden.PATH, random_mode)
+	):
 		return 1
-	file.store_string(JSON.stringify(doc, "\t", false) + "\n")
 	for scenario: String in results:
 		print("golden: wrote %s %s" % [scenario, results[scenario]["hash"]])
+	for game: String in random_mode["games"]:
+		print("golden: wrote random mode, %s %s" % [game, random_mode["games"][game]["hash"]])
 	return 0
+
+
+static func _store(path: String, doc: Dictionary) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("cannot write ", path)
+		return false
+	file.store_string(JSON.stringify(doc, "\t", false) + "\n")
+	return true
 
 
 func _verify(registry: DataRegistry) -> int:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rewrites tests/golden/p1.json from the current code and data (TEST_PLAN.md 3.3).
+# Rewrites tests/golden/p1.json and tests/golden/random_mode.json from the current code and data (TEST_PLAN.md 3.3).
 # Only run this after understanding why a hash changed, and say which behaviour changed in
 # the commit message. The baseline is defined on Linux x86_64 (ARCHITECTURE.md 4.8).
 set -euo pipefail
