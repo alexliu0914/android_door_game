@@ -1,0 +1,4090 @@
+diff --git a/lab/batch.py b/lab/batch.py
+new file mode 100644
+index 0000000..7dc3ec8
+--- /dev/null
++++ b/lab/batch.py
+@@ -0,0 +1,46 @@
++#!/usr/bin/env python3
++"""Plays variants x bots x seeds in parallel Godot processes; one gzip'd JSON-lines file per
++variant and bot. Usage: batch.py --out DIR --seeds 101-600 --bots a,b,c --variants base,A125 [--jobs 4]
++A variant is lab/variants/<name>.json ("base" is the unchanged game). Finished files are skipped."""
++import argparse, gzip, json, os, subprocess, sys, time
++from concurrent.futures import ThreadPoolExecutor
++LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++GODOT = os.environ.get("GODOT_BIN", os.path.expanduser("~/.cache/battle-evolution/godot/4.8-stable/godot"))
++ap = argparse.ArgumentParser()
++for k, d in (("out", None), ("seeds", None), ("bots", "greedy,mediocre,skilled"), ("variants", "base"), ("jobs", "4"), ("chunk", "8")):
++    ap.add_argument("--" + k, default=d, required=d is None)
++a = ap.parse_args()
++lo, hi = (int(x) for x in a.seeds.split("-"))
++os.makedirs(a.out, exist_ok=True)
++def run(job):
++    variant, bot, first, n = job
++    # The release build of the same Godot version is about a fifth faster and gives the same hashes.
++    fast = LAB + "/game.x86_64"
++    how = [fast, "--headless", "--"] if os.path.exists(fast) else [GODOT, "--headless", "--path", LAB, "--script", "res://src/debug/playtest_cli.gd", "--"]
++    cmd = how + [
++           "--level=level_1", f"--first-seed={first}", f"--seeds={n}", f"--bots={bot}"]
++    if variant != "base":
++        cmd.append(f"--variant={LAB}/lab/variants/{variant}.json")
++    p = subprocess.run(cmd, capture_output=True, text=True, cwd=LAB)
++    lines = [l[10:] for l in p.stdout.splitlines() if l.startswith("playtest: ")]
++    if len(lines) != n or "SCRIPT ERROR" in p.stderr:
++        raise RuntimeError(f"{job}: {len(lines)} runs\n" + p.stderr[-1500:])
++    return job, lines
++jobs, parts = [], {}
++for v in a.variants.split(","):
++    for b in a.bots.split(","):
++        path = f"{a.out}/{v}.{b}.{lo}-{hi}.jsonl.gz"
++        if os.path.exists(path):
++            print("skip", path); continue
++        chunk = int(a.chunk)
++        js = [(v, b, s, min(chunk, hi - s + 1)) for s in range(lo, hi + 1, chunk)]
++        parts[(v, b)] = [path, len(js), []]
++        jobs += js
++t0 = time.time(); done = 0
++with ThreadPoolExecutor(int(a.jobs)) as ex:
++    for job, lines in ex.map(run, jobs):
++        p = parts[job[:2]]; p[2] += lines; p[1] -= 1; done += 1
++        if p[1] == 0:
++            with gzip.open(p[0] + ".tmp", "wt") as f: f.write("\n".join(p[2]) + "\n")
++            os.replace(p[0] + ".tmp", p[0])
++            print(f"{time.time()-t0:6.0f}s {done}/{len(jobs)} {os.path.basename(p[0])} {len(p[2])}", flush=True)
+diff --git a/lab/charts.py b/lab/charts.py
+new file mode 100644
+index 0000000..9f40f62
+--- /dev/null
++++ b/lab/charts.py
+@@ -0,0 +1,110 @@
++#!/usr/bin/env python3
++"""Charts from stats.py's folders and batch.py's results. Usage: charts.py --res DIR --stats DIR --out DIR [--compare a,b,c] [--seeds 101-300]"""
++import argparse, os, sys, json
++import numpy as np, pandas as pd, matplotlib
++matplotlib.use("Agg")
++import matplotlib.pyplot as plt
++from matplotlib import font_manager
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++from load import *
++font_manager.fontManager.addfont("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
++INK, SUB, GRID = "#191919", "#666666", "#e6e6e6"
++C = {"greedy":"#257de0","mediocre":"#f47230","skilled":"#00b894"}
++SER = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17"]
++plt.rcParams.update({"font.family":"WenQuanYi Zen Hei","axes.unicode_minus":False,"font.weight":"medium","axes.titleweight":"medium","axes.labelweight":"medium","figure.titleweight":"medium","font.size":11,"text.color":INK,"axes.labelcolor":SUB,"xtick.color":SUB,"ytick.color":SUB,
++ "axes.edgecolor":GRID,"axes.spines.top":False,"axes.spines.right":False,"axes.spines.left":False,"axes.grid":True,"axes.grid.axis":"y","grid.color":GRID,"grid.linewidth":1,"axes.axisbelow":True,
++ "xtick.major.size":0,"ytick.major.size":0,"legend.frameon":False,"figure.facecolor":"white","axes.titlelocation":"left","axes.titlesize":12,"savefig.dpi":180})
++USER = {6:9,12:38,19:114,25:349,31:539,38:797,43:869}
++def head(fig, title, sub): 
++    fig.text(0.01,0.985,title,fontsize=15,va="top"); fig.text(0.01,0.985-0.36/fig.get_figheight(),sub,fontsize=10,color=SUB,va="top")
++def save(fig, out, name, top=0.86):
++    fig.tight_layout(rect=(0,0,1,top)); fig.savefig(f"{out}/{name}.png"); plt.close(fig)
++GP=[[0,30],[5,269],[10,739],[15,1512],[20,5400],[25,10800],[30,28416],[35,41472],[40,46080]]
++def loglin(c,t):
++    x=[p[0] for p in c]; return np.exp(np.interp(t,x,np.log([p[1] for p in c])))
++def series(R):
++    S=[]
++    for d in R.itertuples():
++        for s in d.series: S.append([d.bot,d.seed]+s[:6])
++    return pd.DataFrame(S,columns=["bot","seed","t","total","field","tier","lasting","power"])
++def band(ax,S,b,col,label,color,upto=43):
++    g=S[(S.bot==b)&(S.t<=upto)].groupby("t")[col]; q=g.quantile([.1,.5,.9]).unstack()
++    ax.fill_between(q.index,q[.1],q[.9],color=color,alpha=.12,lw=0); ax.plot(q.index,q[.5],color=color,lw=2,label=label); return q
++def growth(R,out,seeds):
++    S=series(R); fig,axs=plt.subplots(1,3,figsize=(13,4.6),sharey=True)
++    for ax,b in zip(axs,BOTS):
++        q=band(ax,S,b,"total",f"{b} 中位",C[b]); ax.set_title(b); ax.set_xlabel("關卡時間 s")
++        ax.plot(list(USER),list(USER.values()),"o",ms=8,mfc=INK,mec="white",mew=2,label="使用者實機（seed 168410597）")
++        ax.annotate(f"{q[.5].iloc[-1]:.0f}",(43,q[.5].iloc[-1]),xytext=(4,0),textcoords="offset points",va="center"); ax.legend(loc="upper left",fontsize=9)
++    axs[0].set_ylabel("總兵力（場上＋預備隊）")
++    head(fig,"熟練打法中位 750 人登場、最好的一成超過 1000 人，使用者的實機紀錄落在上緣",f"線是中位數，色帶是 P10～P90；seed {seeds}，只算當時還活著的局"); save(fig,out,"01_兵力成長",.84)
++def hp_vs_fire(R,B,out,seeds):
++    S=series(R); fig,ax=plt.subplots(figsize=(10,5.4)); t=np.arange(0,39,.5)
++    for b in BOTS:
++        q=S[S.bot==b].groupby("t").lasting.median(); q=q[(q.index>=1)&(q.index<=39)]*WINDOW; ax.plot(q.index,q.values,color=C[b],lw=2,label=f"{b}：一個射擊窗口的總火力（中位）")
++    ax.plot(t,14*30/90*400**(np.clip(t-4.4,0,43)/43),color=INK,lw=2,label="木桶血量（現行公式）"); ax.plot(t,loglin(GP,t)*WINDOW,color=SUB,lw=1.5,ls=(0,(6,4)),label="成長門使用的預期火力曲線 × 窗口")
++    ax.set_yscale("log"); ax.set_xlabel("木桶進入射程的時間 s"); ax.set_ylabel("傷害（對數）"); ax.legend(fontsize=9,loc="upper left")
++    head(fig,"木桶血量沒有跟上火力：20 秒後只剩一個窗口火力的約 0.1～0.3%",f"窗口＝木桶進入 18 m 射程到碰到前排，3.56 秒；持久火力不含短時加成；seed {seeds}"); save(fig,out,"02_血量與火力",.86)
++def fate(B,out,seeds):
++    fig,axs=plt.subplots(1,3,figsize=(13,4.4),sharey=True); segs=SEGN[:-1]
++    for ax,b in zip(axs,BOTS):
++        f=B[(B.bot==b)&B.done]; g=f.groupby("seg",observed=False)
++        br=g.broken.mean()[segs]*100; un=f[f.hit_t<0].groupby("seg",observed=False).size()[segs]/g.size()[segs]*100; hb=100-br-un
++        x=np.arange(len(segs)); w=.62
++        ax.bar(x,br,w,color=SER[0],label="擊破",edgecolor="white",lw=1.5); ax.bar(x,un,w,bottom=br,color="#c9c9c9",label="完全沒被打到",edgecolor="white",lw=1.5); ax.bar(x,hb,w,bottom=br+un,color=SER[1],label="打到但沒破",edgecolor="white",lw=1.5)
++        for i,v in enumerate(br): ax.text(i,v/2,f"{v:.0f}",ha="center",va="center",color="white",fontsize=9)
++        ax.set_xticks(x,segs,fontsize=8.5); ax.set_title(b); ax.set_xlabel("進入射程的時間 s")
++    axs[0].set_ylabel("木桶占比 %"); axs[1].legend(ncols=3,loc="upper center",bbox_to_anchor=(.5,-.2),fontsize=9)
++    head(fig,"木桶沒破幾乎都是因為沒瞄準，不是打不破",f"有效樣本：進過射程，而且已擊破或已走過軍團；seed {seeds}"); save(fig,out,"03_木桶結局",.86)
++def rows_chart(stats,out,seeds):
++    d=pd.read_csv(f"{stats}/05_同排多獎勵.csv"); fig,ax=plt.subplots(figsize=(10,4.8)); x=np.arange(len(ARMYN)); w=.26
++    for k,b in enumerate(BOTS):
++        v=[d[(d.bot==b)&(d["分組"]=="場上 "+a)]["其中全拿"].iloc[0] for a in ARMYN]; v=[float(str(s).rstrip("%")) if s==s and "%" in str(s) else 0 for s in v]
++        bars=ax.bar(x+(k-1)*w,v,w-.02,color=C[b],label=b,edgecolor="white",lw=1)
++        if b=="skilled":
++            for i,s in enumerate(v): ax.text(x[i]+w,s+1.5,f"{s:.0f}",ha="center",fontsize=9)
++    ax.set_xticks(x,ARMYN); ax.set_xlabel("場上兵力"); ax.set_ylabel("把整排獎勵全部拿走的比例 %"); ax.legend(ncols=3,loc="upper left"); ax.set_ylim(0,122); ax.set_yticks(range(0,101,20))
++    head(fig,"同排獎勵幾乎不必取捨：熟練玩家從開局就全拿，一般玩家在軍團變寬後也一樣",f"只算有兩個以上獎勵的排；seed {seeds}"); save(fig,out,"04_同排全拿",.86)
++def sources(R,out,seeds):
++    G=[("木桶直接給人",["crate"]),("人數門",["gate_count","gate_unit"]),("成長人數門",["gate_count_growth","gate_divide_growth"]),("倍率門",["gate_multiply","gate_multiply_growth"])]
++    fig,ax=plt.subplots(figsize=(10,3.6)); left=np.zeros(3); y=np.arange(3)[::-1]
++    for k,(n,keys) in enumerate(G):
++        v=np.array([np.mean([sum(max(s.get(q,0),0) for q in keys) for s in R[R.bot==b].sources]) for b in BOTS]); ax.barh(y,v,.5,left=left,color=SER[k],label=n,edgecolor="white",lw=1.5)
++        for i in range(3):
++            if v[i]>60: ax.text(left[i]+v[i]/2,y[i],f"{v[i]:.0f}",ha="center",va="center",color="white" if k!=3 else INK,fontsize=10)
++        left+=v
++    ax.set_yticks(y,BOTS); ax.grid(axis="x"); ax.grid(axis="y",visible=False); ax.set_xlabel("每局平均增員人數"); ax.legend(ncols=4,loc="upper center",bbox_to_anchor=(.5,-.22),fontsize=9)
++    head(fig,"木桶直接給的人只占一成多，大部分人來自成長門",f"木桶的主要作用是提早給武器，再由火力把門打滿；seed {seeds}"); save(fig,out,"05_增員來源",.82)
++def compare(res,names,labels,seeds,out,fname,title):
++    lo,hi=seeds; rows=[]
++    for v in names:
++        R,_=load(res,v,seeds,barrels=False)
++        for b in BOTS:
++            r=R[R.bot==b]; a=r[r.boss_soldiers>=0].boss_soldiers; rows.append([v,b,100*r.won.mean()]+[pct(a,q) for q in (10,50,90)])
++    D=pd.DataFrame(rows,columns=["v","b","win","p10","p50","p90"]); y=np.arange(len(names))[::-1]
++    fig,axs=plt.subplots(2,3,figsize=(13,2.4+.72*len(names)),sharey=True); goalS={"greedy":(300,450),"skilled":(450,700)}; goalW={"greedy":(70,85),"mediocre":(30,45),"skilled":(80,95)}
++    for j,b in enumerate(BOTS):
++        d=D[D.b==b]; ax=axs[0][j]
++        if b in goalS: ax.axvspan(*goalS[b],color="#efefef",zorder=0)
++        ax.hlines(y,d.p10,d.p90,color=C[b],lw=4,alpha=.35); ax.plot(d.p50,y,"o",ms=9,color=C[b],mec="white",mew=2)
++        for yy,p in zip(y,d.p50): ax.annotate(f"{p:.0f}",(p,yy),xytext=(0,8),textcoords="offset points",ha="center",fontsize=9)
++        ax.set_yticks(y,labels); ax.set_title(f"{b}：Boss 登場兵力 P10–中位–P90"); ax.set_xlim(left=0); ax.grid(axis="x"); ax.grid(axis="y",visible=False); ax.set_ylim(-.6,len(names)-.3)
++        ax=axs[1][j]; ax.axvspan(*goalW[b],color="#efefef",zorder=0); ax.barh(y,d.win,.45,color=C[b])
++        for yy,p in zip(y,d.win): ax.text(p+1,yy,f"{p:.0f}",va="center",fontsize=9)
++        ax.set_yticks(y,labels); ax.set_title(f"{b}：勝率 %"); ax.set_xlim(0,108); ax.grid(axis="x"); ax.grid(axis="y",visible=False)
++    head(fig,title,f"灰底是研究用初步目標；seed {lo}-{hi}，每格每個 bot {hi-lo+1} 局"); save(fig,out,fname,1-0.9/fig.get_figheight())
++def before_after(res,a,b,la,lb,seeds,out,fname,title):
++    RA,BA=load(res,a,seeds); RB,BB=load(res,b,seeds); SA,SB=series(RA),series(RB); fig,axs=plt.subplots(2,3,figsize=(13,8))
++    for j,bot in enumerate(BOTS):
++        ax=axs[0][j]; qa=band(ax,SA,bot,"total",la,SER[0]); qb=band(ax,SB,bot,"total",lb,SER[1]); ax.set_title(f"{bot}：總兵力"); ax.set_xlabel("關卡時間 s"); ax.legend(loc="upper left",fontsize=9)
++        ax=axs[1][j]; segs=SEGN[:-1]; x=np.arange(len(segs))
++        for k,(B,l) in enumerate(((BA,la),(BB,lb))):
++            f=B[(B.bot==bot)&B.done&B.broken]; hs=(f.hit_s/60).groupby(f.seg,observed=False); m=hs.median()[segs]; p9=hs.quantile(.9)[segs]
++            ax.vlines(x+(k-.5)*.28,m,p9,color=SER[k],lw=4,alpha=.35); ax.plot(x+(k-.5)*.28,m,"o",ms=8,color=SER[k],mec="white",mew=2,label=l)
++        ax.set_xticks(x,segs,fontsize=8.5); ax.set_title(f"{bot}：打破一個桶的累積命中秒數（中位～P90）"); ax.set_xlabel("進入射程的時間 s"); ax.legend(loc="upper left",fontsize=9)
++    head(fig,title,f"seed {seeds[0]}-{seeds[1]}；上排色帶 P10～P90"); save(fig,out,fname,.92)
++if __name__=="__main__":
++    ap=argparse.ArgumentParser()
++    for k in ("res","stats","out"): ap.add_argument("--"+k,required=True)
++    a=ap.parse_args(); os.makedirs(a.out,exist_ok=True); R,B=load(a.res,"base",(101,600)); s="101–600"
++    growth(R,a.out,s); hp_vs_fire(R,B,a.out,s); fate(B,a.out,s); rows_chart(a.stats,a.out,s); sources(R,a.out,s)
+diff --git a/lab/compare.py b/lab/compare.py
+new file mode 100644
+index 0000000..8b9eb3f
+--- /dev/null
++++ b/lab/compare.py
+@@ -0,0 +1,45 @@
++#!/usr/bin/env python3
++"""Variants side by side on the same seeds. Usage: compare.py --res DIR --variants base,A150 --seeds 101-300 --out FILE.md
++Weak openings are fixed by the base run of the same bot and seed: no weapon upgrade by 15 s, or the
++lowest quarter of soldiers at 15 s."""
++import argparse, os, sys
++import numpy as np, pandas as pd
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++from load import *
++ap = argparse.ArgumentParser()
++for k in ("res","variants","seeds","out"): ap.add_argument("--"+k, required=True)
++a = ap.parse_args(); lo, hi = map(int, a.seeds.split("-"))
++r1=lambda k,n: 100*k/n if n else float("nan")
++data={v:load(a.res,v,(lo,hi)) for v in a.variants.split(",")}
++def feats(R,B,b,base):
++    r=R[R.bot==b].set_index("seed").sort_index(); bb=B[B.bot==b]
++    o={"局數":len(r),"勝率 %":r1(r.won.sum(),len(r))}
++    base=base.loc[r.index]
++    w0=base.w_tier_at.map(lambda d:d.get("15",0)==0); s15=base.army_at.map(lambda d:sum(d.get("15",[0,0]))); low=s15<=s15.quantile(.25)
++    o["弱開局勝率 %（0 階）"]=r1(r[w0].won.sum(),w0.sum()); o["n0"]=int(w0.sum())
++    o["弱開局勝率 %（兵力末 25%）"]=r1(r[low].won.sum(),low.sum())
++    alive=r[r.seconds>=15]; o["15 s 仍 0 階 %"]=r1(sum(d.get("15",0)==0 for d in alive.w_tier_at),len(alive))
++    t3=[d.get("3",np.nan) for d in r.w_first]; o["到 3 階 s 中位"]=pct(t3,50); o["到 3 階 %"]=r1(sum(x==x for x in t3),len(r))
++    for t in (15,25,35): o[f"{t} s 兵力中位"]=pct([sum(d[str(t)]) if str(t) in d else 0 for d in r.army_at],50)
++    arr=r[r.boss_soldiers>=0]
++    for q in (10,50,90): o[f"登場兵力 P{q}"]=pct(arr.boss_soldiers,q)
++    o["到 Boss %"]=r1(len(arr),len(r)); o["登場 ≥1000 %"]=r1((arr.boss_soldiers>=1000).sum(),len(r)); o["最高 ≥1000 %"]=r1((r.peak_soldiers>=1000).sum(),len(r))
++    o["最高兵力中位"]=pct(r.peak_soldiers,50)
++    o["整局 s 中位"]=pct(r.seconds,50); o["通關 s 中位"]=pct(r[r.won].seconds,50); o["Boss 戰 s 中位"]=pct(arr.boss_seconds,50)
++    f=bb[bb.done]; o["擊破率 %"]=r1(f.broken.sum(),len(f)); o["武器桶擊破 %"]=r1((f.broken&(f.tag==3)).sum(),(f.tag==3).sum()); o["受攻擊未破 %"]=r1(((f.hit_t>=0)&~f.broken).sum(),len(f))
++    late=f[f.range_t>=10]; o["10 s 後專注需求中位"]=pct(late.need_lined,50); o["10 s 後專注需求 P90"]=pct(late.need_lined,90)
++    o["累積命中 s 中位（擊破桶，10 s 後）"]=pct(late[late.broken].hit_s/60,50)
++    g=bb[bb.entered].groupby(["seed","row"]).agg(done=("done","all"),n=("tag","size"),br=("broken","sum"),rew=("tag",lambda t:(t<4).sum()),t=("range_t","min"))
++    gg=bb[bb.entered&bb.broken&(bb.tag<4)].groupby(["seed","row"]).size().rename("got"); g=g.join(gg).fillna({"got":0}); g=g[g.done&(g.t>=10)]
++    o["10 s 後整排全破 %"]=r1((g.br==g.n).sum(),len(g)); two=g[g.rew>=2]; o["10 s 後多獎勵排全拿 %"]=r1((two.got==two.rew).sum(),len(two)); o["10 s 後拿到 ≥2 %"]=r1((two.got>=2).sum(),len(two))
++    ch=[x for l in r.growth_gates for x in l if x["chosen"] and not x["cleared"] and not x["unfinished"]]
++    o["成長門填滿 %"]=r1(sum("top_share" in x for x in ch),len(ch)); neg=[x for x in ch if x["start"]<0]; o["負數起點轉正 %"]=r1(sum("pos_share" in x for x in neg),len(neg))
++    o["木桶直接增員"]=np.mean([s.get("crate",0) for s in r.sources]); o["門增員"]=np.mean([sum(v for k,v in s.items() if k.startswith("gate")) for s in r.sources]); o["陣亡"]=np.mean([s.get("lost",0) for s in r.sources])
++    return o
++out=[]; csv=[]
++for b in BOTS:
++    cols={v:feats(*data[v],b,data["base"][0][data["base"][0].bot==b].set_index("seed")) for v in data}
++    df=pd.DataFrame(cols); csv.append(df.T.assign(bot=b))
++    show=df.map(lambda x: "—" if x!=x else (f"{x:.3f}" if abs(x)<1 and x!=0 else f"{x:.1f}" if abs(x)<100 else f"{x:.0f}")); show.insert(0,"指標",show.index)
++    out.append(f"\n## {b}（seed {a.seeds}）\n\n"+show.to_markdown(index=False,disable_numparse=True))
++open(a.out,"w").write("\n".join(out)); pd.concat(csv).to_csv(a.out.replace(".md",".csv")); print("\n".join(out))
+diff --git a/lab/control_stats.py b/lab/control_stats.py
+new file mode 100644
+index 0000000..ec2244e
+--- /dev/null
++++ b/lab/control_stats.py
+@@ -0,0 +1,16 @@
++#!/usr/bin/env python3
++"""Tables from control_cli.gd's CSVs. Usage: control_stats.py OUT.md name=file[,file...] ..."""
++import sys, pandas as pd
++out=[]; P={"focus":"專注最高價值的一個","sweep":"穩定左右掃射","centre":"只對準中央","ordered":"依價值依序打","gate_first":"先守成長門","barrel_first":"先打木桶、最後 0.9 s 回門"}
++for arg in sys.argv[2:]:
++    name,files=arg.split("=",1); d=pd.concat([pd.read_csv(f) for f in files.split(",")]); d["v"]=d.value/d.value_all.where(d.value_all>0); d["two"]=d.got>=2; d["all"]=d.broken==d.n
++    d["allgot"]=(d.got==d.rewards).where(d.rewards>=2); d["lost"]=d.fallen/d.field; d["time"]=d.t.map(lambda t:f"{t+4.4:.0f} s")
++    for scene,sg in (("row",0.0),("gate",0.0),("row",0.3)):
++        x=d[(d.scene==scene)&(d.shotguns==sg)]
++        g=x.groupby(["time","army","field","tier","policy"],sort=False).agg(n=("seed","size"),br=("broken","mean"),size=("n","mean"),got=("got","mean"),mx=("got","max"),v=("v","mean"),allb=("all","mean"),ag=("allgot","mean"),lost=("lost","mean"),lv=("gate_level","mean"),gain=("gate_gain","mean")).reset_index()
++        g["順"]=g.time.map(lambda t:int(t.split()[0])); g=g.sort_values(["順","field","tier"],kind="stable")
++        r=pd.DataFrame({"進射程":g.time,"軍團":g.army.map({"weak":"弱","usual":"一般","strong":"強"})+g.field.map(lambda v:f" {v} 人")+g.tier.map(lambda v:f"／{v} 階"),"打法":g.policy.map(P),"局數":g.n,
++          "擊破桶數／排上桶數":g.br.map("{:.2f}".format)+"／"+g["size"].map("{:.2f}".format),"拿到獎勵":g.got.map("{:.2f}".format),"單排最多":g.mx,"拿到的獎勵價值":(100*g.v).map("{:.0f}%".format),"整排全破":(100*g.allb).map("{:.0f}%".format),"多獎勵排全拿":(100*g.ag).map("{:.0f}%".format),"場上損失":(100*g.lost).map("{:.1f}%".format)})
++        if scene=="gate": r["成長門打滿程度"]=(100*g.lv).map("{:.0f}%".format); r["過門得到的人"]=g.gain.map("{:.1f}".format)
++        out.append(f"\n### {name}：{ {'row':'只有一排木桶','gate':'成長門在前、木桶在後 0.7 s'}[scene]}{'，三成是霰彈兵' if sg else ''}\n\n"+r.to_markdown(index=False,disable_numparse=True))
++open(sys.argv[1],"w").write("\n".join(out)); print("\n".join(out)[:200])
+diff --git a/lab/level.sh b/lab/level.sh
+new file mode 100755
+index 0000000..8d30aca
+--- /dev/null
++++ b/lab/level.sh
+@@ -0,0 +1,3 @@
++#!/bin/bash
++# level.sh <level> [args]
++cd "$(dirname "$0")/.."; timeout 280 ~/.cache/battle-evolution/godot/4.8-stable/godot --headless --path . --script res://src/lab/level_cli.gd -- --level=$PWD/lab/levels/$1.json "${@:2}" 2>&1 | grep -v "^Godot\|^$"
+diff --git a/lab/level_maps.py b/lab/level_maps.py
+new file mode 100644
+index 0000000..80194ae
+--- /dev/null
++++ b/lab/level_maps.py
+@@ -0,0 +1,30 @@
++#!/usr/bin/env python3
++"""Top view of the draft levels. Usage: level_maps.py LEVELS_DIR OUT.png"""
++import json,sys,os
++sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
++import argparse
++exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"charts.py")).read().split("GP=")[0])
++from matplotlib.patches import Rectangle
++KC={"count":"#257de0","weapon":"#f47230","atk":"#6a4ce2","spd":"#6a4ce2","none":"#c9c9c9","bomb":"#c9c9c9"}; KN={"count":"+","weapon":"槍","atk":"攻","spd":"速","none":"","bomb":""}
++fig,axs=plt.subplots(5,1,figsize=(16,15.5))
++def n(v): return f"{v/1000:g}k" if v>=1000 else f"{v:g}"
++for ax,c in zip(axs,("c1","c2","c3","c4","c5")):
++    L=json.load(open(f"{sys.argv[1]}/{c}.json")); ax.set_xlim(8,214); ax.set_ylim(4.7,-4.7); ax.grid(False); ax.set_yticks([]); ax.set_title(L["name"]+"　目標："+{"boss":"擊敗 Boss","clear":"清光敵人","reach":"抵達終點"}[L["goal"]["type"]])
++    ax.add_patch(Rectangle((8,-4.5),206,9,color="#f6f6f6",zorder=0))
++    if "divider" in L: d=L["divider"]; ax.plot([d["from"],d["to"]],[d["x"]]*2,color=INK,lw=4)
++    for r in L["rows"]:
++        z=r["at"]
++        for b in r.get("barrels",[]):
++            ax.add_patch(Rectangle((z-3.0,b["x"]-b["w"]/2),6.0,b["w"],color=KC[b["reward"]],alpha=.28 if not b.get("key") else .95,lw=0))
++            t=KN[b["reward"]]+(f"{b['amount']:g}" if b["reward"]=="count" else ""); ax.text(z,b["x"],(t+"\n" if t else "")+n(b["hp"]),ha="center",va="center",fontsize=8,color="white" if b.get("key") else INK,linespacing=.95)
++        for g in r.get("gates",[]):
++            grow="top" in g; ax.add_patch(Rectangle((z-.7,g["from"]+.08),1.4,g["to"]-g["from"]-.16,color="#008a17" if grow else "#9dcfa5",lw=0))
++            v={"count":"","multiply":"×","divide":"÷" }.get(g["effect"],"兵 "); s=f"{v}{g['start']:g}" if g["effect"]!="divide" else "÷2"
++            ax.text(z-1.2,(g["from"]+g["to"])/2,s+(f"→{'×' if g['effect']=='multiply' else ''}{g['top']:g}" if grow else ""),ha="right",va="center",fontsize=8)
++        if "enemies" in r:
++            e=r["enemies"]; ax.add_patch(Rectangle((z-2,e["x"][0]),4,e["x"][1]-e["x"][0],facecolor="none",edgecolor="#ec4647",lw=1.6)); ax.text(z,sum(e["x"])/2,f"敵{e['n']}\n{n(e['hp'])}",ha="center",va="center",fontsize=8)
++        if "spikes" in r:
++            p=r["spikes"]; ax.add_patch(Rectangle((z-.9,p["x"][0]),1.8,p["x"][1]-p["x"][0],facecolor="#666666",lw=0)); ax.text(z+1.2,sum(p["x"])/2,"刺" if not p.get("period") else "刺（週期）",fontsize=8,va="center")
++axs[-1].set_xlabel("軍團抵達時的距離 m（5 m/s）")
++head(fig,"五個原創關卡草案的俯視圖（暫存原型，非正式關卡）","深色桶＝關鍵資源，桶上的數字是耐久；藍＝增員、橘＝武器、紫＝短時加成、灰＝普通；綠門＝成長門（起始→最大），紅框＝敵群人數與單體血量")
++save(fig,os.path.dirname(sys.argv[2]) or ".",os.path.basename(sys.argv[2])[:-4],.945)
+diff --git a/lab/level_report.py b/lab/level_report.py
+new file mode 100644
+index 0000000..cd4b03d
+--- /dev/null
++++ b/lab/level_report.py
+@@ -0,0 +1,19 @@
++#!/usr/bin/env python3
++"""A to H on the five draft levels, and a map of each. Usage: level_report.py RUNS_DIR LEVELS_DIR OUT_DIR"""
++import json,sys,os
++runs,lv,out=sys.argv[1:4]
++N={"still":"A 不移動","sweep":"B 左右掃射","lowest":"C 最低耐久優先","count":"D 人數優先","weapon":"E 武器優先","greedy":"F greedy","skilled":"G skilled","route":"H 已知路線"}
++K={"count":"增員","weapon":"武器","atk":"攻擊","spd":"攻速","none":"普通","bomb":"爆炸"}
++md=[]
++for c in ("c1","c2","c3","c4","c5"):
++    L=json.load(open(f"{lv}/{c}.json")); md.append(f"\n### {L['name']}（{c}）\n\n| 打法 | 結果 | 5／10／15／20／30 s 兵力（武器階） | 取得 | 錯過的關鍵資源 | 第一個打不破的門檻 | 最終兵力（最高） |\n| --- | --- | --- | --- | --- | --- | --- |")
++    for l in open(f"{runs}/{c}.runs.txt"):
++        if not l.startswith("run: "): continue
++        d=json.loads(l[5:]); a=d["at"]; w=d["wall"]
++        t="／".join(f"{a[k][0]}（{a[k][1]}）" if k in a else "—" for k in ("5","10","15","20","30"))
++        res=("**過關** " if d["won"] else "失敗 ")+f"{d['seconds']:.0f} s"+("" if d["won"] else (f"，Boss 剩 {100*d['boss_left']:.0f}%" if d["boss_left"]>=0 else f"，{d['distance']:.0f} m"))
++        got="、".join(f"{K[k]}{v}" for k,v in d["got"].items() if k!="none") or "—"
++        miss="、".join(f"{m[0]:.0f} m {K[m[1]]}" for m in d["missed_key"]) or "—"
++        wall=f"{w[0]:.0f} m {K[w[1]]} {w[2]:,.0f}（當時 {w[4]} 人、{w[3]} 階）" if w else "—"
++        md.append(f"| {N[d['bot']]} | {res} | {t} | {got} | {miss} | {wall} | {d['end']}（{d['peak']}） |")
++open(f"{out}/A-H.md","w").write("\n".join(md)); print("\n".join(md))
+diff --git a/lab/level_table.py b/lab/level_table.py
+new file mode 100644
+index 0000000..65e7814
+--- /dev/null
++++ b/lab/level_table.py
+@@ -0,0 +1,7 @@
++import json,sys
++for l in sys.stdin:
++    if not l.startswith("run: "): 
++        if l.startswith(("search","replay")) or "ERROR" in l: print(l.strip()[:300])
++        continue
++    d=json.loads(l[5:]); a=d["at"]
++    print(f"{d['bot']:8} {'WIN ' if d['won'] else 'lose'} {d['seconds']:5.1f}s {d['distance']:5.0f}m | "+" ".join(f"{t}s:{a[t][0]}/{a[t][1]}" if t in a else f"{t}s:-" for t in ("5","10","15","20","30"))+f" | end {d['end']} peak {d['peak']} tier {d['tier']} dps {d['lasting']} | got {d['got']} miss {len(d['missed_key'])} wall {d['wall']} boss {d['boss_left']} gates {[x[2] for x in d['gates']]}")
+diff --git a/lab/levels/c1.json b/lab/levels/c1.json
+new file mode 100644
+index 0000000..1a2accb
+--- /dev/null
++++ b/lab/levels/c1.json
+@@ -0,0 +1,255 @@
++{
++ "id": "c1",
++ "name": "第一關：先有人，再有槍",
++ "length": 200,
++ "goal": {
++  "type": "clear"
++ },
++ "rows": [
++  {
++   "at": 18,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 20,
++     "reward": "count",
++     "amount": 2,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 20,
++     "reward": "count",
++     "amount": 1
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 75,
++     "reward": "weapon",
++     "amount": 0.5
++    }
++   ]
++  },
++  {
++   "at": 30,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 40,
++     "reward": "count",
++     "amount": 3,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 30,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 130,
++     "reward": "weapon",
++     "amount": 0.5
++    }
++   ]
++  },
++  {
++   "at": 44,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 420,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 150,
++     "reward": "count",
++     "amount": 4
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 150,
++     "reward": "count",
++     "amount": 4
++    }
++   ]
++  },
++  {
++   "at": 58,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": -8,
++     "top": 16,
++     "steps": 25,
++     "damage": 1100
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 3
++    }
++   ]
++  },
++  {
++   "at": 70,
++   "enemies": {
++    "n": 16,
++    "x": [
++     -3.5,
++     3.5
++    ],
++    "depth": 6,
++    "hp": 60
++   }
++  },
++  {
++   "at": 84,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 900,
++     "reward": "count",
++     "amount": 12,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 300,
++     "reward": "count",
++     "amount": 4
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 1500,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 100,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": 6
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": -20,
++     "top": 45,
++     "steps": 40,
++     "damage": 6500
++    }
++   ]
++  },
++  {
++   "at": 112,
++   "enemies": {
++    "n": 40,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 8,
++    "hp": 170
++   }
++  },
++  {
++   "at": 126,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 5200,
++     "reward": "count",
++     "amount": 25,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 900,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 6500,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 144,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "multiply",
++     "start": 1.0,
++     "top": 1.6,
++     "steps": 7,
++     "damage": 26000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 10
++    }
++   ]
++  },
++  {
++   "at": 160,
++   "enemies": {
++    "n": 70,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 10,
++    "hp": 620
++   }
++  },
++  {
++   "at": 190,
++   "enemies": {
++    "n": 110,
++    "x": [
++     -4.1,
++     4.1
++    ],
++    "depth": 14,
++    "hp": 1100
++   }
++  }
++ ]
++}
+\ No newline at end of file
+diff --git a/lab/levels/c1.replay.json b/lab/levels/c1.replay.json
+new file mode 100644
+index 0000000..44c9432
+--- /dev/null
++++ b/lab/levels/c1.replay.json
+@@ -0,0 +1 @@
++{"hash":"5cac740e85a8f26a","lateral":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,341,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,502,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1006,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,814,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-467,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,337,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-679,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,467,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,347,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-467,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,332,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"level":"c1","seed":1,"unit":0.0001,"version":"scratch","won":true}
+\ No newline at end of file
+diff --git a/lab/levels/c1.route.json b/lab/levels/c1.route.json
+new file mode 100644
+index 0000000..066d6b2
+--- /dev/null
++++ b/lab/levels/c1.route.json
+@@ -0,0 +1 @@
++{"0":[],"1":[],"2":[],"3":[],"4":[3.1],"6":[],"7":[],"9":[]}
+\ No newline at end of file
+diff --git a/lab/levels/c2.json b/lab/levels/c2.json
+new file mode 100644
+index 0000000..f3a85d9
+--- /dev/null
++++ b/lab/levels/c2.json
+@@ -0,0 +1,245 @@
++{
++ "id": "c2",
++ "name": "第二關：打開那面牆",
++ "length": 190,
++ "goal": {
++  "type": "reach"
++ },
++ "start": {
++  "soldiers": 3
++ },
++ "rows": [
++  {
++   "at": 18,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 40,
++     "reward": "count",
++     "amount": 2
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 40,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 190,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 34,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 90,
++     "reward": "count",
++     "amount": 3
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 90,
++     "reward": "spd",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 330,
++     "reward": "count",
++     "amount": 12,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 52,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 1100,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 200,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 300,
++     "reward": "count",
++     "amount": 5
++    }
++   ]
++  },
++  {
++   "at": 66,
++   "enemies": {
++    "n": 14,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 8,
++    "hp": 150
++   }
++  },
++  {
++   "at": 80,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 700,
++     "reward": "count",
++     "amount": 8
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 700,
++     "reward": "count",
++     "amount": 8
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 5200,
++     "reward": "count",
++     "amount": 45,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 98,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": 10
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": -15,
++     "top": 40,
++     "steps": 40,
++     "damage": 7000
++    }
++   ]
++  },
++  {
++   "at": 114,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 2500,
++     "reward": "atk",
++     "amount": 0.5
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 9000,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 2500,
++     "reward": "count",
++     "amount": 15
++    }
++   ]
++  },
++  {
++   "at": 128,
++   "enemies": {
++    "n": 36,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 8,
++    "hp": 420
++   }
++  },
++  {
++   "at": 142,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 6000,
++     "reward": "count",
++     "amount": 25
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 3000,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 30000,
++     "reward": "count",
++     "amount": 90,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 180,
++   "barrels": [
++    {
++     "x": -3.0,
++     "w": 2.85,
++     "hp": 70000,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 0,
++     "w": 2.85,
++     "hp": 70000,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.0,
++     "w": 2.85,
++     "hp": 70000,
++     "reward": "none",
++     "amount": 0.5
++    }
++   ]
++  }
++ ]
++}
+\ No newline at end of file
+diff --git a/lab/levels/c2.replay.json b/lab/levels/c2.replay.json
+new file mode 100644
+index 0000000..2e23ed1
+--- /dev/null
++++ b/lab/levels/c2.replay.json
+@@ -0,0 +1 @@
++{"hash":"3144d17752d55b9b","lateral":[0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-682,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,502,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-514,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1050,-1050,-1050,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,540,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"level":"c2","seed":1,"unit":0.0001,"version":"scratch","won":true}
+\ No newline at end of file
+diff --git a/lab/levels/c2.route.json b/lab/levels/c2.route.json
+new file mode 100644
+index 0000000..77508c1
+--- /dev/null
++++ b/lab/levels/c2.route.json
+@@ -0,0 +1 @@
++{"0":[-3.1,3.1],"1":[],"2":[],"3":[3.1,-3.1],"5":[],"6":[],"7":[],"9":[0.0]}
+\ No newline at end of file
+diff --git a/lab/levels/c3.json b/lab/levels/c3.json
+new file mode 100644
+index 0000000..c59e6bf
+--- /dev/null
++++ b/lab/levels/c3.json
+@@ -0,0 +1,315 @@
++{
++ "id": "c3",
++ "name": "第三關：先打門，還是先打桶",
++ "length": 205,
++ "goal": {
++  "type": "boss",
++  "boss_hp": 330000
++ },
++ "start": {
++  "soldiers": 2
++ },
++ "rows": [
++  {
++   "at": 18,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 30,
++     "reward": "count",
++     "amount": 2,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 30,
++     "reward": "count",
++     "amount": 2
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 120,
++     "reward": "weapon",
++     "amount": 0.5
++    }
++   ]
++  },
++  {
++   "at": 32,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 150,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 60,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 110,
++     "reward": "count",
++     "amount": 4
++    }
++   ]
++  },
++  {
++   "at": 48,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": -6,
++     "top": 20,
++     "steps": 27,
++     "damage": 1500
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 4
++    }
++   ]
++  },
++  {
++   "at": 52,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 300,
++     "reward": "count",
++     "amount": 4
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 120,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 700,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 76,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "divide",
++     "start": -1,
++     "top": 45,
++     "steps": 24,
++     "damage": 5200
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 10
++    }
++   ]
++  },
++  {
++   "at": 80,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 900,
++     "reward": "count",
++     "amount": 6
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 400,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 3200,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 94,
++   "enemies": {
++    "n": 24,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 8,
++    "hp": 220
++   }
++  },
++  {
++   "at": 110,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "multiply",
++     "start": 1.0,
++     "top": 1.6,
++     "steps": 7,
++     "damage": 16000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": -20,
++     "top": 50,
++     "steps": 36,
++     "damage": 13000
++    }
++   ]
++  },
++  {
++   "at": 114,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 3000,
++     "reward": "atk",
++     "amount": 0.5
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 1500,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 5200,
++     "reward": "count",
++     "amount": 30,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 130,
++   "enemies": {
++    "n": 46,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 8,
++    "hp": 560
++   }
++  },
++  {
++   "at": 148,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": 20
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": -40,
++     "top": 130,
++     "steps": 35,
++     "damage": 42000
++    }
++   ]
++  },
++  {
++   "at": 152,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 16000,
++     "reward": "count",
++     "amount": 60,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 4000,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 9000,
++     "reward": "spd",
++     "amount": 0.5
++    }
++   ]
++  },
++  {
++   "at": 170,
++   "enemies": {
++    "n": 60,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 8,
++    "hp": 900
++   }
++  },
++  {
++   "at": 190,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "multiply",
++     "start": 1.1,
++     "top": 1.5,
++     "steps": 5,
++     "damage": 60000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 30
++    }
++   ]
++  }
++ ]
++}
+\ No newline at end of file
+diff --git a/lab/levels/c3.replay.json b/lab/levels/c3.replay.json
+new file mode 100644
+index 0000000..8a1f370
+--- /dev/null
++++ b/lab/levels/c3.replay.json
+@@ -0,0 +1 @@
++{"hash":"2c21ec2e6672730b","lateral":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1011,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1172,0,0,0,0,0,0,0,1333,1333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1172,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-1333,-1333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1011,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1172,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-167,0,0,0,0,0,0,0,0,0,0,0,-1333,-200,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-467,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,607,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-607,0,0,0,0,0,0,0,0,0,0,0,0,0,867,0,0,0,0,0,0,0,0,0,0,0,1333,1133,0,0,0,0,0,0,0,0,0,0,1333,1333,531,0,0,0,0,0,0,0,0,0,1333,1333,281,0,0,0,0,0,0,0,0,0,1333,1333,720,0,0,0,0,0,0,0,0,0,1333,1333,400,0,0,0,0,0,0,0,0,0,1333,1333,689,0,0,0,0,0,0,0,0,0,1333,1333,347,0,0,0,0,0,0,0,0,0,1333,1333,706,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1098,0,0,0,0,0,0,0,0,0,-1050,-1050,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,642,0,-1134,0,0,0,0,0,0,0,0,0,0,0,-1333,-386,0,0,0,0,0,0,0,0,0,0,-370,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-11,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-74,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,73,0,0],"level":"c3","seed":1,"unit":0.0001,"version":"scratch","won":true}
+\ No newline at end of file
+diff --git a/lab/levels/c3.route.json b/lab/levels/c3.route.json
+new file mode 100644
+index 0000000..4a61773
+--- /dev/null
++++ b/lab/levels/c3.route.json
+@@ -0,0 +1 @@
++{"0":[],"1":[],"2":[2.25],"3":[],"4":[],"5":[],"7":[],"8":[],"10":[-2.25],"11":[],"13":[]}
+\ No newline at end of file
+diff --git a/lab/levels/c4.json b/lab/levels/c4.json
+new file mode 100644
+index 0000000..60ac0c6
+--- /dev/null
++++ b/lab/levels/c4.json
+@@ -0,0 +1,286 @@
++{
++ "id": "c4",
++ "name": "第四關：刺與人海",
++ "length": 205,
++ "goal": {
++  "type": "clear"
++ },
++ "start": {
++  "soldiers": 3
++ },
++ "rows": [
++  {
++   "at": 18,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 50,
++     "reward": "count",
++     "amount": 2
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 50,
++     "reward": "count",
++     "amount": 2,
++     "key": true
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 150,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 30,
++   "spikes": {
++    "x": [
++     -4.5,
++     -1.4
++    ],
++    "period": 0.0
++   }
++  },
++  {
++   "at": 38,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 260,
++     "reward": "weapon",
++     "amount": 0.5
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 90,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 180,
++     "reward": "count",
++     "amount": 6,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 52,
++   "enemies": {
++    "n": 18,
++    "x": [
++     -0.5,
++     4.2
++    ],
++    "depth": 8,
++    "hp": 130
++   }
++  },
++  {
++   "at": 60,
++   "spikes": {
++    "x": [
++     0.8,
++     4.5
++    ],
++    "period": 0.0
++   }
++  },
++  {
++   "at": 68,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 900,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 240,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 500,
++     "reward": "count",
++     "amount": 8
++    }
++   ]
++  },
++  {
++   "at": 84,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "unit",
++     "start": 10,
++     "unit": 1,
++     "seal": 5000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 8
++    }
++   ]
++  },
++  {
++   "at": 98,
++   "enemies": {
++    "n": 50,
++    "x": [
++     -4,
++     0.5
++    ],
++    "depth": 6,
++    "hp": 170
++   }
++  },
++  {
++   "at": 106,
++   "spikes": {
++    "x": [
++     -4.5,
++     -0.4
++    ],
++    "period": 2.0
++   }
++  },
++  {
++   "at": 116,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 5000,
++     "reward": "count",
++     "amount": 30,
++     "key": true
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 1200,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 2600,
++     "reward": "atk",
++     "amount": 0.5
++    }
++   ]
++  },
++  {
++   "at": 126,
++   "spikes": {
++    "x": [
++     1.4,
++     4.5
++    ],
++    "period": 0.0
++   }
++  },
++  {
++   "at": 138,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": -25,
++     "top": 70,
++     "steps": 39,
++     "damage": 20000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 12
++    }
++   ]
++  },
++  {
++   "at": 152,
++   "enemies": {
++    "n": 80,
++    "x": [
++     -4.1,
++     4.1
++    ],
++    "depth": 8,
++    "hp": 420
++   }
++  },
++  {
++   "at": 162,
++   "spikes": {
++    "x": [
++     -1.6,
++     1.6
++    ],
++    "period": 2.0
++   }
++  },
++  {
++   "at": 174,
++   "barrels": [
++    {
++     "x": -3.1,
++     "w": 1.7,
++     "hp": 14000,
++     "reward": "count",
++     "amount": 40
++    },
++    {
++     "x": 0.0,
++     "w": 1.7,
++     "hp": 3000,
++     "reward": "none",
++     "amount": 0.5
++    },
++    {
++     "x": 3.1,
++     "w": 1.7,
++     "hp": 14000,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 196,
++   "enemies": {
++    "n": 130,
++    "x": [
++     -4.1,
++     4.1
++    ],
++    "depth": 14,
++    "hp": 900
++   }
++  }
++ ]
++}
+\ No newline at end of file
+diff --git a/lab/levels/c4.replay.json b/lab/levels/c4.replay.json
+new file mode 100644
+index 0000000..a18fe6c
+--- /dev/null
++++ b/lab/levels/c4.replay.json
+@@ -0,0 +1 @@
++{"hash":"33de50d98505a8dd","lateral":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-341,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-42,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-640,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1308,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-707,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,682,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-180,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,177,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,505,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-505,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-177,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,341,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1200,-1200,400,0,0,0,0,0,0,-650,-650,-650,-650,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1024,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-586,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,1333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,88,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,337,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-679,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,184,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,347,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,-1333,-1333,-184,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,1333,1333,1333,1333,1333,1323,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-669,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"level":"c4","seed":1,"unit":0.0001,"version":"scratch","won":true}
+\ No newline at end of file
+diff --git a/lab/levels/c4.route.json b/lab/levels/c4.route.json
+new file mode 100644
+index 0000000..2beb095
+--- /dev/null
++++ b/lab/levels/c4.route.json
+@@ -0,0 +1 @@
++{"0":[],"2":[],"5":[],"6":[-2.25],"9":[],"11":[],"14":[]}
+\ No newline at end of file
+diff --git a/lab/levels/c5.json b/lab/levels/c5.json
+new file mode 100644
+index 0000000..bb59d16
+--- /dev/null
++++ b/lab/levels/c5.json
+@@ -0,0 +1,343 @@
++{
++ "id": "c5",
++ "name": "第五關：兩條路",
++ "length": 205,
++ "goal": {
++  "type": "boss",
++  "boss_hp": 330000
++ },
++ "start": {
++  "soldiers": 3
++ },
++ "divider": {
++  "from": 30,
++  "to": 190,
++  "x": 0.2
++ },
++ "rows": [
++  {
++   "at": 18,
++   "barrels": [
++    {
++     "x": -2.4,
++     "w": 1.7,
++     "hp": 40,
++     "reward": "count",
++     "amount": 2,
++     "key": true
++    },
++    {
++     "x": 2.6,
++     "w": 1.7,
++     "hp": 60,
++     "reward": "count",
++     "amount": 3,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 28,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 1.7,
++     "hp": 150,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 38,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 260,
++     "reward": "count",
++     "amount": 5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 48,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 1300,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 60,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 900,
++     "reward": "count",
++     "amount": 8
++    }
++   ]
++  },
++  {
++   "at": 72,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 4200,
++     "reward": "weapon",
++     "amount": 0.5,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 84,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 4000,
++     "reward": "count",
++     "amount": 14,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 98,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 6500,
++     "reward": "atk",
++     "amount": 0.5
++    }
++   ]
++  },
++  {
++   "at": 112,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 16000,
++     "reward": "count",
++     "amount": 25,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 128,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 26000,
++     "reward": "count",
++     "amount": 30
++    }
++   ]
++  },
++  {
++   "at": 144,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 40000,
++     "reward": "count",
++     "amount": 45,
++     "key": true
++    }
++   ]
++  },
++  {
++   "at": 160,
++   "barrels": [
++    {
++     "x": 2.6,
++     "w": 2.2,
++     "hp": 60000,
++     "reward": "count",
++     "amount": 50
++    }
++   ]
++  },
++  {
++   "at": 44,
++   "enemies": {
++    "n": 14,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 5,
++    "hp": 90
++   }
++  },
++  {
++   "at": 64,
++   "enemies": {
++    "n": 26,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 6,
++    "hp": 220
++   }
++  },
++  {
++   "at": 82,
++   "enemies": {
++    "n": 40,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 6,
++    "hp": 420
++   }
++  },
++  {
++   "at": 102,
++   "enemies": {
++    "n": 54,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 8,
++    "hp": 800
++   }
++  },
++  {
++   "at": 122,
++   "enemies": {
++    "n": 70,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 8,
++    "hp": 1500
++   }
++  },
++  {
++   "at": 146,
++   "enemies": {
++    "n": 90,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 10,
++    "hp": 2400
++   }
++  },
++  {
++   "at": 170,
++   "enemies": {
++    "n": 110,
++    "x": [
++     -4.1,
++     -0.9
++    ],
++    "depth": 10,
++    "hp": 3200
++   }
++  },
++  {
++   "at": 54,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": -5,
++     "top": 18,
++     "steps": 24,
++     "damage": 1500
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 92,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": -15,
++     "top": 50,
++     "steps": 33,
++     "damage": 9000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 3
++    }
++   ]
++  },
++  {
++   "at": 136,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "count",
++     "start": -40,
++     "top": 120,
++     "steps": 41,
++     "damage": 38000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 5
++    }
++   ]
++  },
++  {
++   "at": 182,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": 0,
++     "effect": "multiply",
++     "start": 1.0,
++     "top": 1.6,
++     "steps": 7,
++     "damage": 70000
++    },
++    {
++     "from": 0,
++     "to": 4.5,
++     "effect": "count",
++     "start": 10
++    }
++   ]
++  }
++ ]
++}
+\ No newline at end of file
+diff --git a/lab/levels/c5.replay.json b/lab/levels/c5.replay.json
+new file mode 100644
+index 0000000..2747862
+--- /dev/null
++++ b/lab/levels/c5.replay.json
+@@ -0,0 +1 @@
++{"hash":"72dd7b0b52d334f1","lateral":[0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,673,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-679,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,679,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-834,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,834,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-512,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1011,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1172,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-167,0,0,0,0,0,0,0,0,0,0,0,-1333,-200,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-467,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,242,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-242,0,0,0,0,0,0,0,0,867,0,0,0,0,0,0,0,0,0,0,0,1333,1133,0,0,0,0,0,0,0,0,0,0,1333,1333,1177,0,0,0,0,0,0,0,0,0,1333,1333,216,0,0,0,0,0,0,0,0,0,1333,1333,105,0,0,0,0,0,0,0,0,0,1333,1333,691,0,0,0,0,0,0,0,0,0,1333,1333,393,0,0,0,0,0,0,0,0,0,1333,1333,691,0,0,0,0,0,0,0,0,0,1333,1333,350,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1248,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,787,0,0,0,0,0,0,0,0,0,-1333,-45,0,0,0,0,0,0,0,0,0,0,-711,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-444,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,444,0,0,0,-733,0,0,0,0,0,0,0,0,0,0,0,-1333,-482,0,0,0,0,0,0,0,0,0,0,-609,0,0,0,0,0,0,0,0,0,0,0,-5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,311,0,0,0,0,0,0,0,0,0,0,0,1333,467,0,0,0,0,0,0,0,0,0,0,1333,1333,671,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-972,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,623,0,0,0,0,0,0,0,0,0,0,-1333,-45,0,0,0,0,0,0,0,0,0,0,200,0,0,0,0,0,0,0,0,0,0,0,1333,181,0,0,0,0,0,0,0,0,0,0,557,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-444,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,44,0,0,0,-1333,-267,0,0,0,0,0,0,0,0,0,0,-467,0,0,0,0,0,0,0,0,0,0,0,1134,0,0,0,0,0,0,0,0,0,0,0,1333,1333,67,0,0,0,0,0,0,0,0,0,1333,1333,766,0,0,0,0,0,0,0,0,0,1333,634,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-317,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1039,0,0,0,0,0,-1333,-867,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1054,0,0,0,0,0,0,0,0,0,-1333,-1333,-428,0,0,0,0,0,0,0,0,0,-1333,-1333,-571,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-785,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-664,0,0,0,0,0,0,0,0,0,0,0,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,1333,98,0,-1333,-867,0,0,0,0,0,0,0,0,0,0,-1333,-823,0,0,0,0,0,0,0,0,0,0,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333,-1333],"level":"c5","seed":1,"unit":0.0001,"version":"scratch","won":true}
+\ No newline at end of file
+diff --git a/lab/levels/c5.route.json b/lab/levels/c5.route.json
+new file mode 100644
+index 0000000..e0f7799
+--- /dev/null
++++ b/lab/levels/c5.route.json
+@@ -0,0 +1 @@
++{"0":[],"1":[],"2":[],"3":[],"4":[-2.25],"6":[],"7":[],"9":[],"10":[],"12":[],"13":[],"15":[],"16":[2.25],"18":[],"19":[2.6],"21":[]}
+\ No newline at end of file
+diff --git a/lab/load.py b/lab/load.py
+new file mode 100644
+index 0000000..b27aaef
+--- /dev/null
++++ b/lab/load.py
+@@ -0,0 +1,43 @@
++"""Loads batch.py's files into two tables: runs (one line per game) and barrels (one per barrel)."""
++import gzip, json, glob, os, sys
++import numpy as np, pandas as pd
++COL = ["row","slot","n","tag","early","hp","amount","x","w","spawn_t","range_t","total","field","tier","lasting","power","lined","hit_t","hit_s","break_t","taken","over","blast","fate","end_t","gain","b_total","b_tier","bullets"]
++TAG = ["增員","攻速","攻擊","武器","普通","爆炸"]
++WINDOW = 17.8/5.0
++SEG = [0,5,10,15,20,25,30,35,40,99]
++SEGN = ["0–5","5–10","10–15","15–20","20–25","25–30","30–35","35–40","40～Boss"]
++ARMY = [0,9,29,59,99,199,299,10**9]; ARMYN = ["1–9","10–29","30–59","60–99","100–199","200–299","滿編 300"]
++BOTS = ["greedy","mediocre","skilled"]
++def load(res, variant, seeds, bots=BOTS, barrels=True):
++    runs, bars = [], []
++    lo, hi = seeds
++    for bot in bots:
++        for path in sorted(glob.glob(f"{res}/{variant}.{bot}.*.jsonl.gz")):
++            a, b = (int(v) for v in path.split(".")[-3].split("-"))
++            if b < lo or a > hi: continue
++            with gzip.open(path, "rt") as f:
++                for line in f:
++                    d = json.loads(line)
++                    if not lo <= d["seed"] <= hi: continue
++                    bs = d.pop("barrels"); d["variant"] = variant
++                    runs.append(d)
++                    if barrels:
++                        bars += [[bot, d["seed"]] + r for r in bs]
++    R = pd.DataFrame(runs).drop_duplicates(["bot","seed"])
++    B = pd.DataFrame(bars, columns=["bot","seed"]+COL).drop_duplicates(["bot","seed","row","slot"]) if barrels else None
++    if barrels and len(B):
++        end = R.set_index(["bot","seed"])["seconds"]
++        B["entered"] = B.range_t >= 0
++        # A barrel counts as finished once broken or gone past the squad's front, WINDOW after it came
++        # into range. The run may end, or the boss sweep the lane, before that: left out of the rates.
++        last = B.end_t.where(B.end_t >= 0, pd.Series(end.reindex(pd.MultiIndex.from_arrays([B.bot, B.seed])).values, index=B.index))
++        B["done"] = B.entered & ((B.fate == 1) | (B.fate == 2) | (last - B.range_t >= WINDOW))
++        B["broken"] = B.fate == 1
++        B["seg"] = pd.cut(B.range_t, SEG, right=False, labels=SEGN)
++        B["armyb"] = pd.cut(B.field, ARMY, labels=ARMYN)
++        B["share"] = (B.break_t - B.range_t)/WINDOW
++        B["need"] = B.hp/(B.lasting.clip(lower=1)*WINDOW)
++        B["need_lined"] = B.hp/((B.lasting*B.lined).clip(lower=1)*WINDOW)
++    return R, B
++def pct(x, q): 
++    x = np.asarray([v for v in x if v==v], float); return float(np.percentile(x,q)) if len(x) else float("nan")
+diff --git a/lab/make_levels.py b/lab/make_levels.py
+new file mode 100644
+index 0000000..96d9ce4
+--- /dev/null
++++ b/lab/make_levels.py
+@@ -0,0 +1,72 @@
++#!/usr/bin/env python3
++"""Draft levels 2 to 5 (scratch). Original layouts; numbers tuned only until the strategies come apart."""
++import json
++W=1.7; L,M,R=-3.1,0.0,3.1
++def b(x,hp,r,a=0.5,key=False,w=W):
++    d={"x":x,"w":w,"hp":hp,"reward":r,"amount":a}
++    if key: d["key"]=True
++    return d
++def g(f,t,e,s,top=None,steps=None,dmg=None,**k):
++    d={"from":f,"to":t,"effect":e,"start":s}
++    if top is not None: d.update(top=top,steps=steps,damage=dmg)
++    d.update(k); return d
++def en(at,n,hp,x=(-4,4),depth=8): return {"at":at,"enemies":{"n":n,"x":list(x),"depth":depth,"hp":hp}}
++def sp(at,a,z,period=0.0): return {"at":at,"spikes":{"x":[a,z],"period":period}}
++def B(at,*bs): return {"at":at,"barrels":list(bs)}
++def G(at,*gs): return {"at":at,"gates":list(gs)}
++T=[]
++# 2: one hard barrel is worth more than three soft ones, and a wall that asks for the fire.
++T.append({"id":"c2","name":"第二關：打開那面牆","length":190,"goal":{"type":"reach"},"start":{"soldiers":3},"rows":[
++ B(18,b(L,40,"count",2),b(M,40,"none"),b(R,190,"weapon",0.5,True)),
++ B(34,b(L,90,"count",3),b(M,90,"spd"),b(R,330,"count",12,True)),
++ B(52,b(L,1100,"weapon",0.5,True),b(M,200,"none"),b(R,300,"count",5)),
++ en(66,14,150),
++ B(80,b(L,700,"count",8),b(M,700,"count",8),b(R,5200,"count",45,True)),
++ G(98,g(-4.5,0,"count",10),g(0,4.5,"count",-15,40,40,7000)),
++ B(114,b(L,2500,"atk"),b(M,9000,"weapon",0.5,True),b(R,2500,"count",15)),
++ en(128,36,420),
++ B(142,b(L,6000,"count",25),b(M,3000,"none"),b(R,30000,"count",90,True)),
++ B(180,b(-3.0,70000,"none",w=2.85),b(0,70000,"none",w=2.85),b(3.0,70000,"none",w=2.85))]})
++# 3: every growth gate shares its road with barrels: the same seconds of fire can go to one only.
++T.append({"id":"c3","name":"第三關：先打門，還是先打桶","length":205,"goal":{"type":"boss","boss_hp":330000},"start":{"soldiers":2},"rows":[
++ B(18,b(L,30,"count",2,True),b(M,30,"count",2),b(R,120,"weapon")),
++ B(32,b(L,150,"weapon",0.5,True),b(M,60,"none"),b(R,110,"count",4)),
++ G(48,g(-4.5,0,"count",-6,20,27,1500),g(0,4.5,"count",4)),
++ B(52,b(L,300,"count",4),b(M,120,"none"),b(R,700,"weapon",0.5,True)),
++ G(76,g(-4.5,0,"divide",-1,45,24,5200),g(0,4.5,"count",10)),
++ B(80,b(L,900,"count",6),b(M,400,"none"),b(R,3200,"weapon",0.5,True)),
++ en(94,24,220),
++ G(110,g(-4.5,0,"multiply",1.0,1.6,7,16000),g(0,4.5,"count",-20,50,36,13000)),
++ B(114,b(L,3000,"atk"),b(M,1500,"none"),b(R,5200,"count",30,True)),
++ en(130,46,560),
++ G(148,g(-4.5,0,"count",20),g(0,4.5,"count",-40,130,35,42000)),
++ B(152,b(L,16000,"count",60,True),b(M,4000,"none"),b(R,9000,"spd")),
++ en(170,60,900),
++ G(190,g(-4.5,0,"multiply",1.1,1.5,5,60000),g(0,4.5,"count",30))]})
++# 4: where to stand matters as much as what to shoot.
++T.append({"id":"c4","name":"第四關：刺與人海","length":205,"goal":{"type":"clear"},"start":{"soldiers":3},"rows":[
++ B(18,b(L,50,"count",2),b(M,50,"count",2,True),b(R,150,"weapon",0.5,True)),
++ sp(30,-4.5,-1.4),
++ B(38,b(L,260,"weapon",0.5),b(M,90,"none"),b(R,180,"count",6,True)),
++ en(52,18,130,(-0.5,4.2)),
++ sp(60,0.8,4.5),
++ B(68,b(L,900,"weapon",0.5,True),b(M,240,"none"),b(R,500,"count",8)),
++ G(84,g(-4.5,0,"unit",10,unit=1,seal=5000),g(0,4.5,"count",8)),
++ en(98,50,170,(-4,0.5),6),
++ sp(106,-4.5,-0.4,2.0),
++ B(116,b(L,5000,"count",30,True),b(M,1200,"none"),b(R,2600,"atk")),
++ sp(126,1.4,4.5),
++ G(138,g(-4.5,0,"count",-25,70,39,20000),g(0,4.5,"count",12)),
++ en(152,80,420,(-4.1,4.1),8),
++ sp(162,-1.6,1.6,2.0),
++ B(174,b(L,14000,"count",40),b(M,3000,"none"),b(R,14000,"weapon",0.5,True)),
++ en(196,130,900,(-4.1,4.1),14)]})
++# 5: a split road, crowd on the left, stock on the right; the divider ends before the squad, so the
++# army itself is never squeezed between walls.
++rows=[B(18,b(-2.4,40,"count",2,True),b(2.6,60,"count",3,True)),B(28,b(2.6,150,"weapon",0.5,True))]
++right=[(38,260,"count",5,True),(48,1300,"weapon",0.5,True),(60,900,"count",8,False),(72,4200,"weapon",0.5,True),(84,4000,"count",14,True),(98,6500,"atk",0.5,False),(112,16000,"count",25,True),(128,26000,"count",30,False),(144,40000,"count",45,True),(160,60000,"count",50,False)]
++rows+=[B(at,b(2.6,hp,r,a,k,2.2)) for at,hp,r,a,k in right]
++rows+=[en(at,n,hp,(-4.1,-0.9),d) for at,n,hp,d in ((44,14,90,5),(64,26,220,6),(82,40,420,6),(102,54,800,8),(122,70,1500,8),(146,90,2400,10),(170,110,3200,10))]
++rows+=[G(54,g(-4.5,0,"count",-5,18,24,1500),g(0,4.5,"count",1)),G(92,g(-4.5,0,"count",-15,50,33,9000),g(0,4.5,"count",3)),G(136,g(-4.5,0,"count",-40,120,41,38000),g(0,4.5,"count",5)),G(182,g(-4.5,0,"multiply",1.0,1.6,7,70000),g(0,4.5,"count",10))]
++T.append({"id":"c5","name":"第五關：兩條路","length":205,"goal":{"type":"boss","boss_hp":330000},"start":{"soldiers":3},"divider":{"from":30,"to":190,"x":0.2},"rows":rows})
++for t in T: json.dump(t,open(f"lab/levels/{t['id']}.json","w"),ensure_ascii=False,indent=1)
+diff --git a/lab/seed_report.py b/lab/seed_report.py
+new file mode 100644
+index 0000000..4e356e5
+--- /dev/null
++++ b/lab/seed_report.py
+@@ -0,0 +1,24 @@
++#!/usr/bin/env python3
++"""The user's seed, stretch by stretch. Usage: seed_report.py DIR(with <bot>.json) OUT.md"""
++import json, sys
++U={6:9,12:38,19:114,25:349,31:539,38:797,43:869}; D={}
++for b in ("skilled","greedy","mediocre"): D[b]=json.load(open(f"{sys.argv[1]}/{b}.json"))
++N={"COUNT":"增員","WEAPON":"武器","ATK":"攻擊","SPD":"攻速"}
++out=["| 時間 s | 使用者總兵力 | "+" | ".join(f"{b} 總兵力／武器階／持久 DPS" for b in D)+" |","| --- | --- | --- | --- | --- |"]
++for t,u in U.items():
++    c=[]
++    for b,d in D.items():
++        s=[x for x in d["series"] if x[0]==t]; c.append(f"{s[0][1]}／{s[0][3]}／{s[0][4]:,}" if s else "已戰敗")
++    out.append(f"| {'Boss 登場' if t==43 else t} | {u} | "+" | ".join(c)+" |")
++for b,d in D.items():
++    out+=[f"\n### {b}：{'勝利' if d['won'] else '戰敗'}，{d['seconds']:.1f} s，最高 {d['peak']} 人\n","| 段落 s | 拿到的木桶獎勵 | 木桶增員 | 過門（淨增減） | 地刺、碰撞與敵人損失 | 段末兵力 |","| --- | --- | --- | --- | --- | --- |"]
++    edges=[0]+list(U)
++    for a,z in zip(edges,edges[1:]):
++        L=[x for x in d["log"] if a<x[0]<=z]; r={}
++        for x in L:
++            if x[1]=="barrel" and x[2] in N: r[N[x[2]]]=r.get(N[x[2]],0)+1
++        cnt=sum(x[3] for x in L if x[1]=="barrel" and x[2]=="COUNT")
++        g=[x for x in L if x[1]=="gate"]; net=[x[5]-x[4]+x[6]-sum(y[3] for y in L if y[0]==x[0] and y[1]=="barrel" and y[2]=="COUNT") for x in g]
++        lost=sum(x[3] for x in L if x[1]=="lost"); s=[x for x in d["series"] if x[0]==min(z,43)]
++        out.append(f"| {a}–{z} | {'、'.join(f'{k}×{v}' for k,v in r.items()) or '—'} | +{cnt:.0f} | {len(g)} 排：{'、'.join(f'{v:+.0f}' for v in net) or '—'} | −{lost:.0f} | {s[0][1] if s else '—'} |")
++open(sys.argv[2],"w").write("\n".join(out)); print("\n".join(out))
+diff --git a/lab/stats.py b/lab/stats.py
+new file mode 100644
+index 0000000..ef0d74c
+--- /dev/null
++++ b/lab/stats.py
+@@ -0,0 +1,130 @@
++#!/usr/bin/env python3
++"""Every baseline table as Markdown and CSV. Usage: stats.py --res DIR --variant base --seeds 101-600 --out DIR"""
++import argparse, os, sys
++import numpy as np, pandas as pd
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++from load import *
++ap = argparse.ArgumentParser()
++for k in ("res","variant","seeds","out"): ap.add_argument("--"+k, required=True)
++a = ap.parse_args(); lo, hi = map(int, a.seeds.split("-")); os.makedirs(a.out, exist_ok=True)
++R, B = load(a.res, a.variant, (lo,hi))
++md = [f"# {a.variant}，seed {a.seeds}\n"]
++def put(title, df, note=""):
++    name = title.split("｜")[0]
++    df.to_csv(f"{a.out}/{name}.csv", index=False)
++    md.append(f"\n## {title}\n\n{note}\n\n" + df.to_markdown(index=False, disable_numparse=True))
++def p3(x, d=0): return "／".join(f"{pct(x,q):.{d}f}" for q in (10,50,90))
++def mean(x, d=0): x=[v for v in x if v==v]; return f"{np.mean(x):.{d}f}" if len(x) else "—"
++def rate(k, n): return f"{100*k/n:.1f}%" if n else "—"
++
++rows=[]
++for b in BOTS:
++    r=R[R.bot==b]; arr=r[r.boss_soldiers>=0]; won=r[r.won]
++    rows.append({"bot":b,"局數":len(r),"勝率":rate(r.won.sum(),len(r)),"通關 s 平均":mean(won.seconds,1),"通關 s P10／50／90":p3(won.seconds,1),
++      "到 Boss 局數":len(arr),"Boss 登場兵力 平均":mean(arr.boss_soldiers),"P10／50／90":p3(arr.boss_soldiers),"持久 DPS P10／50／90":p3(arr.boss_lasting_power),
++      "≥1000 人（登場／全部局）":rate((arr.boss_soldiers>=1000).sum(),len(r)),"Boss 戰 s 平均":mean(arr.boss_seconds,1),"P10／50／90 ":p3(arr.boss_seconds,1),
++      "到 Boss 後勝率":rate(arr.won.sum(),len(arr))})
++put("01_總覽｜勝率、時間與 Boss 登場兵力", pd.DataFrame(rows))
++
++rows=[]
++for b in BOTS:
++    for s in SEGN:
++        d=B[(B.bot==b)&(B.seg==s)]; f=d[d.done]; br=f[f.broken]
++        rows.append({"bot":b,"進射程時段 s":s,"進入射程":len(d),"有效樣本":len(f),"擊破率":rate(f.broken.sum(),len(f)),"完全未受攻擊":rate((f.hit_t<0).sum(),len(f)),
++          "受攻擊未擊破":rate(((f.hit_t>=0)&~f.broken).sum(),len(f)),"擊破時間占比 平均":mean(br.share,2),"P10／50／90":p3(br.share,2),
++          "專注需求比例（全軍火力）P10／50／90":p3(f.need,3),"（能對準的火力）P10／50／90":p3(f.need_lined,3),
++          "增員":rate(f[f.tag==0].broken.sum(),(f.tag==0).sum()),"武器":rate(f[f.tag==3].broken.sum(),(f.tag==3).sum()),
++          "攻擊":rate(f[f.tag==2].broken.sum(),(f.tag==2).sum()),"攻速":rate(f[f.tag==1].broken.sum(),(f.tag==1).sum())})
++    d=B[B.bot==b]
++    rows.append({"bot":b,"進射程時段 s":"全部","進入射程":int(d.entered.sum()),"有效樣本":int(d.done.sum()),"擊破率":rate(d[d.done].broken.sum(),d.done.sum()),
++        "完全未受攻擊":rate((d[d.done].hit_t<0).sum(),d.done.sum()),"受攻擊未擊破":rate(((d[d.done].hit_t>=0)&~d[d.done].broken).sum(),d.done.sum()),
++        "擊破時間占比 平均":mean(d[d.done&d.broken].share,2),"P10／50／90":p3(d[d.done&d.broken].share,2),
++        "專注需求比例（全軍火力）P10／50／90":p3(d[d.done].need,3),"（能對準的火力）P10／50／90":p3(d[d.done].need_lined,3),
++        **{n:rate(d[d.done&(d.tag==t)].broken.sum(),(d.done&(d.tag==t)).sum()) for n,t in (("增員",0),("武器",3),("攻擊",2),("攻速",1))}})
++put("02_分時段擊破｜有效樣本＝進過射程，而且已擊破或走過軍團", pd.DataFrame(rows))
++
++rows=[]
++for b in BOTS:
++    d=B[B.bot==b]; k=R[R.bot==b]
++    rows.append({"bot":b,"每局生成":mean(d.groupby("seed").size().reindex(k.seed).fillna(0),1),"每局進入射程":mean(d[d.entered].groupby("seed").size().reindex(k.seed).fillna(0),1),
++      "每局擊破":mean(d[d.broken].groupby("seed").size().reindex(k.seed).fillna(0),1),"每局獎勵桶擊破":mean(d[d.broken&(d.tag<4)].groupby("seed").size().reindex(k.seed).fillna(0),1),
++      "生成後未進射程":int((~d.entered).sum()),"進射程後被 Boss 清場或局已結束":int((d.entered&~d.done).sum())})
++put("03_每局木桶數｜", pd.DataFrame(rows))
++
++rows=[]
++for b in BOTS:
++    for t in range(6):
++        f=B[(B.bot==b)&(B.tag==t)&B.done]; br=f[f.broken]
++        rows.append({"bot":b,"種類":TAG[t],"有效樣本":len(f),"擊破率":rate(len(br),len(f)),"可射擊時間 s 平均":mean((np.where(f.broken,f.break_t,f.range_t+WINDOW)-f.range_t),2),
++          "首次命中 s P10／50／90":p3((f[f.hit_t>=0].hit_t-f[f.hit_t>=0].range_t),2),"累積命中 s 平均":mean(f.hit_s/60,2),"擊破 s P10／50／90":p3(br.break_t-br.range_t,2),
++          "血量 P10／50／90":p3(f.hp),"承受傷害 平均":mean(f.taken),"溢出傷害÷血量 中位":f"{pct(br.over/br.hp,50):.2f}" if len(br) else "—","被爆炸擊破":rate(br.blast.sum(),len(br)),
++          "實際獎勵 平均":mean(br.gain,2) if t<4 else "—"})
++put("04_各種木桶｜", pd.DataFrame(rows))
++
++rows=[]
++G=B[B.entered].groupby(["bot","seed","row"])
++rw=G.agg(n=("tag","size"),done=("done","all"),broken=("broken","sum"),rewards=("tag",lambda t:(t<4).sum()),t=("range_t","min"),field=("field","first"),early=("early","first")).reset_index()
++got=B[B.entered&B.broken&(B.tag<4)].groupby(["bot","seed","row"]).size().rename("got"); high=B[B.entered&B.broken&(B.tag.isin([0,3]))].groupby(["bot","seed","row"]).size().rename("high")
++rw=rw.merge(got,how="left",on=["bot","seed","row"]).merge(high,how="left",on=["bot","seed","row"]).fillna({"got":0,"high":0})
++rw["seg"]=pd.cut(rw.t,SEG,right=False,labels=SEGN); rw["armyb"]=pd.cut(rw.field,ARMY,labels=ARMYN)
++def rowline(key,name,d):
++    f=d[d.done]; two=f[f.rewards>=2]
++    return {"bot":key,"分組":name,"有效排數":len(f),"平均擊破桶數":mean(f.broken,2),"平均桶數":mean(f.n,2),"整排全破":rate((f.broken==f.n).sum(),len(f)),"平均拿到獎勵":mean(f.got,2),
++      "拿到 ≥2 個獎勵":rate((f.got>=2).sum(),len(f)),"有 ≥2 個獎勵的排":len(two),"其中拿到 ≥2":rate((two.got>=2).sum(),len(two)),"其中全拿":rate((two.got==two.rewards).sum(),len(two)),"單排最多獎勵":int(f.got.max()) if len(f) else 0}
++for b in BOTS:
++    d=rw[rw.bot==b]; rows.append(rowline(b,"全部",d))
++    for s in SEGN: rows.append(rowline(b,s+" s",d[d.seg==s]))
++    for s in ARMYN: rows.append(rowline(b,"場上 "+s,d[d.armyb==s]))
++put("05_同排多獎勵｜一排的桶全部有結果才計入", pd.DataFrame(rows))
++rw.drop(columns=["seg","armyb"]).to_csv(f"{a.out}/rows_raw.csv.gz",index=False)
++
++rows=[]
++for b in BOTS:
++    r=R[R.bot==b]; row={"bot":b,"局數":len(r)}
++    for t in (1,2,3):
++        f=[w.get(str(t),np.nan) for w in r.w_first]; ok=[v for v in f if v==v]
++        row[f"到第 {t} 階 s P10／50／90（達成率）"]=f"{p3(ok,1)}（{rate(len(ok),len(r))}）"
++    alive15=r[r.seconds>=15]; row["15 s 仍為 0 階"]=rate(sum(w.get('15',0)==0 for w in alive15.w_tier_at),len(alive15))+f"（n={len(alive15)}）"
++    rows.append(row)
++put("06_武器升級時間｜", pd.DataFrame(rows))
++
++rows=[]
++S=[]
++for d in R.itertuples():
++    for s in d.series: S.append([d.bot,d.seed,d.won]+s[:6])
++S=pd.DataFrame(S,columns=["bot","seed","won","t","total","field","tier","lasting","power"]); S["reserve"]=S.total-S.field
++S.to_csv(f"{a.out}/series_raw.csv.gz",index=False)
++for b in BOTS:
++    for t in (5,10,15,20,25,30,35,40,43):
++        d=S[(S.bot==b)&(S.t==t)]
++        rows.append({"bot":b,"時間 s":t,"存活局數":len(d),"總兵力 平均":mean(d.total),"P10／50／90":p3(d.total),"場上 平均":mean(d.field),"預備隊 平均":mean(d.reserve),"預備隊 P10／50／90":p3(d.reserve),
++          "持久 DPS 平均":mean(d.lasting),"持久 DPS P10／50／90":p3(d.lasting),"含短時加成 平均":mean(d.power),"短時加成占比":f"{100*(1-d.lasting.sum()/max(d.power.sum(),1)):.1f}%","武器 0／1／2／3 階":"／".join(rate((d.tier==k).sum(),len(d)) for k in range(4))})
++put("07_兵力與火力時間序列｜只算當時還活著的局", pd.DataFrame(rows))
++
++rows=[]
++keys=sorted({k for s in R.sources for k in s})
++for b in BOTS:
++    r=R[R.bot==b]; tot=sum(max(v,0) for s in r.sources for k,v in s.items() if k!="lost")
++    for k in keys:
++        x=[s.get(k,0) for s in r.sources]; rows.append({"bot":b,"來源":k,"每局平均人數":mean(x,1),"P10／50／90":p3(x),"占增員":rate(sum(max(v,0) for v in x),tot) if k!="lost" else "—"})
++put("08_增員來源｜crate＝木桶直接給的人；lost＝陣亡", pd.DataFrame(rows))
++
++rows=[]
++for tier in range(4):
++    for s in ARMYN:
++        f=B[(B.tier==tier)&(B.armyb==s)&B.done]; br=f[f.broken]
++        if len(f): rows.append({"武器階":tier,"場上兵力":s,"有效樣本":len(f),**{b:rate(f[f.bot==b].broken.sum(),(f.bot==b).sum()) for b in BOTS},"擊破時間占比 P10／50／90":p3(br.share,2),
++           "專注需求（全軍）P10／50／90":p3(f.need,4),"專注需求（可對準）P10／50／90":p3(f.need_lined,4),"可對準火力比例 中位":f"{pct(f.lined,50):.2f}","血量 中位":f"{pct(f.hp,50):.0f}","持久 DPS 中位":f"{pct(f.lasting,50):.0f}"})
++put("09_兵力與武器階｜進射程那一刻的狀態", pd.DataFrame(rows))
++
++rows=[]
++for b in BOTS:
++    for g in ("COUNT","DIVIDE","MULTIPLY"):
++        gs=[x for l in R[R.bot==b].growth_gates for x in l if x["effect"]==g and not x["cleared"] and not x["unfinished"]]
++        ch=[x for x in gs if x["chosen"]]
++        neg=[x for x in ch if x["start"]<0]
++        rows.append({"bot":b,"成長門":g,"出現":len(gs),"有射擊":rate(sum(x["shot"] for x in gs),len(gs)),"選擇":rate(len(ch),len(gs)),"選擇後轉正":rate(sum("pos_share" in x for x in neg),len(neg)),
++          "選擇後填滿":rate(sum("top_share" in x for x in ch),len(ch)),"選擇後勝過安全門":rate(sum("beat_share" in x for x in ch if x["safe"] is not None),sum(x["safe"] is not None for x in ch)),"平均收益 人":mean([x.get("gain",0) for x in ch],1)})
++put("10_成長門｜", pd.DataFrame(rows))
++open(f"{a.out}/tables.md","w").write("\n".join(md)+"\n")
++print("ok", len(R), len(B))
+diff --git a/lab/strat.py b/lab/strat.py
+new file mode 100644
+index 0000000..e9537b1
+--- /dev/null
++++ b/lab/strat.py
+@@ -0,0 +1,18 @@
++#!/usr/bin/env python3
++"""A to G on random levels, same seeds. Usage: strat.py STRAT_DIR RES_DIR OUT.md"""
++import sys,os,gzip,json,glob
++import numpy as np
++N=[("still","A 不移動"),("sweep","B 左右掃射"),("lowest","C 最低耐久優先"),("count","D 人數優先"),("weapon","E 武器優先"),("greedy","F greedy"),("skilled","G skilled")]
++out=["| 打法 | 勝率 | 5／10／15／20／30 s 兵力中位 | 15 s 武器 0／1／2／3 階 | 每局取得：增員／武器／短時加成 | 武器桶錯過 | 登場兵力 P10／50／90 | 到 Boss |","| --- | --- | --- | --- | --- | --- | --- | --- |"]
++for b,n in N:
++    f=glob.glob(f"{sys.argv[1]}/base.{b}.*.gz") or glob.glob(f"{sys.argv[2]}/base.{b}.*.gz")
++    R=[json.loads(l) for x in f for l in gzip.open(x,"rt")]; R=[r for r in R if 101<=r["seed"]<=300]; k=len(R)
++    def s(r,t):
++        x=[q for q in r["series"] if q[0]==t]; return x[0] if x else None
++    med="／".join(f"{np.median([ (s(r,t) or [0,0])[1] for r in R]):.0f}" for t in (5,10,15,20,30))
++    al=[s(r,15)[3] for r in R if s(r,15)]; tier="／".join(f"{100*al.count(i)/len(al):.0f}%" for i in range(4)) if al else "—"
++    got=[np.mean([sum(x[3] in t and x[23]==1 for x in r["barrels"]) for r in R]) for t in ((0,),(3,),(1,2))]
++    w=[x for r in R for x in r["barrels"] if x[3]==3 and x[10]>=0 and x[23] in (1,2)]; mi=100*sum(x[23]==2 for x in w)/max(len(w),1)
++    a=[r["boss_soldiers"] for r in R if r["boss_soldiers"]>=0]; q="／".join(f"{np.percentile(a,p):.0f}" for p in (10,50,90)) if a else "—"
++    out.append(f"| {n} | {100*sum(r['won'] for r in R)/k:.1f}% | {med} | {tier} | {got[0]:.1f}／{got[1]:.1f}／{got[2]:.1f} | {mi:.0f}% | {q} | {100*len(a)/k:.0f}% |")
++open(sys.argv[3],"w").write("\n".join(out)); print("\n".join(out))
+diff --git a/lab/variants/A125.json b/lab/variants/A125.json
+new file mode 100644
+index 0000000..22ac648
+--- /dev/null
++++ b/lab/variants/A125.json
+@@ -0,0 +1 @@
++{"mult": 1.25}
+\ No newline at end of file
+diff --git a/lab/variants/A150.json b/lab/variants/A150.json
+new file mode 100644
+index 0000000..97de061
+--- /dev/null
++++ b/lab/variants/A150.json
+@@ -0,0 +1 @@
++{"mult": 1.5}
+\ No newline at end of file
+diff --git a/lab/variants/A200.json b/lab/variants/A200.json
+new file mode 100644
+index 0000000..4e4822d
+--- /dev/null
++++ b/lab/variants/A200.json
+@@ -0,0 +1 @@
++{"mult": 2.0}
+\ No newline at end of file
+diff --git a/lab/variants/B.json b/lab/variants/B.json
+new file mode 100644
+index 0000000..ffed0e7
+--- /dev/null
++++ b/lab/variants/B.json
+@@ -0,0 +1 @@
++{"time": [[0, 1.0], [10, 1.25], [20, 1.5], [30, 1.8]]}
+\ No newline at end of file
+diff --git a/lab/variants/C.json b/lab/variants/C.json
+new file mode 100644
+index 0000000..31b6ea4
+--- /dev/null
++++ b/lab/variants/C.json
+@@ -0,0 +1 @@
++{"kind": {"weapon": 1.6, "count": 1.4, "atk": 1.3, "spd": 1.3, "none": 1.0, "bomb": 1.0}}
+\ No newline at end of file
+diff --git a/lab/variants/D10.json b/lab/variants/D10.json
+new file mode 100644
+index 0000000..25a98f7
+--- /dev/null
++++ b/lab/variants/D10.json
+@@ -0,0 +1 @@
++{"curve": [[0, 30], [5, 269], [10, 739], [15, 1512], [20, 5400], [25, 10800], [30, 28416], [35, 41472], [40, 46080]], "curve_share": 0.1}
+\ No newline at end of file
+diff --git a/lab/variants/D20.json b/lab/variants/D20.json
+new file mode 100644
+index 0000000..1954469
+--- /dev/null
++++ b/lab/variants/D20.json
+@@ -0,0 +1 @@
++{"curve": [[0, 30], [5, 269], [10, 739], [15, 1512], [20, 5400], [25, 10800], [30, 28416], [35, 41472], [40, 46080]], "curve_share": 0.2}
+\ No newline at end of file
+diff --git a/lab/variants/D20r.json b/lab/variants/D20r.json
+new file mode 100644
+index 0000000..21ae6e0
+--- /dev/null
++++ b/lab/variants/D20r.json
+@@ -0,0 +1 @@
++{"curve": [[0, 30], [5, 269], [10, 739], [15, 1512], [20, 5400], [25, 10800], [30, 28416], [35, 41472], [40, 46080]], "curve_share": [[0, 0.05], [5, 0.05], [10, 0.12], [20, 0.2]]}
+\ No newline at end of file
+diff --git a/lab/variants/E.json b/lab/variants/E.json
+new file mode 100644
+index 0000000..a9f7de3
+--- /dev/null
++++ b/lab/variants/E.json
+@@ -0,0 +1 @@
++{"arrange": true}
+\ No newline at end of file
+diff --git a/lab/variants/F1.json b/lab/variants/F1.json
+new file mode 100644
+index 0000000..6cc8255
+--- /dev/null
++++ b/lab/variants/F1.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 22], [4.4, 45], [10, 120], [15, 350], [20, 900], [25, 1500], [30, 2600], [35, 3600], [40, 4500]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 0.8, "spd": 0.8, "none": 1.0, "bomb": 1.0}, "spare": true, "arrange": true, "blast": 0.5}
+\ No newline at end of file
+diff --git a/lab/variants/F2.json b/lab/variants/F2.json
+new file mode 100644
+index 0000000..056f742
+--- /dev/null
++++ b/lab/variants/F2.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 32], [4.4, 80], [10, 250], [15, 700], [20, 1800], [25, 3000], [30, 5000], [35, 7000], [40, 9000]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 0.8, "spd": 0.8, "none": 1.0, "bomb": 1.0}, "spare": true, "arrange": true, "blast": 0.5}
+\ No newline at end of file
+diff --git a/lab/variants/F3.json b/lab/variants/F3.json
+new file mode 100644
+index 0000000..bc66f60
+--- /dev/null
++++ b/lab/variants/F3.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 32], [4.4, 80], [10, 120], [15, 350], [20, 900], [25, 1500], [30, 2600], [35, 3600], [40, 4500]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 0.8, "spd": 0.8, "none": 1.0, "bomb": 1.0}, "spare": true, "arrange": true, "blast": 0.5}
+\ No newline at end of file
+diff --git a/lab/variants/F4.json b/lab/variants/F4.json
+new file mode 100644
+index 0000000..94a36e0
+--- /dev/null
++++ b/lab/variants/F4.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 30], [4.4, 60], [6.5, 60], [7.5, 5]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 0.8, "spd": 0.8}, "blast": 0.5}
+\ No newline at end of file
+diff --git a/lab/variants/F5.json b/lab/variants/F5.json
+new file mode 100644
+index 0000000..984bd9a
+--- /dev/null
++++ b/lab/variants/F5.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 30], [4.4, 100], [6.5, 100], [7.5, 5]], "kind": {"weapon": 1.0, "count": 1.0, "atk": 1.0, "spd": 1.0}, "blast": 0.5}
+\ No newline at end of file
+diff --git a/lab/variants/G1.json b/lab/variants/G1.json
+new file mode 100644
+index 0000000..99d742b
+--- /dev/null
++++ b/lab/variants/G1.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 22], [4.4, 45], [10, 120], [15, 350], [20, 900], [25, 1500], [30, 2600], [35, 3600], [40, 4500]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 0.8, "spd": 0.8, "none": 1.0, "bomb": 1.0}, "blast": 0.5, "soft_crash": true}
+\ No newline at end of file
+diff --git a/lab/variants/G2.json b/lab/variants/G2.json
+new file mode 100644
+index 0000000..acaafd8
+--- /dev/null
++++ b/lab/variants/G2.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 32], [4.4, 80], [10, 250], [15, 700], [20, 1800], [25, 3000], [30, 5000], [35, 7000], [40, 9000]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 0.8, "spd": 0.8, "none": 1.0, "bomb": 1.0}, "blast": 0.5, "soft_crash": true}
+\ No newline at end of file
+diff --git a/lab/variants/O1.json b/lab/variants/O1.json
+new file mode 100644
+index 0000000..e039dce
+--- /dev/null
++++ b/lab/variants/O1.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 16], [4.4, 28], [6.5, 28], [7.5, 5]], "kind": {"weapon": 1.0, "count": 1.0, "atk": 1.0, "spd": 1.0}}
+\ No newline at end of file
+diff --git a/lab/variants/O2.json b/lab/variants/O2.json
+new file mode 100644
+index 0000000..f850300
+--- /dev/null
++++ b/lab/variants/O2.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 22], [4.4, 42], [6.5, 42], [7.5, 5]], "kind": {"weapon": 1.0, "count": 1.0, "atk": 1.0, "spd": 1.0}}
+\ No newline at end of file
+diff --git a/lab/variants/O2a.json b/lab/variants/O2a.json
+new file mode 100644
+index 0000000..da28e3e
+--- /dev/null
++++ b/lab/variants/O2a.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 22], [4.4, 42], [6.5, 42], [7.5, 5]], "kind": {"weapon": 1.0, "count": 1.0, "atk": 1.0, "spd": 1.0}, "arrange": true}
+\ No newline at end of file
+diff --git a/lab/variants/O2m.json b/lab/variants/O2m.json
+new file mode 100644
+index 0000000..c1ad079
+--- /dev/null
++++ b/lab/variants/O2m.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 22], [4.4, 42], [6.5, 42], [7.5, 20], [10, 31], [20, 123], [30, 498], [40, 2000]], "kind": {"weapon": 1.0, "count": 1.0, "atk": 1.0, "spd": 1.0}, "spare": true}
+\ No newline at end of file
+diff --git a/lab/variants/O2w.json b/lab/variants/O2w.json
+new file mode 100644
+index 0000000..ba188f7
+--- /dev/null
++++ b/lab/variants/O2w.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 22], [4.4, 42], [6.5, 42], [7.5, 5]], "kind": {"weapon": 1.5, "count": 1.0, "atk": 1.0, "spd": 1.0}}
+\ No newline at end of file
+diff --git a/lab/variants/O3.json b/lab/variants/O3.json
+new file mode 100644
+index 0000000..d4527b3
+--- /dev/null
++++ b/lab/variants/O3.json
+@@ -0,0 +1 @@
++{"reward_hp": [[0, 30], [4.4, 60], [6.5, 60], [7.5, 5]], "kind": {"weapon": 1.0, "count": 1.0, "atk": 1.0, "spd": 1.0}}
+\ No newline at end of file
+diff --git a/lab/variants/X_atk.json b/lab/variants/X_atk.json
+new file mode 100644
+index 0000000..3905841
+--- /dev/null
++++ b/lab/variants/X_atk.json
+@@ -0,0 +1 @@
++{"withhold": ["atk"]}
+\ No newline at end of file
+diff --git a/lab/variants/X_count.json b/lab/variants/X_count.json
+new file mode 100644
+index 0000000..30e4e63
+--- /dev/null
++++ b/lab/variants/X_count.json
+@@ -0,0 +1 @@
++{"withhold": ["count"]}
+\ No newline at end of file
+diff --git a/lab/variants/X_early.json b/lab/variants/X_early.json
+new file mode 100644
+index 0000000..1272d13
+--- /dev/null
++++ b/lab/variants/X_early.json
+@@ -0,0 +1 @@
++{"only_early_weapon": true}
+\ No newline at end of file
+diff --git a/lab/variants/X_none.json b/lab/variants/X_none.json
+new file mode 100644
+index 0000000..f4df2aa
+--- /dev/null
++++ b/lab/variants/X_none.json
+@@ -0,0 +1 @@
++{"withhold": ["count", "weapon", "atk", "spd"]}
+\ No newline at end of file
+diff --git a/lab/variants/X_spd.json b/lab/variants/X_spd.json
+new file mode 100644
+index 0000000..da1e55d
+--- /dev/null
++++ b/lab/variants/X_spd.json
+@@ -0,0 +1 @@
++{"withhold": ["spd"]}
+\ No newline at end of file
+diff --git a/lab/variants/X_weapon.json b/lab/variants/X_weapon.json
+new file mode 100644
+index 0000000..5311b7f
+--- /dev/null
++++ b/lab/variants/X_weapon.json
+@@ -0,0 +1 @@
++{"withhold": ["weapon"]}
+\ No newline at end of file
+diff --git a/project.godot b/project.godot
+index 8e6d75c..7a0cd88 100644
+--- a/project.godot
++++ b/project.godot
+@@ -5,6 +5,8 @@ config_version=5
+ 
+ [application]
+ 
++run/main_loop_type="LabMain"
++
+ config/name="Battle Evolution"
+ config/version="0.1.8"
+ run/main_scene="res://scenes/main.tscn"
+diff --git a/src/debug/bot/bot_runner.gd b/src/debug/bot/bot_runner.gd
+index 2b38a17..4c5812b 100644
+--- a/src/debug/bot/bot_runner.gd
++++ b/src/debug/bot/bot_runner.gd
+@@ -3,7 +3,7 @@ extends RefCounted
+ ## Plays one whole level with a bot, headless (TEST_PLAN.md section 4), and reports what a
+ ## playtest summary needs.
+ 
+-const BOTS: PackedStringArray = ["greedy", "mediocre"]
++const BOTS: PackedStringArray = ["greedy", "mediocre", "skilled", "still", "sweep", "lowest", "count", "weapon"]
+ ## Appended to a bot name ("greedy-nododge"): the same bot, but it never steps out of a warned
+ ## boss attack (P4-A4 control runs on the same seeds). It still keeps clear of spike traps.
+ const NO_DODGE := "-nododge"
+@@ -11,6 +11,10 @@ const NO_DODGE := "-nododge"
+ const SNAPSHOTS: PackedInt32Array = [5, 15, 30, 60]
+ 
+ 
++static var with_probe := true
++static var lean := false
++
++
+ static func is_bot(name: String) -> bool:
+ 	return name.trim_suffix(NO_DODGE) in BOTS
+ 
+@@ -22,6 +26,11 @@ static func make_bot(name: String, registry: DataRegistry, run_seed: int) -> Bot
+ 			bot = GreedyBot.new(registry)
+ 		"mediocre":
+ 			bot = MediocreBot.new(registry, run_seed)
++		"skilled":
++			bot = SkilledBot.new(registry)
++		"still", "sweep", "lowest", "count", "weapon":
++			bot = OrderBot.new(registry)
++			(bot as OrderBot).policy = name.trim_suffix(NO_DODGE)
+ 		_:
+ 			push_error("unknown bot %s" % name)
+ 			return null
+@@ -35,6 +44,8 @@ static func make_bot(name: String, registry: DataRegistry, run_seed: int) -> Bot
+ static func play(
+ 	bot_name: String, level_id: String, run_seed: int, registry: DataRegistry, max_seconds: float
+ ) -> Dictionary:
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new() if with_probe else null
+ 	var world := SimWorld.new(RunConfig.new(run_seed, RunConfig.Mode.BATTLE, 0, level_id), registry)
+ 	var bot := make_bot(bot_name, registry, run_seed)
+ 	var input := SimInput.new()
+@@ -50,11 +61,11 @@ static func play(
+ 	var threat := ThreatStats.new()
+ 	while world.step_index < limit and _running(world):
+ 		bot.decide(world, input)
+-		for tracker: Variant in [stats, growth, threat]:
++		for tracker: Variant in ([stats, growth, threat] if not lean else [stats, growth]):
+ 			tracker.before_step(world)
+ 		world.step(input)
+ 		events = world.drain_events(events)
+-		for tracker: Variant in [stats, boss_stats, growth, aim, weapons, threat]:
++		for tracker: Variant in ([stats, boss_stats, growth, aim, weapons, threat] if not lean else [stats, growth]):
+ 			tracker.after_step(world, events)
+ 		for t in SNAPSHOTS:
+ 			if world.step_index == roundi(t / SimWorld.DT):
+@@ -74,10 +85,13 @@ static func play(
+ 		"boss_hp_left": roundf(world.boss.hp) if world.level.boss_started else -1.0,
+ 	}
+ 	_add_army(result, arrival, army, world.weapon_tier)
+-	for tracker: Variant in [stats, boss_stats, threat]:
++	for tracker: Variant in ([stats, boss_stats, threat] if not lean else [stats]):
+ 		tracker.add_to(result, world)
+-	for tracker: Variant in [growth, aim, weapons]:
++	for tracker: Variant in ([growth, aim, weapons] if not lean else [growth]):
+ 		tracker.add_to(result)
++	if with_probe:
++		Lab.probe.add_to(result)
++	result["hash"] = "%x" % world.state_hash()
+ 	return result
+ 
+ 
+diff --git a/src/debug/playtest_cli.gd b/src/debug/playtest_cli.gd
+index adf935f..b10436d 100644
+--- a/src/debug/playtest_cli.gd
++++ b/src/debug/playtest_cli.gd
+@@ -1,3 +1,4 @@
++class_name LabMain
+ extends SceneTree
+ ## Headless entry point for tools/playtest.sh (TEST_PLAN.md section 4): plays a level with bots
+ ## and prints one JSON line per run, "playtest: {...}". The shell script splits seeds across
+@@ -17,6 +18,9 @@ func _initialize() -> void:
+ 		"bots": "greedy,mediocre",
+ 		"max-seconds": "600",
+ 		"data": DataRegistry.DATA_DIR,
++		"variant": "",
++		"probe": "1",
++		"lean": "0",
+ 	}
+ 	for arg in OS.get_cmdline_user_args():
+ 		var parts := arg.trim_prefix("--").split("=", true, 1)
+@@ -35,6 +39,9 @@ func _initialize() -> void:
+ 		printerr("playtest_cli.gd: no level '%s' in levels.json" % options["level"])
+ 		quit(2)
+ 		return
++	Lab.load_variant(options["variant"])
++	BotRunner.with_probe = options["probe"] == "1"
++	BotRunner.lean = options["lean"] == "1"
+ 	quit(_run(registry, options))
+ 
+ 
+diff --git a/src/debug/trace_cli.gd b/src/debug/trace_cli.gd
+index c9f5034..9752752 100644
+--- a/src/debug/trace_cli.gd
++++ b/src/debug/trace_cli.gd
+@@ -84,6 +84,8 @@ static func trace(
+ 	out: FileAccess
+ ) -> Dictionary:
+ 	var world := SimWorld.new(RunConfig.new(run_seed, RunConfig.Mode.BATTLE, 0, level_id), registry)
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
+ 	var bot := BotRunner.make_bot(bot_name, registry, run_seed)
+ 	var input := SimInput.new()
+ 	var events := SimEventBuffer.new()
+diff --git a/src/lab/barrel_probe.gd b/src/lab/barrel_probe.gd
+new file mode 100644
+index 0000000..de9074a
+--- /dev/null
++++ b/src/lab/barrel_probe.gd
+@@ -0,0 +1,119 @@
++class_name BarrelProbe
++extends RefCounted
++## Writes down the life of every barrel of a run, called from the lab's CrateSim. Only reads.
++
++const COLUMNS: PackedStringArray = [
++	"row", "slot", "n", "tag", "early", "hp", "amount", "x", "w", "spawn_t", "range_t",
++	"total", "field", "tier", "lasting", "power", "lined", "hit_t", "hit_s", "break_t",
++	"taken", "over", "blast", "fate", "end_t", "gain", "b_total", "b_tier", "bullets"
++]
++enum Fate { OPEN, BROKEN, PASSED, CLEARED }
++const C := {
++	"range_t": 10, "total": 11, "field": 12, "tier": 13, "lasting": 14, "power": 15, "lined": 16,
++	"hit_t": 17, "hit_s": 18, "break_t": 19, "taken": 20, "over": 21, "blast": 22, "fate": 23,
++	"end_t": 24, "gain": 25, "b_total": 26, "b_tier": 27, "bullets": 28
++}
++
++var rows: Array = []
++var series: Array = []
++var _hit_step := PackedInt32Array()
++var _rows_seen := 0
++
++
++func new_row() -> void:
++	_rows_seen += 1
++
++
++func spawned(s: SimState, i: int, slot: int, tag: int, early: bool) -> void:
++	var c := s.crates
++	c.lab_id[i] = rows.size()
++	rows.append([
++		_rows_seen - 1, slot, roundi(s.battle.lane_width / (c.half_width[i] * 2.0 + 0.25)), tag, int(early), snappedf(c.hp[i], 0.01), c.amount[i],
++		snappedf(c.x[i], 0.01), snappedf(c.half_width[i] * 2.0, 0.01), _now(s),
++		-1.0, 0, 0, 0, 0, 0, 0.0, -1.0, 0, -1.0, 0.0, 0.0, 0, Fate.OPEN, -1.0, 0.0, 0, 0, 0
++	])
++	_hit_step.append(-1)
++
++
++func hit(s: SimState, i: int, amount: float, blast: bool) -> void:
++	var id := s.crates.lab_id[i]
++	var r: Array = rows[id]
++	if r[C.hit_t] < 0.0:
++		r[C.hit_t] = _now(s)
++	if _hit_step[id] != s.step_index:
++		_hit_step[id] = s.step_index
++		r[C.hit_s] += 1
++	r[C.taken] += amount
++	r[C.bullets] += 0 if blast else 1
++	if s.crates.hp[i] <= 0.0:
++		r[C.break_t] = _now(s)
++		r[C.over] = -s.crates.hp[i]
++		r[C.blast] = int(blast)
++		r[C.fate] = Fate.BROKEN
++		r[C.b_total] = ArmyOps.total_soldiers(s)
++		r[C.b_tier] = s.weapon_tier
++
++
++func paid(s: SimState, i: int, gain: float) -> void:
++	rows[s.crates.lab_id[i]][C.gain] = gain
++
++
++func ended(s: SimState, i: int, fate: int) -> void:
++	var r: Array = rows[s.crates.lab_id[i]]
++	r[C.end_t] = _now(s)
++	if r[C.fate] == Fate.OPEN:
++		r[C.fate] = fate
++
++
++## Once a step, after the barrels moved: who has just come into rifle range.
++func watch(s: SimState) -> void:
++	var c := s.crates
++	var near := -Lab.RANGE * (1.0 + s.range_bonus) - s.registry.obstacles.depth * 0.5
++	for i in c.count:
++		if c.z[i] < near or c.hp[i] <= 0.0:
++			continue
++		var r: Array = rows[c.lab_id[i]]
++		if r[C.range_t] >= 0.0:
++			continue
++		r[C.range_t] = _now(s)
++		r[C.total] = ArmyOps.total_soldiers(s)
++		r[C.field] = s.soldiers.count
++		r[C.tier] = s.weapon_tier
++		r[C.lasting] = roundi(ArmyOps.lasting_power(s))
++		r[C.power] = roundi(ArmyOps.power(s))
++		r[C.lined] = lined_up(s, i)
++	if s.step_index % 60 == 0:
++		series.append([
++			roundi(_now(s)), ArmyOps.total_soldiers(s), s.soldiers.count, s.weapon_tier,
++			roundi(ArmyOps.lasting_power(s)), roundi(ArmyOps.power(s))
++		])
++
++
++## Share of the squad's fire that meets barrel i with the squad in the best place for it.
++static func lined_up(s: SimState, i: int) -> float:
++	var so := s.soldiers
++	var c := s.crates
++	var limit := SquadSim.lane_limit(s)
++	var at := clampf(c.x[i], -limit, limit)
++	var half := c.half_width[i] + s.registry.obstacles.gap * 0.5
++	var on := 0.0
++	var all := 0.0
++	for j in so.count:
++		var dps := s.unit_dps[so.type_id[j]]
++		all += dps
++		var x := clampf(at + so.offset_x[j], -s.half_lane() + 0.2, s.half_lane() - 0.2)
++		on += dps if absf(x - c.x[i]) <= half else 0.0
++	return snappedf(on / maxf(all, 1e-3), 0.001)
++
++
++func add_to(result: Dictionary) -> void:
++	for r: Array in rows:
++		for k in r.size():
++			if r[k] is float:
++				r[k] = snappedf(r[k], 0.01)
++	result["barrels"] = rows
++	result["series"] = series
++
++
++static func _now(s: SimState) -> float:
++	return snappedf(s.step_index * SimState.DT, 0.01)
+diff --git a/src/lab/barrel_probe.gd.uid b/src/lab/barrel_probe.gd.uid
+new file mode 100644
+index 0000000..dbeadc6
+--- /dev/null
++++ b/src/lab/barrel_probe.gd.uid
+@@ -0,0 +1 @@
++uid://df2ihxscy8g0i
+diff --git a/src/lab/campaign.gd b/src/lab/campaign.gd
+new file mode 100644
+index 0000000..010be0c
+--- /dev/null
++++ b/src/lab/campaign.gd
+@@ -0,0 +1,121 @@
++class_name Campaign
++extends RefCounted
++## Scratch prototype of a hand-made level (P4-A6.1.5): what stands where is written down by the
++## distance at which the squad meets it, and the ordinary battle systems do the rest. While `level`
++## is empty the random schedule runs untouched.
++##
++## {"id","name","length","goal":{"type":"boss"|"clear"|"reach","boss_hp"?},"start":{"soldiers"?,"tier"?},
++##  "rows":[{"at":m,"barrels":[{"x","w","hp","reward","amount","key"?}]},
++##          {"at":m,"gates":[{"from","to","effect","start","top"?,"steps"?,"damage"?,"seal"?,"unit"?}]},
++##          {"at":m,"enemies":{"n","x":[a,b],"depth","hp"}},
++##          {"at":m,"spikes":{"x":[a,b],"period"?}}]}
++
++const AHEAD := 40.0
++const REWARDS := {"count": 0, "spd": 1, "atk": 2, "weapon": 3, "none": 4, "bomb": 4}
++const EFFECTS := {
++	"count": GateEffect.Kind.COUNT, "multiply": GateEffect.Kind.MULTIPLY, "divide": GateEffect.Kind.DIVIDE,
++	"atk": GateEffect.Kind.ATK, "spd": GateEffect.Kind.SPD, "unit": GateEffect.Kind.UNIT
++}
++
++static var level: Dictionary = {}
++static var next: int = 0
++## Per row index, the gate row id it got, for the route bot.
++static var gate_rows := {}
++
++
++static func load_level(path: String) -> void:
++	level = {} if path == "" else JSON.parse_string(FileAccess.get_file_as_string(path))
++	if not level.is_empty():
++		(level["rows"] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _due(a) < _due(b))
++
++
++## Distance run when the row must be put on the road.
++static func _due(row: Dictionary) -> float:
++	# Enemies come towards the squad at 3 m/s of their own, so they set out later.
++	return row["at"] - (AHEAD * 5.0 / 8.0 if row.has("enemies") else AHEAD)
++
++
++static func start(s: SimState) -> void:
++	next = 0
++	gate_rows.clear()
++	var from: Dictionary = level.get("start", {})
++	if from.has("soldiers"):
++		ArmyOps.add_soldiers(s, s.battle.squad_unit, int(from["soldiers"]) - ArmyOps.total_soldiers(s))
++	s.weapon_tier = int(from.get("tier", 0))
++
++
++static func advance(s: SimState) -> void:
++	s.level_time += SimState.DT
++	var rows: Array = level["rows"]
++	var d := s.scroll_distance
++	while next < rows.size() and _due(rows[next]) <= d:
++		if not _place(s, rows[next], next, d):
++			break
++		next += 1
++	if d < float(level["length"]):
++		return
++	match level["goal"]["type"]:
++		"boss":
++			LevelDirector.start_boss(s)
++			if level["goal"].has("boss_hp"):
++				s.boss_max_hp = level["goal"]["boss_hp"]
++				s.boss_hp = s.boss_max_hp
++		"reach":
++			_win(s)
++		"clear":
++			if s.enemies.count == 0 and next >= rows.size():
++				_win(s)
++
++
++static func _win(s: SimState) -> void:
++	s.phase = SimWorld.Phase.WON
++	s.events.push(SimEventBuffer.Kind.RUN_ENDED, s.squad_x, 0.0, 0.0, SimWorld.Phase.WON)
++
++
++## False when a store has no room yet: the row waits and is still put where it belongs.
++static func _place(s: SimState, row: Dictionary, index: int, d: float) -> bool:
++	var z := d - float(row["at"])
++	if row.has("barrels"):
++		if s.crates.count + row["barrels"].size() > CrateStore.CAPACITY:
++			return false
++		Lab.probe.new_row()
++		var slot := 0
++		for b: Dictionary in row["barrels"]:
++			var bomb: bool = b["reward"] == "bomb"
++			var amount := float(b.get("amount", 0.5))
++			var i := s.crates.add(b["x"], b["w"] * 0.5, z, b["hp"], REWARDS[b["reward"]], amount)
++			s.crates.explosive[i] = int(bomb)
++			s.crates.lab_usual[i] = b["hp"]
++			s.crates.lab_row_hp[i] = 1.0
++			Lab.probe.spawned(s, i, slot, Lab.BOMB if bomb else REWARDS[b["reward"]], false)
++			slot += 1
++	elif row.has("gates"):
++		if s.gates.count + row["gates"].size() > GateStore.CAPACITY:
++			return false
++		gate_rows[s.gate_rows_spawned] = index
++		for g: Dictionary in row["gates"]:
++			_gate(s, g, z)
++		s.gate_rows_spawned += 1
++	elif row.has("enemies"):
++		var e: Dictionary = row["enemies"]
++		var n := int(e["n"])
++		for k in n:
++			# An even pattern, no draws: the same crowd every time.
++			var x := lerpf(e["x"][0], e["x"][1], fposmod(k * 0.618034, 1.0))
++			s.enemies.add(0, x, -AHEAD - float(e["depth"]) * (k + 0.5) / n, e["hp"])
++			s.enemies_spawned += 1
++	elif row.has("spikes"):
++		var p: Dictionary = row["spikes"]
++		s.hazards.add(p["x"][0], p["x"][1], z, p.get("period", 0.0), 0.0)
++	return true
++
++
++static func _gate(s: SimState, g: Dictionary, z: float) -> void:
++	var kind: int = EFFECTS[g["effect"]]
++	var steps := int(g.get("steps", 1))
++	var rise := (float(g.get("top", g["start"])) - float(g["start"])) / maxf(steps - 1, 1.0)
++	var hp := float(g.get("damage", 0.0)) / maxf(steps - 1, 1.0)
++	var i := s.gates.add(s.gate_rows_spawned, kind, g["from"], g["to"], z, g["start"], rise, steps, hp)
++	s.gates.unit[i] = int(g.get("unit", -1))
++	s.gates.seal_hp[i] = g.get("seal", 0.0)
++	s.gates.seal_max[i] = s.gates.seal_hp[i]
+diff --git a/src/lab/campaign.gd.uid b/src/lab/campaign.gd.uid
+new file mode 100644
+index 0000000..a0eedcc
+--- /dev/null
++++ b/src/lab/campaign.gd.uid
+@@ -0,0 +1 @@
++uid://cdui7wcf2ciab
+diff --git a/src/lab/control_cli.gd b/src/lab/control_cli.gd
+new file mode 100644
+index 0000000..4c70f14
+--- /dev/null
++++ b/src/lab/control_cli.gd
+@@ -0,0 +1,157 @@
++extends SceneTree
++## P4-A6.1.5 scratch: one barrel row (and, if asked, one growth gate row just before it) against a
++## fixed army, played by fixed ways of steering. No enemies, spikes or other rows.
++## Usage: ... -- --out=file.csv [--variant=x.json] [--seeds=60] [--shots=1: also shotgun mixes]
++
++const POLICIES: PackedStringArray = ["focus", "sweep", "centre", "ordered"]
++const GATE_POLICIES: PackedStringArray = ["gate_first", "barrel_first", "ordered"]
++## Spawn time of the row -> armies as [name, field, reserve, tier].
++const ARMIES := {
++	5.0: [["weak", 5, 0, 0], ["usual", 15, 0, 1], ["strong", 40, 0, 2]],
++	12.0: [["weak", 15, 0, 0], ["usual", 60, 0, 2], ["strong", 120, 0, 3]],
++	20.0: [["weak", 40, 0, 1], ["usual", 150, 0, 2], ["strong", 300, 0, 3]],
++	30.0: [["weak", 80, 0, 1], ["usual", 300, 0, 3], ["strong", 300, 400, 3]],
++}
++
++var _out: FileAccess
++var _registry: DataRegistry
++
++
++func _initialize() -> void:
++	var o := {"out": "", "variant": "", "seeds": "60", "first": "0"}
++	for arg in OS.get_cmdline_user_args():
++		var parts := arg.trim_prefix("--").split("=", true, 1)
++		o[parts[0]] = parts[1]
++	Lab.load_variant(o["variant"])
++	_registry = DataRegistry.load_dir()
++	_out = FileAccess.open(o["out"], FileAccess.WRITE)
++	_out.store_line("scene,t,army,field,tier,shotguns,policy,seed,n,rewards,broken,got,value,value_all,fallen,first_break,gate_level,gate_gain")
++	for t: float in ARMIES:
++		for army: Array in ARMIES[t]:
++			for k in range(int(o["first"]), int(o["first"]) + int(o["seeds"])):
++				for policy in POLICIES:
++					_play("row", t, army, 0.0, policy, 1000 + k)
++				for policy in GATE_POLICIES:
++					_play("gate", t, army, 0.0, policy, 1000 + k)
++				for policy: String in ["focus", "sweep"]:
++					_play("row", t, army, 0.3, policy, 1000 + k)
++	quit()
++
++
++func _play(scene: String, t: float, army: Array, shotguns: float, policy: String, run_seed: int) -> void:
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var w := SimWorld.new(RunConfig.new(run_seed, RunConfig.Mode.BATTLE, 0), _registry)
++	var s: SimState = w._state
++	s.schedule_next = s.schedule_time.size()
++	s.waves_spawned = s.level.wave_count
++	s.crates_scheduled = 10
++	s.weapons_offered = 1
++	s.level_time = t
++	ArmyOps.debug_set(s, 0, 0)
++	var guns := roundi(army[1] * shotguns)
++	ArmyOps.add_soldiers(s, 0, army[1] - guns)
++	ArmyOps.add_soldiers(s, 1, guns)
++	s.reserve_by_type[0] += army[2]
++	s.weapon_tier = army[3]
++	var input := SimInput.new()
++	if scene == "gate":
++		s.pending_gate_rows = 1
++		for k in roundi(0.7 / SimWorld.DT):
++			w.step(input)
++	s.pending_crates = 1
++	s.barrel_lead = 0.0
++	w.step(input)
++	var bot := SkilledBot.new(_registry)
++	var start_total := w.soldier_total
++	var target := _best(w)
++	var gate := _growth_gate(w)
++	var level := 0.0
++	var gain := 0
++	var way := 1.0
++	var steps := 0
++	var pick_x := w.crates.x[target]
++	var picked := 0
++	while steps < 520 and (s.crates.count > 0 or s.gates.count > 0 or steps < 5):
++		steps += 1
++		var x := w.squad_x
++		var speed := Bot.MAX_SPEED
++		if s.gates.count > 0 and gate >= 0:
++			level = s.gates.level[gate] / float(maxi(s.gates.levels[gate] - 1, 1))
++		match policy:
++			"focus":
++				x = pick_x
++			"centre":
++				x = 0.0
++			"sweep":
++				speed = 4.0
++				if absf(w.squad_x) >= minf(w.squad_reach, 3.6) - 0.05:
++					way = -signf(w.squad_x)
++				x = way * 9.0
++			"ordered":
++				x = bot.choose_x(w)
++			"gate_first":
++				x = _gate_x(w, gate) if s.gates.count > 0 else bot.choose_x(w)
++			"barrel_first":
++				# Barrels while there are any; back only for the last moment before the gate.
++				var late := s.gates.count > 0 and -s.gates.z[0] / 5.0 < 0.9
++				x = _gate_x(w, gate) if late else pick_x
++		var step := speed * SimWorld.DT
++		input.lateral = clampf(x - w.squad_x, -step, step)
++		var had := s.gates.count
++		var before := w.soldier_total
++		w.step(input)
++		if had > 0 and s.gates.count == 0:
++			gain = w.soldier_total - before
++	_write(scene, t, army, shotguns, policy, run_seed, start_total + gain - w.soldier_total, level, gain)
++
++
++func _write(scene: String, t: float, army: Array, shotguns: float, policy: String, run_seed: int, fallen: int, level: float, gain: int) -> void:
++	var rows := Lab.probe.rows
++	var rewards := 0
++	var broken := 0
++	var got := 0
++	var value := 0.0
++	var all := 0.0
++	var first := -1.0
++	var added := 0.0
++	for r: Array in rows:
++		var worth: float = [1.0, 0.7, 0.7, 4.0, 0.0, 0.0][r[3]]
++		all += worth
++		rewards += int(r[3] < 4)
++		if r[23] == BarrelProbe.Fate.BROKEN:
++			broken += 1
++			got += int(r[3] < 4)
++			value += worth
++			added += r[25] if r[3] == 0 else 0.0
++			var share: float = (r[19] - r[10]) / 3.56
++			first = share if first < 0.0 else minf(first, share)
++	_out.store_line("%s,%s,%s,%d,%d,%s,%s,%d,%d,%d,%d,%d,%.2f,%.2f,%d,%.3f,%.2f,%d" % [
++		scene, t, army[0], army[1], army[3], shotguns, policy, run_seed, rows.size(), rewards,
++		broken, got, value, all, fallen + roundi(added), first, level, gain])
++
++
++## The most wanted barrel, the leftmost among equals.
++func _best(w: SimWorld) -> int:
++	var best := 0
++	var want := -9
++	var c := w.crates
++	for i in c.count:
++		var tag := Lab.BOMB if c.explosive[i] == 1 else c.reward[i]
++		if Lab.WANT[tag] > want:
++			want = Lab.WANT[tag]
++			best = i
++	return best
++
++
++func _growth_gate(w: SimWorld) -> int:
++	for i in w.gate_count:
++		if w.gate_levels[i] > 1:
++			return i
++	return 0 if w.gate_count > 0 else -1
++
++
++func _gate_x(w: SimWorld, i: int) -> float:
++	var x0 := w.gate_x_min[i]
++	var x1 := w.gate_x_max[i]
++	return Bot.squad_x_for_gate(w, (x0 + x1) * 0.5, x1 - x0)
+diff --git a/src/lab/control_cli.gd.uid b/src/lab/control_cli.gd.uid
+new file mode 100644
+index 0000000..b375790
+--- /dev/null
++++ b/src/lab/control_cli.gd.uid
+@@ -0,0 +1 @@
++uid://5eobcqnnwaqj
+diff --git a/src/lab/dbg.gd.uid b/src/lab/dbg.gd.uid
+new file mode 100644
+index 0000000..f13524f
+--- /dev/null
++++ b/src/lab/dbg.gd.uid
+@@ -0,0 +1 @@
++uid://cjecit2yein6p
+diff --git a/src/lab/lab.gd b/src/lab/lab.gd
+new file mode 100644
+index 0000000..ef7edd1
+--- /dev/null
++++ b/src/lab/lab.gd
+@@ -0,0 +1,138 @@
++class_name Lab
++extends RefCounted
++## P4-A6.1.5 scratch experiments (never part of the game). One variant is active per process; the
++## empty variant leaves the simulation bit for bit as it is (lab/verify.sh proves it).
++##
++## Variant keys, all optional:
++##   mult            every barrel's hit points x this
++##   time            [[from_seconds, x], ...] by the time a barrel comes into rifle range
++##   kind            {"count","spd","atk","weapon","none","bomb": x}
++##   curve           [[seconds, power], ...] expected lasting fire power (log-linear)
++##   curve_share     hit points = power(t) x window x hit_rate x share, never below today's; a
++##                   number, or [[seconds, share], ...] (linear between)
++##   reward_hp       [[seconds, hit points], ...] (log-linear) of a reward barrel before kind and
++##                   spread, by the time it comes into range, never below today's; plain and explosive
++##                   barrels keep today's, so every row leaves a way through
++##   blast           a blast on barrels, as a multiple of today's rule (3 x the row's hit points)
++##   hit_rate        default 0.65, as the growth gates use
++##   spare           true: the least valuable barrel of each row keeps today's hit points
++##   arrange         true: the two best rewards of a later row go to opposite ends
++##   soft_crash      true: an unbroken reward barrel is only missed, it fells nobody (rule change,
++##                   for reference)
++##   withhold        reward kinds that break but pay nothing (ablation)
++##   only_early_weapon  true: nothing pays but the weapons of the opening rows (ablation)
++
++const KIND_NAMES: PackedStringArray = ["count", "spd", "atk", "weapon", "none", "bomb"]
++const BOMB := 5
++const RANGE := 18.0
++## How much a player wants it; also the order arrange and spare use.
++const WANT: PackedInt32Array = [3, 1, 2, 4, 0, -1]
++
++static var v: Dictionary = {}
++static var probe: BarrelProbe = null
++## Weapon barrels broken without a raise (withhold): they still count as taken when rows are drawn.
++static var withheld: int = 0
++
++
++static func start_run() -> void:
++	withheld = 0
++
++
++static func load_variant(path: String) -> void:
++	v = {} if path == "" else JSON.parse_string(FileAccess.get_file_as_string(path))
++
++
++static func curve_power(t: float) -> float:
++	return _log_linear(v["curve"], t)
++
++
++## What row_hp gives becomes this for a barrel with this tag.
++static func tag_hp(row: float, base: float, range_t: float, tag: int) -> float:
++	if not v.has("reward_hp"):
++		return row
++	return base if tag >= 4 else maxf(base, _log_linear(v["reward_hp"], range_t))
++
++
++static func _log_linear(c: Array, t: float) -> float:
++	if t <= c[0][0]:
++		return c[0][1]
++	for k in range(1, c.size()):
++		if t <= c[k][0]:
++			var f: float = (t - c[k - 1][0]) / (c[k][0] - c[k - 1][0])
++			return c[k - 1][1] * pow(c[k][1] / c[k - 1][1], f)
++	return c[c.size() - 1][1]
++
++
++static func window(o: ObstaclesDef, scroll: float) -> float:
++	return (RANGE + o.depth * 0.5 - 0.7) / maxf(scroll, 0.1)
++
++
++## Hit points of a row's ordinary barrel before kind and spread. `base` is today's.
++static func row_hp(base: float, range_t: float, o: ObstaclesDef) -> float:
++	var hp := base * float(v.get("mult", 1.0))
++	for step: Array in v.get("time", []):
++		if range_t >= step[0]:
++			hp = base * float(v.get("mult", 1.0)) * float(step[1])
++	if v.has("curve"):
++		var want := curve_power(range_t) * window(o, 5.0) * float(v.get("hit_rate", 0.65))
++		hp = maxf(hp, want * _share_at(range_t))
++	return hp
++
++
++static func _share_at(t: float) -> float:
++	if not v["curve_share"] is Array:
++		return float(v["curve_share"])
++	var c: Array = v["curve_share"]
++	if t <= c[0][0]:
++		return c[0][1]
++	for k in range(1, c.size()):
++		if t <= c[k][0]:
++			return lerpf(c[k - 1][1], c[k][1], (t - c[k - 1][0]) / (c[k][0] - c[k - 1][0]))
++	return c[c.size() - 1][1]
++
++
++static func kind_mult(tag: int) -> float:
++	return float((v.get("kind", {}) as Dictionary).get(KIND_NAMES[tag], 1.0))
++
++
++static func pays(kind: int, early: bool) -> bool:
++	if v.get("only_early_weapon", false):
++		return kind == CrateReward.Kind.WEAPON and early
++	return not KIND_NAMES[kind] in (v.get("withhold", []) as Array)
++
++
++## The order in which a row's drawn barrels stand from left to right.
++static func arrange(tags: PackedInt32Array, flip: bool) -> PackedInt32Array:
++	var by_want: Array = range(tags.size())
++	by_want.sort_custom(
++		func(a: int, b: int) -> bool:
++			return WANT[tags[a]] > WANT[tags[b]] if WANT[tags[a]] != WANT[tags[b]] else a < b
++	)
++	var out: Array = [by_want[0]]
++	for k in range(by_want.size() - 1, 1, -1):
++		out.append(by_want[k])
++	if by_want.size() > 1:
++		out.append(by_want[1])
++	if flip:
++		out.reverse()
++	return PackedInt32Array(out)
++
++
++static func least_wanted(tags: PackedInt32Array) -> int:
++	var best := 0
++	for k in tags.size():
++		if WANT[tags[k]] < WANT[tags[best]] or (tags[best] == BOMB and tags[k] == 4):
++			best = k
++	# A plain barrel is a better way through than a bomb.
++	for k in tags.size():
++		if tags[k] == 4:
++			return k
++	return best
++
++
++## What a practised player expects a barrel to take: its row's and kind's usual hit points, not the
++## roll, which the game does not show on reward barrels.
++static func usual_hp(world: SimWorld, i: int) -> float:
++	var s: SimState = world._state
++	var o := s.registry.obstacles
++	return s.crates.lab_usual[i]
+diff --git a/src/lab/lab.gd.uid b/src/lab/lab.gd.uid
+new file mode 100644
+index 0000000..75ecccc
+--- /dev/null
++++ b/src/lab/lab.gd.uid
+@@ -0,0 +1 @@
++uid://bryx2e3j1yesg
+diff --git a/src/lab/level_cli.gd b/src/lab/level_cli.gd
+new file mode 100644
+index 0000000..ce419ca
+--- /dev/null
++++ b/src/lab/level_cli.gd
+@@ -0,0 +1,175 @@
++class_name LevelCli
++extends SceneTree
++## Scratch: plays a hand-made level with every strategy, searches a route (H) and checks a replay.
++## godot --headless --path . --script res://src/lab/level_cli.gd -- --level=file.json --do=play|search|replay
++##   [--bots=a,b] [--route=file.json] [--out=file.json]
++
++const TIMES: PackedInt32Array = [5, 10, 15, 20, 30]
++const LIMIT := 150.0
++
++var _registry: DataRegistry
++## Share of the bots' top finger speed allowed.
++var _slow := 1.0
++
++
++func _initialize() -> void:
++	var o := {"level": "", "do": "play", "bots": "still,sweep,lowest,count,weapon,greedy,skilled", "route": "", "out": "", "slow": "1"}
++	for arg in OS.get_cmdline_user_args():
++		var parts := arg.trim_prefix("--").split("=", true, 1)
++		o[parts[0]] = parts[1]
++	_slow = float(o["slow"])
++	Lab.load_variant("")
++	_registry = DataRegistry.load_dir()
++	Campaign.load_level(o["level"])
++	match o["do"]:
++		"play":
++			for bot: String in (o["bots"] as String).split(","):
++				_print(_run(bot, {}, INF, []))
++			if o["route"] != "":
++				_print(_run("route", _read_route(o["route"]), INF, []))
++		"search":
++			_search(o["out"])
++		"replay":
++			_replay(_read_route(o["route"]), o["out"])
++	quit()
++
++
++func _print(r: Dictionary) -> void:
++	r.erase("inputs")
++	print("run: " + JSON.stringify(r))
++
++
++func _read_route(path: String) -> Dictionary:
++	var out := {}
++	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
++	for k: String in d:
++		out[int(k)] = d[k]
++	return out
++
++
++func _bot(name: String, route: Dictionary) -> Bot:
++	if name == "route":
++		var bot := OrderBot.new(_registry)
++		bot.policy = "route"
++		bot.route = route
++		return bot
++	return BotRunner.make_bot(name, _registry, 1)
++
++
++## Plays until the run ends, `until` metres are run, or the time is up. `inputs` (centimetres a
++## step, whole numbers) replaces the bot when given.
++func _run(name: String, route: Dictionary, until: float, inputs: Array) -> Dictionary:
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var w := SimWorld.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), _registry)
++	var bot := _bot(name, route) if inputs.is_empty() else null
++	var input := SimInput.new()
++	var ev := SimEventBuffer.new()
++	var at := {}
++	var used := PackedInt32Array()
++	var gates := []
++	while w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS] and w.step_index * SimWorld.DT < LIMIT and w.scroll_distance < until:
++		if bot != null:
++			bot.decide(w, input)
++			var cap := Bot.MAX_SPEED * SimWorld.DT * _slow
++			input.lateral = clampf(input.lateral, -cap, cap)
++			# A hundredth of a centimetre, so a recording is whole numbers and replays exactly.
++			var whole := roundi(input.lateral * 10000.0)
++			input.lateral = whole / 10000.0
++			used.append(whole)
++		else:
++			input.lateral = inputs[w.step_index] / 10000.0 if w.step_index < inputs.size() else 0.0
++		var before := w.soldier_total
++		w.step(input)
++		ev = w.drain_events(ev)
++		for e in ev.count:
++			if ev.kind[e] == SimEventBuffer.Kind.GATE_PASSED:
++				gates.append([snappedf(w.scroll_distance, 0.1), snappedf(ev.value[e], 0.01), w.soldier_total - before])
++		for t in TIMES:
++			if w.step_index == roundi(t / SimWorld.DT):
++				at[str(t)] = [w.soldier_total, w.weapon_tier]
++	return _result(w, name, at, gates, used)
++
++
++func _result(w: SimWorld, name: String, at: Dictionary, gates: Array, used: PackedInt32Array) -> Dictionary:
++	var got := {}
++	var missed := []
++	var wall := []
++	var keys := []
++	for row: Dictionary in Campaign.level["rows"]:
++		for b: Dictionary in row.get("barrels", []):
++			keys.append([row["at"], b])
++	for k in Lab.probe.rows.size():
++		var r: Array = Lab.probe.rows[k]
++		var spec: Array = keys[k] if k < keys.size() else [0, {}]
++		if r[23] == BarrelProbe.Fate.BROKEN:
++			var n: String = Lab.KIND_NAMES[r[3]]
++			got[n] = got.get(n, 0) + 1
++		elif r[23] == BarrelProbe.Fate.PASSED:
++			if spec[1].get("key", false):
++				missed.append([spec[0], spec[1]["reward"]])
++			# Shot at for a good second and still standing: the fire was not enough.
++			if wall.is_empty() and r[18] >= 30:
++				wall = [spec[0], spec[1]["reward"], spec[1]["hp"], r[13], r[11]]
++	return {
++		"bot": name, "won": w.phase == SimWorld.Phase.WON, "phase": w.phase, "seconds": snappedf(w.step_index * SimWorld.DT, 0.01),
++		"distance": snappedf(w.scroll_distance, 0.1), "at": at, "got": got, "missed_key": missed, "wall": wall, "gates": gates,
++		"end": w.soldier_total, "peak": w.peak_soldiers, "tier": w.weapon_tier, "lasting": roundi(w.lasting_power),
++		"boss_left": snappedf(w.boss.hp / maxf(w.boss.max_hp, 1.0), 0.01) if w.level.boss_started else -1.0,
++		"hash": "%x" % w.state_hash(), "inputs": used
++	}
++
++
++## Row by row, the choice that leaves the strongest army a little later; two passes. Uses the whole
++## level's plan, so it only proves the level can be won.
++func _search(out: String) -> void:
++	var rows: Array = Campaign.level["rows"]
++	var route := {}
++	var runs := 0
++	for pass_no in 2:
++		for k in rows.size():
++			var options := [[]]
++			for b: Dictionary in rows[k].get("barrels", []):
++				options.append([b["x"]])
++			if rows[k].has("barrels") and rows[k]["barrels"].size() <= 4:
++				for a: Dictionary in rows[k]["barrels"]:
++					for b: Dictionary in rows[k]["barrels"]:
++						if a != b:
++							options.append([a["x"], b["x"]])
++			for g: Dictionary in rows[k].get("gates", []):
++				options.append([(g["from"] + g["to"]) * 0.5])
++			if options.size() == 1:
++				continue
++			var best := []
++			var best_score := -INF
++			for option: Array in options:
++				var trial := route.duplicate(true)
++				trial[k] = option
++				var r := _run("route", trial, float(rows[k]["at"]) + 30.0, [])
++				runs += 1
++				var alive: bool = r["phase"] != SimWorld.Phase.LOST
++				var score: float = log(maxf(r["lasting"], 1.0)) + 0.6 * log(maxf(r["end"], 1.0)) if alive else -100.0 + r["distance"] * 0.01
++				if score > best_score + 1e-6:
++					best_score = score
++					best = option
++			route[k] = best
++	var last := _run("route", route, INF, [])
++	print("searched %d runs" % runs)
++	var file := FileAccess.open(out, FileAccess.WRITE)
++	file.store_string(JSON.stringify(route))
++	file.close()
++	_print(last)
++
++
++## Records the route's input, plays the recording alone and compares the end.
++func _replay(route: Dictionary, out: String) -> void:
++	var first := _run("route", route, INF, [])
++	var recorded: PackedInt32Array = first["inputs"]
++	var doc := {"level": Campaign.level["id"], "seed": 1, "version": "scratch", "unit": 0.0001, "lateral": Array(recorded), "hash": first["hash"], "won": first["won"]}
++	var file := FileAccess.open(out, FileAccess.WRITE)
++	file.store_string(JSON.stringify(doc))
++	file.close()
++	var loaded: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(out))
++	var inputs: Array = loaded["lateral"]
++	var again := _run("replay", {}, INF, inputs)
++	print("replay: steps %d, same end %s, won %s" % [inputs.size(), again["hash"] == loaded["hash"], again["won"]])
+diff --git a/src/lab/level_cli.gd.uid b/src/lab/level_cli.gd.uid
+new file mode 100644
+index 0000000..8a7557c
+--- /dev/null
++++ b/src/lab/level_cli.gd.uid
+@@ -0,0 +1 @@
++uid://dra7ch3tlyk2l
+diff --git a/src/lab/order_bot.gd b/src/lab/order_bot.gd
+new file mode 100644
+index 0000000..abaec71
+--- /dev/null
++++ b/src/lab/order_bot.gd
+@@ -0,0 +1,75 @@
++class_name OrderBot
++extends SkilledBot
++## Strategies for the control experiment (P4-A6.1.5). Everything but the way it treats barrels (and,
++## for "still" and "sweep", moving at all) is the skilled bot's, so what differs is the choice.
++## "route": the known plan, for proving a level can be won; it is no fair player.
++
++## still, sweep, lowest, count, weapon, route
++var policy: String = "lowest"
++## route: row index of the level -> places to shoot in turn (barrels) or [gate to take].
++var route := {}
++var _way := 1.0
++
++
++func decide(world: SimWorld, input: SimInput) -> void:
++	if policy == "still":
++		input.clear_commands()
++		return
++	if policy == "sweep":
++		input.clear_commands()
++		if absf(world.squad_x) >= minf(world.squad_reach, 3.6) - 0.05:
++			_way = -signf(world.squad_x)
++		input.lateral = _way * 4.0 * SimWorld.DT
++		return
++	super(world, input)
++
++
++func _at_barrels(world: SimWorld, row: Dictionary) -> float:
++	var ids: PackedInt32Array = row["ids"]
++	var c := world.crates
++	var limit := world.squad_reach
++	if policy == "route":
++		var index := _level_row(world, row["z"], "barrels")
++		for x: float in route.get(index, []):
++			for i in ids:
++				if absf(c.x[i] - x) < 0.05:
++					return clampf(x, -limit, limit)
++		return super(world, row)
++	if row["z"] < REACH_Z - 6.0:
++		return NAN
++	# The last moment: whoever chose wrong still steps aside like the skilled bot.
++	if row["z"] > PASS_Z - 4.0:
++		return super(world, row)
++	var best := -1
++	var best_rank := Vector2(INF, INF)
++	for i in ids:
++		var wanted := (
++			(policy == "count" and c.reward[i] == CrateReward.Kind.COUNT)
++			or (policy == "weapon" and c.reward[i] == CrateReward.Kind.WEAPON)
++		)
++		var rank := Vector2(0.0 if wanted else 1.0, c.hp[i])
++		if rank < best_rank:
++			best_rank = rank
++			best = i
++	return clampf(c.x[best], -limit, limit)
++
++
++func _at_gate(world: SimWorld, row: Dictionary, next: Dictionary) -> float:
++	var gate_row: int = world.gate_row[row["ids"][0]]
++	var plan: Array = route.get(Campaign.gate_rows.get(gate_row, -1), [])
++	if policy != "route" or plan.is_empty():
++		return super(world, row, next)
++	for i: int in row["ids"]:
++		var x0 := world.gate_x_min[i]
++		var x1 := world.gate_x_max[i]
++		if plan[0] >= x0 and plan[0] <= x1:
++			return Bot.squad_x_for_gate(world, (x0 + x1) * 0.5, x1 - x0)
++	return super(world, row, next)
++
++
++static func _level_row(world: SimWorld, z: float, kind: String) -> int:
++	var rows: Array = Campaign.level.get("rows", [])
++	for k in rows.size():
++		if rows[k].has(kind) and absf(float(rows[k]["at"]) - world.scroll_distance + z) < 0.3:
++			return k
++	return -1
+diff --git a/src/lab/order_bot.gd.uid b/src/lab/order_bot.gd.uid
+new file mode 100644
+index 0000000..01af935
+--- /dev/null
++++ b/src/lab/order_bot.gd.uid
+@@ -0,0 +1 @@
++uid://dgx2lwdq85k04
+diff --git a/src/lab/skilled_bot.gd b/src/lab/skilled_bot.gd
+new file mode 100644
+index 0000000..c8723ec
+--- /dev/null
++++ b/src/lab/skilled_bot.gd
+@@ -0,0 +1,360 @@
++class_name SkilledBot
++extends Bot
++## P4-A6.1.5 scratch: a practised player. Sees only what the screen shows (rows from where they
++## appear, rewards, bars, the hit points printed on plain barrels, gate labels, boss warnings);
++## knows from experience how much a barrel of that time and kind usually takes, not its roll. Looks
++## and decides five times a second, moves no faster than the other bots, and fires like everybody.
++##
++## Barrel row next: picks the order of places that wins the most reward in the time left, less what
++## running into the barrels left standing would cost. Gate row next: the gate worth most once shot
++## up as far as there is time for; while a plain gate needs no fire it goes on shooting barrels
++## behind it as long as it can be back in time.
++
++const REACT := 0.2
++const SIGHT := 40.0
++const PASS_Z := -0.7
++const REACH_Z := -18.5
++## Room it leaves itself to be back in front of a gate.
++const BACK_EARLY := 0.35
++const BIN := 0.1
++const BINS := 100
++## How many first pairs of places are tried with a third.
++const BEAM := 8
++
++var _fill := FillWatch.new()
++var _timer := 0.0
++var _target := 0.0
++var _cum := PackedFloat32Array()
++# the row being planned
++var _ids := PackedInt32Array()
++var _hp := PackedFloat32Array()
++var _value := PackedFloat32Array()
++var _share: Array[PackedFloat32Array] = []
++var _bodies: Array[PackedFloat32Array] = []
++var _places := PackedFloat32Array()
++var _x := PackedFloat32Array()
++var _reach := 0.0
++var _few := false
++var _hurts := PackedByteArray()
++
++
++func choose_x(world: SimWorld) -> float:
++	_fill.observe(world)
++	_timer -= SimWorld.DT
++	if _timer <= 0.0:
++		_timer += REACT
++		_target = _look(world)
++	return _target
++
++
++## Barrels it left standing go by beside the squad: it does not walk into one that is passing.
++func decide(world: SimWorld, input: SimInput) -> void:
++	super(world, input)
++	if Campaign.level.is_empty() or input.lateral == 0.0:
++		return
++	var c := world.crates
++	var reach := Bot.extent(world)
++	var rear := 0.7
++	for z in world.soldier_z:
++		rear = maxf(rear, z + 0.7)
++	var to := world.squad_x + input.lateral
++	for i in c.count:
++		if c.hp[i] <= 0.0 or c.z[i] < -1.2 or c.z[i] > rear:
++			continue
++		var clear := c.half_width[i] + reach
++		var now := absf(world.squad_x - c.x[i])
++		if absf(to - c.x[i]) < clear and absf(to - c.x[i]) < now:
++			input.lateral = 0.0
++			return
++
++
++func _look(world: SimWorld) -> float:
++	var dodge := dodge_x(world)
++	if not is_nan(dodge):
++		return dodge
++	if world.boss.active:
++		return world.boss.x
++	var rows := _rows(world)
++	_read_squad(world)
++	for k in rows.size():
++		var row: Dictionary = rows[k]
++		if row["gate"]:
++			return _at_gate(world, row, rows[k + 1] if k + 1 < rows.size() else {})
++		var x := _at_barrels(world, row)
++		if not is_nan(x):
++			return x
++	return Bot.densest_x(world)
++
++
++## The gate and barrel rows ahead, nearest first.
++func _rows(world: SimWorld) -> Array:
++	var out := []
++	var by_row := {}
++	var gz := world.gate_z
++	var gr := world.gate_row
++	for i in gz.size():
++		if gz[i] < 0.0 and gz[i] > -SIGHT:
++			if not by_row.has(gr[i]):
++				by_row[gr[i]] = {"gate": true, "z": gz[i], "ids": PackedInt32Array()}
++				out.append(by_row[gr[i]])
++			by_row[gr[i]]["ids"].append(i)
++	var c := world.crates
++	var cz := c.z
++	var hp := c.hp
++	for i in cz.size():
++		if hp[i] <= 0.0 or cz[i] > PASS_Z or cz[i] < -SIGHT:
++			continue
++		var key := "b%d" % roundi(cz[i] * 10.0)
++		if not by_row.has(key):
++			by_row[key] = {"gate": false, "z": cz[i], "ids": PackedInt32Array()}
++			out.append(by_row[key])
++		by_row[key]["ids"].append(i)
++	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["z"] > b["z"])
++	return out
++
++
++## Its own formation: running share of the squad's rifles from left to right.
++func _read_squad(world: SimWorld) -> void:
++	_cum.resize(BINS + 1)
++	_cum.fill(0.0)
++	var xs := world.soldier_x
++	for x in xs:
++		_cum[clampi(int((x - world.squad_x) / BIN + BINS * 0.5) + 1, 1, BINS)] += 1.0
++	for k in range(1, BINS + 1):
++		_cum[k] += _cum[k - 1]
++	for k in BINS + 1:
++		_cum[k] /= maxf(xs.size(), 1.0)
++
++
++## Share of the squad between two places when its middle is at `at`.
++func _between(at: float, x0: float, x1: float) -> float:
++	var a := clampi(roundi((x0 - at) / BIN + BINS * 0.5), 0, BINS)
++	var b := clampi(roundi((x1 - at) / BIN + BINS * 0.5), 0, BINS)
++	return _cum[b] - _cum[a]
++
++
++func _at_gate(world: SimWorld, row: Dictionary, next: Dictionary) -> float:
++	var ids: PackedInt32Array = row["ids"]
++	var best := ids[0]
++	var best_value := -INF
++	for i in ids:
++		var v := gate_value(
++			world, i, BotLane.reachable_value(world, registry, i, _fill.rate_of(world, i))
++		)
++		if v > best_value:
++			best_value = v
++			best = i
++	var x0 := world.gate_x_min[best]
++	var x1 := world.gate_x_max[best]
++	var gate_x := Bot.squad_x_for_gate(world, (x0 + x1) * 0.5, x1 - x0)
++	var needs_fire := world.gate_seal_hp[best] > 0.0 or (
++		world.gate_levels[best] > 1 and world.gate_progress[best] < 1.0
++	)
++	if needs_fire or next.is_empty() or next["gate"] or next["z"] < REACH_Z:
++		return gate_x
++	var x := _at_barrels(world, next)
++	if is_nan(x) or _shielded(world, ids, x):
++		return gate_x
++	var seconds: float = -row["z"] / maxf(world.scroll_speed, 0.1)
++	var there_and_back := (absf(x - world.squad_x) + absf(gate_x - x)) / MAX_SPEED
++	return x if there_and_back + BACK_EARLY < seconds else gate_x
++
++
++## Whether a gate of the row in front would swallow the shots fired from x.
++static func _shielded(world: SimWorld, ids: PackedInt32Array, x: float) -> bool:
++	for i in ids:
++		if x < world.gate_x_min[i] or x > world.gate_x_max[i]:
++			continue
++		if world.gate_seal_hp[i] > 0.0:
++			return true
++		return world.gate_levels[i] > 1 and world.gate_progress[i] < 1.0
++	return false
++
++
++## Where to stand for this barrel row now, or NAN when it asks for nothing.
++func _at_barrels(world: SimWorld, row: Dictionary) -> float:
++	_read_row(world, row["ids"])
++	_few = world.soldier_total <= 3
++	var speed := maxf(world.scroll_speed, 0.1)
++	var z: float = row["z"]
++	var opens := maxf((REACH_Z - z) / speed, 0.0)
++	var closes := (PASS_Z - z) / speed
++	var here := world.squad_x
++	var stay := _score(world, [], here, opens, closes)
++	var best := stay
++	var best_x := NAN
++	var pairs: Array[Vector3] = []
++	var singles := Campaign.level.is_empty()
++	if not singles:
++		for a in _places.size():
++			var alone := _score(world, [a], here, opens, closes)
++			if alone > best + 1e-4:
++				best = alone
++				best_x = _places[a]
++	for a in _places.size():
++		var one := _score(world, [a], here, opens, closes)
++		if one > best + 1e-4:
++			best = one
++			best_x = _places[a]
++		for b in _places.size():
++			if a == b:
++				continue
++			var two := _score(world, [a, b], here, opens, closes)
++			pairs.append(Vector3(two, a, b))
++			if two > best + 1e-4:
++				best = two
++				best_x = _places[a]
++	pairs.sort_custom(func(p: Vector3, q: Vector3) -> bool: return p.x > q.x)
++	for k in mini(BEAM, pairs.size()):
++		for c in _places.size():
++			if c == int(pairs[k].y) or c == int(pairs[k].z):
++				continue
++			var order := [int(pairs[k].y), int(pairs[k].z), c]
++			var three := _score(world, order, here, opens, closes)
++			if three > best + 1e-4:
++				best = three
++				best_x = _places[int(pairs[k].y)]
++	if is_nan(best_x) and opens <= 0.0 and stay > 0.0 and _worth_waiting():
++		return here
++	return best_x
++
++
++## Something here still pays and can break from where it stands.
++func _worth_waiting() -> bool:
++	for v in _value:
++		if v > 0.02:
++			return true
++	return false
++
++
++func _read_row(world: SimWorld, ids: PackedInt32Array) -> void:
++	_ids = ids
++	_hp.resize(0)
++	_value.resize(0)
++	_places.resize(0)
++	var c := world.crates
++	var xs := c.x
++	var hp := c.hp
++	var top := c.max_hp
++	var kinds := c.reward
++	var bombs := c.explosive
++	var half := c.half_width[ids[0]]
++	var power := maxf(world.power, 1.0)
++	_reach = half + 0.2
++	_x.resize(0)
++	_hurts.resize(0)
++	var soft: bool = Lab.v.get("soft_crash", false)
++	for i in ids:
++		_x.append(xs[i])
++		_hurts.append(0 if soft and kinds[i] != CrateReward.Kind.NONE else 1)
++		var plain := kinds[i] == CrateReward.Kind.NONE
++		_hp.append((hp[i] if plain else Lab.usual_hp(world, i) * hp[i] / top[i]) / power)
++		_value.append(_worth(world, kinds[i], c.amount[i]) if bombs[i] == 0 else 0.0)
++	# A bomb is worth what it breaks around it.
++	for a in ids.size():
++		if bombs[ids[a]] == 1:
++			for b in ids.size():
++				var near := absf(xs[ids[a]] - xs[ids[b]]) <= registry.obstacles.explosion_radius
++				_value[a] += _value[b] * 0.5 if near and bombs[ids[b]] == 0 else 0.0
++			_value[a] += 0.02
++	var limit := world.squad_reach
++	if not Campaign.level.is_empty():
++		# Open road beside and between the barrels, wide enough for the squad, is a place too.
++		var room := Bot.extent(world) + 0.1
++		var edge := -world.lane_width * 0.5
++		var order := Array(ids)
++		order.sort_custom(func(p: int, q: int) -> bool: return xs[p] < xs[q])
++		for i: int in order + [-1]:
++			var to := xs[i] - half if i >= 0 else world.lane_width * 0.5
++			if to - edge > room * 2.0:
++				_places.append(clampf((edge + to) * 0.5, -limit, limit))
++			edge = xs[i] + half if i >= 0 else edge
++	for a in ids.size():
++		_places.append(clampf(xs[ids[a]], -limit, limit))
++		if a + 1 < ids.size() and Campaign.level.is_empty():
++			var between := (xs[ids[a]] + xs[ids[a + 1]]) * 0.5
++			_places.append(clampf(between, -limit, limit))
++	_share.clear()
++	_bodies.clear()
++	for at in _places:
++		var shares := PackedFloat32Array()
++		var bodies := PackedFloat32Array()
++		for i in ids:
++			shares.append(_between(at, xs[i] - half - 0.05, xs[i] + half + 0.05))
++			bodies.append(_between(at, xs[i] - half - 0.2, xs[i] + half + 0.2))
++		_share.append(shares)
++		_bodies.append(bodies)
++
++
++## What a reward is worth, as a share of the army's strength.
++func _worth(world: SimWorld, kind: int, amount: float) -> float:
++	match kind:
++		CrateReward.Kind.WEAPON:
++			var b := registry.battle
++			var t := world.weapon_tier
++			if t + 1 >= b.weapon_damage.size():
++				return 0.0
++			var now := b.weapon_damage[t] * b.weapon_rate[t]
++			return b.weapon_damage[t + 1] * b.weapon_rate[t + 1] / now - 1.0
++		CrateReward.Kind.COUNT:
++			var full := world.soldier_count >= SoldierStore.CAPACITY
++			return amount / maxf(world.soldier_total, 1.0) * (0.5 if full else 1.0)
++		CrateReward.Kind.ATK:
++			return 0.15 * (0.4 if world.buff_atk_left > 2.0 else 1.0)
++		CrateReward.Kind.SPD:
++			return 0.15 * (0.4 if world.buff_spd_left > 2.0 else 1.0)
++	return 0.0
++
++
++## Reward won by standing at these places in turn, each until what is in front of it is broken,
++## less the soldiers lost on what still stands when the row arrives.
++func _score(world: SimWorld, order: Array, here: float, opens: float, closes: float) -> float:
++	var n := _ids.size()
++	var left := _hp.duplicate()
++	var t := 0.0
++	var at := here
++	var won := 0.0
++	var place := -1
++	for p: int in order:
++		t += absf(_places[p] - at) / MAX_SPEED
++		at = _places[p]
++		place = p
++		var from := maxf(t, opens)
++		if from >= closes:
++			break
++		var share := _share[p]
++		# Until the barrel that takes most of the fire here is broken.
++		var main := -1
++		for k in n:
++			if left[k] > 0.0 and (main < 0 or share[k] > share[main] + 1e-3):
++				main = k
++		if main < 0 or share[main] <= 0.0:
++			if not Campaign.level.is_empty():
++				t = maxf(t, from)
++			continue
++		var dwell := minf(left[main] / share[main] + 0.05, closes - from)
++		t = from + dwell
++		for k in n:
++			if left[k] > 0.0:
++				left[k] -= share[k] * dwell
++				if left[k] <= 0.0:
++					won += _value[k] * (1.0 - 0.01 * t)
++	# Whoever is in front of the last place goes on being shot at until the row is here.
++	if place >= 0:
++		for k in n:
++			if left[k] > 0.0 and _share[place][k] > 0.0:
++				var more := maxf(closes - maxf(t, opens), 0.0) * _share[place][k]
++				if more >= left[k]:
++					left[k] = 0.0
++					won += _value[k] * (1.0 - 0.01 * closes)
++	var lost := 0.0
++	for k in n:
++		if left[k] > 0.0 and _hurts[k] == 1:
++			lost += (
++				_bodies[place][k]
++				if place >= 0
++				else _between(at, _x[k] - _reach, _x[k] + _reach)
++			)
++	if _few and lost > 0.0:
++		lost = 2.0
++	return won - lost
+diff --git a/src/lab/skilled_bot.gd.uid b/src/lab/skilled_bot.gd.uid
+new file mode 100644
+index 0000000..9c81002
+--- /dev/null
++++ b/src/lab/skilled_bot.gd.uid
+@@ -0,0 +1 @@
++uid://cw0q7aqspjnen
+diff --git a/src/lab/timeline_cli.gd b/src/lab/timeline_cli.gd
+new file mode 100644
+index 0000000..ca226e1
+--- /dev/null
++++ b/src/lab/timeline_cli.gd
+@@ -0,0 +1,46 @@
++extends SceneTree
++## P4-A6.1.5 scratch: one run as a list of what happened. Usage: -- --seed=N --bot=skilled [--variant=f]
++const K := SimEventBuffer.Kind
++
++
++func _initialize() -> void:
++	var o := {"seed": "168410597", "bot": "skilled", "variant": ""}
++	for arg in OS.get_cmdline_user_args():
++		var parts := arg.trim_prefix("--").split("=", true, 1)
++		o[parts[0]] = parts[1]
++	Lab.load_variant(o["variant"])
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var registry := DataRegistry.load_dir()
++	var w := SimWorld.new(RunConfig.new(int(o["seed"]), RunConfig.Mode.BATTLE, 0), registry)
++	var bot := BotRunner.make_bot(o["bot"], registry, int(o["seed"]))
++	var input := SimInput.new()
++	var ev := SimEventBuffer.new()
++	var log_lines := []
++	while w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS] and w.step_index < 36000:
++		bot.decide(w, input)
++		var before := w.soldier_total
++		w.step(input)
++		ev = w.drain_events(ev)
++		var t := snappedf(w.step_index * SimWorld.DT, 0.01)
++		var killed := 0
++		for e in ev.count:
++			killed += int(ev.kind[e] == K.SOLDIER_KILLED)
++		for e in ev.count:
++			match ev.kind[e]:
++				K.GATE_PASSED:
++					log_lines.append([t, "gate", GateEffect.Kind.keys()[ev.ival[e]], ev.value[e], before, w.soldier_total, killed])
++				K.CRATE_BROKEN:
++					log_lines.append([t, "barrel", ["COUNT", "SPD", "ATK", "WEAPON", "NONE"][ev.ival[e]], ev.value[e], before, w.soldier_total, killed])
++				K.BOSS_SPAWNED, K.BOSS_PHASE_CHANGED, K.BOSS_ENRAGED, K.BOSS_RESCUE, K.RUN_ENDED, K.GATE_SEALED_PASSED, K.SPIKE_HIT:
++					log_lines.append([t, "event", K.keys()[ev.kind[e]], ev.value[e], before, w.soldier_total, killed])
++				K.BOSS_CHARGE_HIT, K.BOSS_JUMP_LANDED, K.BOSS_SMASH_LANDED:
++					log_lines.append([t, "blow", K.keys()[ev.kind[e]], ev.value[e], before, w.soldier_total, killed])
++		if killed > 0 and w.phase == SimWorld.Phase.RUNNING:
++			log_lines.append([t, "lost", "", killed, before, w.soldier_total, killed])
++	var result := {"seed": int(o["seed"]), "bot": o["bot"], "won": w.phase == SimWorld.Phase.WON,
++		"seconds": snappedf(w.step_index * SimWorld.DT, 0.01), "peak": w.peak_soldiers, "end": w.soldier_total,
++		"schedule": [Array(w.schedule_times), Array(w.schedule_kinds)], "log": log_lines}
++	Lab.probe.add_to(result)
++	print("timeline: " + JSON.stringify(result))
++	quit()
+diff --git a/src/lab/timeline_cli.gd.uid b/src/lab/timeline_cli.gd.uid
+new file mode 100644
+index 0000000..53a4017
+--- /dev/null
++++ b/src/lab/timeline_cli.gd.uid
+@@ -0,0 +1 @@
++uid://g4ew5x1ut7ad
+diff --git a/src/sim/crate_sim.gd b/src/sim/crate_sim.gd
+index 8d882b7..967d786 100644
+--- a/src/sim/crate_sim.gd
++++ b/src/sim/crate_sim.gd
+@@ -20,9 +20,13 @@ static func run(s: SimState) -> void:
+ 	# Backwards, so a swap-remove never moves a barrel that is still to be checked.
+ 	while i >= 0:
+ 		if c.hp[i] <= 0.0 or c.z[i] > s.battle.despawn_z:
++			if Lab.probe:
++				Lab.probe.ended(s, i, BarrelProbe.Fate.PASSED)
+ 			c.remove(i)
+ 		i -= 1
+ 	_tick_buffs(s)
++	if Lab.probe:
++		Lab.probe.watch(s)
+ 
+ 
+ ## Puts released barrel rows on the lane while a whole row fits; the rest wait.
+@@ -37,22 +41,34 @@ static func flush(s: SimState) -> void:
+ 
+ 
+ ## A barrel takes bullet damage; at 0 hp it pays its reward at once (it is removed in run()).
+-static func damage(s: SimState, i: int, amount: float, x: float, z: float) -> void:
++static func damage(
++	s: SimState, i: int, amount: float, x: float, z: float, blast: bool = false
++) -> void:
+ 	var c := s.crates
+ 	c.hp[i] -= amount
++	if Lab.probe:
++		Lab.probe.hit(s, i, amount, blast)
+ 	s.events.push(SimEventBuffer.Kind.OBJECT_HIT, x, z, amount, -1)
+ 	if c.hp[i] > 0.0:
+ 		return
+ 	c.hp[i] = 0.0
+ 	var kind := c.reward[i]
+-	match kind:
++	var pays := Lab.pays(kind, c.lab_early[i] == 1)
++	var tier := s.weapon_tier
++	match kind if pays else -1:
+ 		CrateReward.Kind.COUNT:
+ 			ArmyOps.add_soldiers(s, s.battle.squad_unit, roundi(c.amount[i]))
+ 		CrateReward.Kind.WEAPON:
+ 			raise_weapon(s)
+ 		CrateReward.Kind.SPD, CrateReward.Kind.ATK:
+ 			give_buff(s, kind, c.amount[i], s.registry.obstacles.buff_seconds)
+-	s.events.push(SimEventBuffer.Kind.CRATE_BROKEN, c.x[i], c.z[i], c.amount[i], kind)
++	if kind == CrateReward.Kind.WEAPON and not pays:
++		Lab.withheld += 1
++	if Lab.probe and pays:
++		Lab.probe.paid(
++			s, i, c.amount[i] if kind != CrateReward.Kind.WEAPON else float(s.weapon_tier - tier)
++		)
++	s.events.push(SimEventBuffer.Kind.CRATE_BROKEN, c.x[i], c.z[i], c.amount[i] if pays else 0.0, kind)
+ 	if c.explosive[i] == 1:
+ 		_explode(s, c.x[i], c.z[i])
+ 
+@@ -68,7 +84,8 @@ static func _explode(s: SimState, x: float, z: float) -> void:
+ 	var c := s.crates
+ 	for j in c.count:
+ 		if c.hp[j] > 0.0 and Vector2(c.x[j] - x, c.z[j] - z).length_squared() <= r2:
+-			damage(s, j, blast, c.x[j], c.z[j])
++			var ratio := c.lab_row_hp[j] * float(Lab.v.get("blast", 1.0)) if not Lab.v.is_empty() else 1.0
++			damage(s, j, blast * ratio, c.x[j], c.z[j], true)
+ 	var e := s.enemies
+ 	for j in e.count:
+ 		if e.hp[j] > 0.0 and Vector2(e.pos_x[j] - x, e.pos_z[j] - z).length_squared() <= r2:
+@@ -104,6 +121,8 @@ static func _crush(s: SimState) -> void:
+ 	for i in c.count:
+ 		if c.hp[i] <= 0.0 or c.z[i] + half_depth < -s.max_unit_radius:
+ 			continue
++		if c.reward[i] != CrateReward.Kind.NONE and Lab.v.get("soft_crash", false):
++			continue
+ 		var x0 := c.x[i] - c.half_width[i]
+ 		var x1 := c.x[i] + c.half_width[i]
+ 		var z0 := c.z[i] - half_depth
+@@ -140,10 +159,15 @@ static func _spawn_row(s: SimState) -> void:
+ 	var z := s.battle.spawn_z + s.scroll_speed * s.barrel_lead
+ 	var early := s.crates_scheduled - s.pending_crates < o.early_rows
+ 	var offered := _offer_slot(s, o, n, early, z)
++	var base := o.hp_base * s.hp_scale()
++	var range_t := s.level_time + (-Lab.RANGE - o.depth * 0.5 - z) / maxf(s.scroll_speed, 0.1)
++	var row_hp := Lab.row_hp(base, range_t, o)
++	var rolls := PackedFloat32Array()
++	var tags := PackedInt32Array()
++	if Lab.probe:
++		Lab.probe.new_row()
+ 	for k in n:
+-		var x := -s.half_lane() + slot * (k + 0.5)
+-		var hp := o.hp_base * s.hp_scale()
+-		hp *= s.rng.range_float(GATE, 1.0 - o.hp_spread, 1.0 + o.hp_spread)
++		rolls.append(s.rng.range_float(GATE, 1.0 - o.hp_spread, 1.0 + o.hp_spread))
+ 		var kind := CrateReward.Kind.NONE
+ 		var bomb := not early and _roll(s, o.explosive_chance)
+ 		if not bomb and (early or s.rng.next_float(GATE) < o.reward_chance):
+@@ -155,8 +179,67 @@ static func _spawn_row(s: SimState) -> void:
+ 		if kind == CrateReward.Kind.WEAPON:
+ 			s.weapons_offered += 1
+ 			s.early_weapons += 1 if early else 0
+-		var i := s.crates.add(x, half, z, maxf(hp, 1.0), kind, _amount(s, o, kind))
+-		s.crates.explosive[i] = 1 if bomb else 0
++		tags.append(Lab.BOMB if bomb else kind)
++		var own := Lab.tag_hp(row_hp, base, range_t, tags[k])
++		_lab_place(s, k, tags[k], rolls[k], Vector3(base, own, z), half, slot, early)
++	if Lab.v.get("arrange", false) and not early:
++		_lab_arrange(s, n, tags, slot)
++	if Lab.v.get("spare", false) and not (early and Lab.v.has("reward_hp")):
++		_lab_spare(s, n, base, tags)
++
++
++## Puts a drawn barrel into place k. hps: today's row hit points, the variant's, and z.
++static func _lab_place(
++	s: SimState, k: int, tag: int, roll: float, hps: Vector3, half: float, slot: float, early: bool
++) -> void:
++	var o := s.registry.obstacles
++	var kind := CrateReward.Kind.NONE if tag == Lab.BOMB else tag
++	var x := -s.half_lane() + slot * (k + 0.5)
++	# Today's order of operations when nothing is changed, so not even a rounding differs.
++	var hp := o.hp_base * s.hp_scale()
++	var usual: float = hps.y * Lab.kind_mult(tag)
++	if Lab.v.is_empty():
++		hp *= roll
++	else:
++		hp = usual * roll
++	var i := s.crates.add(x, half, hps.z, maxf(hp, 1.0), kind, _amount(s, o, kind))
++	s.crates.explosive[i] = 1 if tag == Lab.BOMB else 0
++	s.crates.lab_early[i] = int(early)
++	s.crates.lab_usual[i] = usual
++	s.crates.lab_row_hp[i] = hps.y / hps.x
++	if Lab.probe:
++		Lab.probe.spawned(s, i, k, tag, early)
++
++
++## Moves the row's barrels among its own places.
++static func _lab_arrange(s: SimState, n: int, tags: PackedInt32Array, slot: float) -> void:
++	var order := Lab.arrange(tags, s.crates_scheduled % 2 == 1)
++	var first := s.crates.count - n
++	for k in n:
++		var i := first + order[k]
++		s.crates.x[i] = -s.half_lane() + slot * (k + 0.5)
++		if Lab.probe:
++			var r: Array = Lab.probe.rows[s.crates.lab_id[i]]
++			r[1] = k
++			r[7] = snappedf(s.crates.x[i], 0.01)
++
++
++## The row's least wanted barrel goes back to today's hit points: there is always a way through.
++static func _lab_spare(s: SimState, n: int, base: float, tags: PackedInt32Array) -> void:
++	var want: int = tags[Lab.least_wanted(tags)]
++	var c := s.crates
++	for i in range(c.count - n, c.count):
++		var tag := Lab.BOMB if c.explosive[i] == 1 else c.reward[i]
++		if tag != want:
++			continue
++		var share := base / c.lab_usual[i]
++		if share < 1.0:
++			c.hp[i] = maxf(c.hp[i] * share, 1.0)
++			c.max_hp[i] = c.hp[i]
++			c.lab_usual[i] = base
++			if Lab.probe:
++				Lab.probe.rows[c.lab_id[i]][5] = snappedf(c.hp[i], 0.01)
++		return
+ 
+ 
+ ## The slot of a row that is made a weapon barrel whatever it draws, or -1 (P4-A4.5, D31): the
+@@ -214,7 +297,7 @@ static func _draw_reward(s: SimState, o: ObstaclesDef, early: bool) -> int:
+ ## the weapon barrels already on the lane. Without this a barrel shows an upgrade and gives nothing.
+ static func _weapon_can_rise(s: SimState) -> bool:
+ 	var c := s.crates
+-	var left := s.battle.weapon_look.size() - 1 - s.weapon_tier
++	var left := s.battle.weapon_look.size() - 1 - s.weapon_tier - Lab.withheld
+ 	for i in c.count:
+ 		if c.reward[i] == CrateReward.Kind.WEAPON and c.hp[i] > 0.0:
+ 			left -= 1
+diff --git a/src/sim/crate_store.gd b/src/sim/crate_store.gd
+index 034eb1e..3791cca 100644
+--- a/src/sim/crate_store.gd
++++ b/src/sim/crate_store.gd
+@@ -19,6 +19,11 @@ var reward := PackedInt32Array()
+ var explosive := PackedInt32Array()
+ ## Soldiers for COUNT, the bonus (0.5 = +50%) for SPD and ATK, unused for WEAPON and NONE.
+ var amount := PackedFloat32Array()
++var lab_id := PackedInt32Array()
++var lab_early := PackedInt32Array()
++var lab_usual := PackedFloat32Array()
++## Hit points of the row's ordinary barrel, what a blast is measured in.
++var lab_row_hp := PackedFloat32Array()
+ 
+ 
+ func _init() -> void:
+@@ -55,4 +60,4 @@ func remove(i: int) -> void:
+ 
+ 
+ func arrays() -> Array:
+-	return [x, half_width, z, prev_z, hp, max_hp, reward, amount, explosive]
++	return [x, half_width, z, prev_z, hp, max_hp, reward, amount, explosive, lab_id, lab_early, lab_usual, lab_row_hp]
+diff --git a/src/sim/level_director.gd b/src/sim/level_director.gd
+index 699b9a2..7947a81 100644
+--- a/src/sim/level_director.gd
++++ b/src/sim/level_director.gd
+@@ -12,7 +12,11 @@ static func run(s: SimState, input: SimInput) -> void:
+ 	if input.army_field >= 0:
+ 		ArmyOps.debug_set(s, input.army_field, maxi(input.army_reserve, 0))
+ 	if s.config.mode == RunConfig.Mode.BATTLE and s.phase == SimWorld.Phase.RUNNING:
+-		if input.skip_to_boss:
++		if not Campaign.level.is_empty():
++			if s.step_index == 1:
++				Campaign.start(s)
++			Campaign.advance(s)
++		elif input.skip_to_boss:
+ 			start_boss(s)
+ 		else:
+ 			_advance_schedule(s, input)
+@@ -70,6 +74,8 @@ static func start_boss(s: SimState) -> void:
+ 		g.remove(g.count - 1)
+ 	var c := s.crates
+ 	while c.count > 0:
++		if Lab.probe:
++			Lab.probe.ended(s, c.count - 1, BarrelProbe.Fate.CLEARED)
+ 		c.remove(c.count - 1)
+ 	s.pending_spikes = 0
+ 	while s.hazards.count > 0:
+diff --git a/src/sim/state_hasher.gd b/src/sim/state_hasher.gd
+index 140097f..07ff03e 100644
+--- a/src/sim/state_hasher.gd
++++ b/src/sim/state_hasher.gd
+@@ -13,7 +13,7 @@ static func hash_state(s: SimState) -> int:
+ 	_update_store(ctx, s.enemies.arrays(), s.enemies.count)
+ 	_update_store(ctx, s.projectiles.arrays(), s.projectiles.count)
+ 	_update_gates(ctx, s)
+-	_update_store(ctx, s.crates.arrays(), s.crates.count)
++	_update_store(ctx, s.crates.arrays().slice(0, 9), s.crates.count)
+ 	_update_store(ctx, s.hazards.arrays(), s.hazards.count)
+ 	ctx.update(_boss_floats(s).to_byte_array())
+ 	# 63 bits, so the value is a non-negative GDScript int that survives a JSON round trip as text.

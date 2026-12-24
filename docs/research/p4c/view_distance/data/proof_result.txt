@@ -1,0 +1,6 @@
+56428
+89f7132bf87fad5209753baf7fde48968cd62226abdb282ca90b0a1557a04e9e  (trace)
+89f7132bf87fad5209753baf7fde48968cd62226abdb282ca90b0a1557a04e9e  (trace)
+89f7132bf87fad5209753baf7fde48968cd62226abdb282ca90b0a1557a04e9e  (trace)
+camp60 after c1-c5 at 60 m: identical
+stores 48/36/12 + grids to -69: identical

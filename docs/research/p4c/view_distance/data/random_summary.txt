@@ -1,0 +1,11 @@
+schedule alone, seeds 1-600, nothing broken, 5 barrels / 3 gates a row
+40 m | barrel: rows median 6.0 max 9 -> objects 45/32, seeds over 132, seeds with waiting row 132, longest wait 4.09s | gate: rows median 6.0 max 6 -> objects 18/24, seeds over 0, seeds with waiting row 0, longest wait 0.00s | spike: rows median 3.0 max 5 -> objects 5/8, seeds over 0, seeds with waiting row 0, longest wait 0.00s
+45 m | barrel: rows median 6.0 max 9 -> objects 45/32, seeds over 216, seeds with waiting row 216, longest wait 5.09s | gate: rows median 6.0 max 7 -> objects 21/24, seeds over 0, seeds with waiting row 0, longest wait 0.00s | spike: rows median 3.0 max 5 -> objects 5/8, seeds over 0, seeds with waiting row 0, longest wait 0.00s
+50 m | barrel: rows median 6.5 max 9 -> objects 45/32, seeds over 300, seeds with waiting row 300, longest wait 6.09s | gate: rows median 7.0 max 8 -> objects 24/24, seeds over 0, seeds with waiting row 0, longest wait 0.00s | spike: rows median 3.0 max 5 -> objects 5/8, seeds over 0, seeds with waiting row 0, longest wait 0.00s
+55 m | barrel: rows median 7.0 max 10 -> objects 50/32, seeds over 381, seeds with waiting row 381, longest wait 7.09s | gate: rows median 7.0 max 8 -> objects 24/24, seeds over 0, seeds with waiting row 0, longest wait 0.00s | spike: rows median 3.0 max 5 -> objects 5/8, seeds over 0, seeds with waiting row 0, longest wait 0.00s
+60 m | barrel: rows median 7.0 max 10 -> objects 50/32, seeds over 451, seeds with waiting row 451, longest wait 8.09s | gate: rows median 8.0 max 9 -> objects 27/24, seeds over 118, seeds with waiting row 118, longest wait 0.92s | spike: rows median 3.0 max 5 -> objects 5/8, seeds over 0, seeds with waiting row 0, longest wait 0.00s
+runs with a row that had to wait: 0 bots Counter({'greedy': 100, 'mediocre': 100})
+real runs: 200 [barrels,gates,spikes,enemies,projectiles,barrels behind,enemies behind,waiting rows]
+40 max [31, 14, 5, 85, 1479, 10, 37, 0] p95 [26, 14, 4, 79, 1247, 8, 36, 0] median [19.0, 12.0, 2.0, 72.0, 557.0, 5.0, 31.0, 0.0]
+50 max [32, 17, 5, 108, 1479, 10, 37, 0] p95 [29, 16, 4, 107, 1247, 8, 36, 0] median [21.0, 14.0, 3.0, 99.0, 557.0, 5.0, 31.0, 0.0]
+60 max [35, 21, 5, 109, 1479, 10, 37, 0] p95 [32, 19, 4, 108, 1247, 8, 36, 0] median [24.0, 16.0, 3.0, 104.5, 557.0, 5.0, 31.0, 0.0]

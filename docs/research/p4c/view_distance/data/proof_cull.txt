@@ -1,0 +1,2 @@
+89f7132bf87fad5209753baf7fde48968cd62226abdb282ca90b0a1557a04e9e  (trace)
+far eaters left out (+ stores 48/36/12, grids to -69): identical, 56412 step states

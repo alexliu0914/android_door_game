@@ -1,0 +1,13 @@
+ 14:06:34 up 28 min,  0 user,  load average: 12.62, 13.83, 10.20
+bench60: Intel(R) Xeon(R) Processor, debug build
+ 14:10:37 up 32 min,  0 user,  load average: 12.65, 13.10, 10.73
+bench60: Intel(R) Xeon(R) Processor, debug build
+ 14:14:49 up 37 min,  0 user,  load average: 11.68, 11.59, 10.65
+bench60: Intel(R) Xeon(R) Processor, debug build
+ 14:20:40 up 43 min,  0 user,  load average: 10.59, 11.98, 11.25
+ 14:21:31 up 43 min,  0 user,  load average: 10.26, 11.66, 11.17
+bench60: Intel(R) Xeon(R) Processor, debug build
+ 14:25:17 up 47 min,  0 user,  load average: 10.56, 11.26, 11.12
+bench60: Intel(R) Xeon(R) Processor, debug build
+ 14:28:05 up 50 min,  0 user,  load average: 5.76, 8.77, 10.18
+ 14:31:21 up 53 min,  0 user,  load average: 4.69, 6.90, 9.18

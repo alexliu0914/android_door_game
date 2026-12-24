@@ -1,0 +1,6 @@
+level,ahead,distance,barrels,gates,spikes,enemies,draw_calls,primitives
+full32,60,2.1,28,14,0,0,281,22513
+full32,60,4.0,28,14,0,0,281,22501
+full32,60,6.1,32,14,0,0,309,22829
+full32,60,8.1,32,16,0,0,316,22873
+full32,60,10.0,32,16,0,0,317,22873
