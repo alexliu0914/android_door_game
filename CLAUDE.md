@@ -117,7 +117,7 @@ Claude 的雲端或本機工作階段沒有實體手機。因此：
 | 重建普通步兵 GLB（R1 與 R2；開發期美術工具，需 `pip install -r tools/art/requirements.txt`，含 bpy；`--no-export` 只檢查幾何） | `python tools/art/build_infantry.py [--no-export] [--only r1\|r2]` | P4-A6.0 | 可用 |
 | 產出步兵原型的審查圖與影片（Godot 實際渲染；無顯示器時用 Xvfb，另需 ffmpeg） | `tools/art/capture_previews.sh [--no-blender] [--no-video] [輸出資料夾]` | P4-A6.0 | 可用 |
 | 檢查正式 APK 不含原型檔案（`--prototype` 另外確認原型 APK 裡找得到） | `tools/art/check_apk_isolation.sh <game.apk> [...] [--prototype <proto.apk>]` | P4-A6.0 | 可用 |
-| 匯出獨立的美術原型 APK（package `com.personal.battleevolution.artproto`，不影響正式遊戲與存檔；R5-3 起開啟的是 R5 軍團原型，R1／R2 從選單進入） | `tools/art/export_prototype_apk.sh [--release] [輸出路徑]` | P4-A6.0 | 可用 |
+| 匯出獨立的美術原型 APK（package `com.personal.battleevolution.artproto`，不影響正式遊戲與存檔；R5-3 起開啟的是 R5 軍團原型，R1／R2 從選單進入）。`--diag` 改匯出士兵破圖的診斷 App（`com.personal.battleevolution.diag`，跑正式戰鬥，見 `docs/acceptance/P4A6_1_broken_soldiers.md`） | `tools/art/export_prototype_apk.sh [--release] [--diag] [輸出路徑]` | P4-A6.0 | 可用 |
 | 建立 R3 步兵母模型（`.blend`、`.glb`、臉部貼圖、統計，並檢查幾何；輸出在 `build/art_r3/model/`，不是遊戲資產） | `python tools/art/build_r3.py [--out 資料夾] [--poses a_pose,hold,run,shoot]` | P4-A6.0-R3 | 可用 |
 | R3 母模型的全部審查圖與影片（Blender Cycles 離線算圖，4 核 CPU 約 130 分鐘，其中影片約 70 分鐘；`--quick` 約 40 分鐘） | `tools/art/render_r3.sh [--quick] [--no-video] [輸出資料夾]` | P4-A6.0-R3 | 可用 |
 | R5 士兵一鍵重建：骨架、十個動畫、Lite／Standard 低模、貼圖烘焙、GLB 與統計（需 `tools/art/requirements.txt`；約 6 分鐘、記憶體約 10 GB；`--install` 寫入 `prototypes/infantry/r5/models/`，`--godot <執行檔>` 接著匯入，`--blend` 另存 `.blend`） | `python tools/art/r5/game/build_game.py --out <資料夾> [--extra 512] [--blend] [--install] [--godot <執行檔>]` | P4-A6.0-R5-3 | 可用 |

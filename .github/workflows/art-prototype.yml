@@ -76,6 +76,7 @@ jobs:
           base="be-art-prototype-$(git rev-parse --short HEAD)"
           tools/art/export_prototype_apk.sh "build/android/$base-debug.apk"
           tools/art/export_prototype_apk.sh --release "build/android/$base-release.apk"
+          tools/art/export_prototype_apk.sh --release --diag
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
       - name: Game APKs hold no prototype file
@@ -90,6 +91,13 @@ jobs:
         with:
           name: ${{ steps.export.outputs.base }}-apk
           path: build/android/${{ steps.export.outputs.base }}-*.apk
+          if-no-files-found: error
+
+      - name: Upload the soldier diagnostics APK (P4-A6.1)
+        uses: actions/upload-artifact@v7
+        with:
+          name: be-diag-apk
+          path: build/android/be-diag-*.apk
           if-no-files-found: error
 
       - name: Upload models
