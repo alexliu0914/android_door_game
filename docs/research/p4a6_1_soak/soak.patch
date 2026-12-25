@@ -1,0 +1,689 @@
+diff --git a/tools/soak/phone_steps.gd b/tools/soak/phone_steps.gd
+new file mode 100644
+index 0000000..d7c0ff8
+--- /dev/null
++++ b/tools/soak/phone_steps.gd
+@@ -0,0 +1,236 @@
++extends SceneTree
++## Rehearses the phone steps F, H, I and J of docs/acceptance/P4A6_1_inventory.md on the real main
++## scene: every button is found by its text and pressed, the debug menu is opened with three
++## fingers, and a line says what the player would see. A bot or nobody stands in for the thumb.
++## Usage: godot --headless --fixed-fps 60 --path . --script res://tools/soak/phone_steps.gd
++##        -- quality|boss|forced|rescue|forced_rescue|wrong_order|gates
++
++const DT := 1.0 / 60.0
++const SEEDS: Array[int] = [106, 143, 632, 7, 21]
++## Seconds between two taps in the debug menu; the battle goes on behind it.
++const TAP_GAP := 1.5
++const LANDED: Array[SimEventBuffer.Kind] = [
++	SimEventBuffer.Kind.BOSS_CHARGE_HIT,
++	SimEventBuffer.Kind.BOSS_JUMP_LANDED,
++	SimEventBuffer.Kind.BOSS_SMASH_LANDED,
++]
++const WARNED: Array[SimEventBuffer.Kind] = [
++	SimEventBuffer.Kind.BOSS_TELEGRAPH,
++	SimEventBuffer.Kind.BOSS_JUMP_TELEGRAPH,
++	SimEventBuffer.Kind.BOSS_SMASH_TELEGRAPH,
++]
++
++var _main: MainApp
++var _app: BattleApp
++var _registry: DataRegistry
++var _bot: Bot
++var _input := SimInput.new()
++var _time: float = 0.0
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _run() -> void:
++	_registry = DataRegistry.load_dir()
++	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate() as MainApp
++	root.add_child(_main)
++	await _wait(0.5)
++	_press(_main, "開始")
++	_app = _main.battle()
++	await _wait(0.1)
++	var args := OS.get_cmdline_user_args()
++	match args[0] if not args.is_empty() else "":
++		"quality":
++			await _quality()
++		"boss":
++			for motion: String in ["greedy", "stand"]:
++				await _fights(["Boss：自動", "300＋300", "跳到 Boss"], motion)
++			await _fights(["Boss：自動", "跳到 Boss", "30＋300"], "greedy")
++		"forced":
++			for force: String in ["只衝撞", "只跳躍", "只重拳"]:
++				await _fights([force, "300＋300", "跳到 Boss"], "greedy")
++		"rescue":
++			await _fights(["Boss：自動", "300＋300", "跳到 Boss", "→ 極限狂暴"], "stand")
++		"forced_rescue":
++			for force: String in ["只衝撞", "只跳躍", "只重拳"]:
++				await _fights([force, "300＋300", "跳到 Boss", "→ 極限狂暴"], "stand")
++		"wrong_order":
++			await _fights(["Boss：自動", "跳到 Boss", "300＋300"], "stand")
++			await _fights(["Boss：自動", "跳到 Boss", "300＋300", "→ 極限狂暴"], "stand")
++			await _fights(["只跳躍", "跳到 Boss", "300＋300", "→ 極限狂暴"], "stand")
++		"gates":
++			await _gates()
++		_:
++			printerr("phone_steps: unknown part, see the usage line at the top")
++	quit(0)
++
++
++func _press(under: Node, text: String) -> void:
++	for b: Button in under.find_children("*", "Button", true, false):
++		if b.text == text and b.is_visible_in_tree():
++			b.pressed.emit()
++			return
++	printerr("phone_steps: no visible button '%s'" % text)
++	quit(3)
++
++
++func _three_fingers() -> void:
++	for down: bool in [true, false]:
++		for i in 3:
++			var touch := InputEventScreenTouch.new()
++			touch.index = i
++			touch.position = Vector2(200 + 200 * i, 1500)
++			touch.pressed = down
++			root.push_input(touch)
++
++
++func _step() -> void:
++	if _bot != null and _running() and not _app._view.in_hitstop():
++		_bot.decide(_app.world(), _input)
++		_app._input._pending = _input.lateral
++	await process_frame
++	_time += DT
++
++
++func _wait(seconds: float) -> void:
++	for i in roundi(seconds / DT):
++		await _step()
++
++
++func _running() -> bool:
++	return BotRunner._running(_app.world())
++
++
++## Stress test on and off again: a new run at once, here with a known seed.
++func _new_run(run_seed: int) -> void:
++	_bot = null
++	_app._seeds.seed = run_seed
++	_press(_app._hud, "壓力測試")
++	await _wait(DT)
++	_press(_app._hud, "結束壓測")
++	await _wait(DT)
++
++
++## F: the picture quality through the settings screen, both ways, with a lost run in between.
++func _quality() -> void:
++	for text: String in ["畫質：高畫質", "畫質：效能模式"]:
++		await _lose_idle()
++		_press(_app._result, "主選單")
++		await _wait(0.2)
++		_press(_main, "設定")
++		_press(_main._settings_panel, text)
++		_press(_main._settings_panel, "返回")
++		_press(_main, "開始")
++		_app = _main.battle()
++		await _wait(0.2)
++		print("pressed '%s': msaa %d in the new battle" % [text, root.msaa_3d])
++		_press(_app._hud, "壓力測試")
++		await _wait(64.0)
++		print("  ", PerfPanel.measurement_text(_app._perf).get_slice("\n", 0))
++		_press(_app._hud, "結束壓測")
++
++
++func _lose_idle() -> void:
++	var t0 := _time
++	while _running():
++		await _step()
++	await _wait(0.2)
++	print("standing still: %s after %.0f s" % [_app._result.title(), _time - t0])
++
++
++func _fights(taps: Array[String], motion: String) -> void:
++	print("\n%s, %s" % [" → ".join(taps), motion])
++	for run_seed in SEEDS:
++		await _new_run(run_seed)
++		await _wait(2.0)
++		_three_fingers()
++		for text in taps:
++			await _wait(TAP_GAP)
++			_press(_app._debug, text)
++		_three_fingers()
++		if motion != "stand":
++			_bot = BotRunner.make_bot(motion, _registry, _app.world().run_seed)
++		print("  seed %d: %s" % [run_seed, await _watch()])
++		_bot = null
++
++
++## Follows the boss fight to its end and says what there was to see.
++func _watch() -> String:
++	var w := _app.world()
++	var boss := w.boss
++	var warned := [0, 0, 0]
++	var lost := PackedInt32Array()
++	var refill := 0.0
++	var rescue := -1.0
++	var t0 := _time
++	while _running():
++		await _step()
++		var ev := _app._events
++		for i in ev.count:
++			if ev.kind[i] in WARNED:
++				warned[WARNED.find(ev.kind[i])] += 1
++			elif ev.kind[i] in LANDED:
++				lost.append(roundi(ev.value[i]))
++			elif ev.kind[i] == SimEventBuffer.Kind.BOSS_RESCUE:
++				rescue = _time - t0
++		refill += DT if boss.refilling else 0.0
++	await _wait(0.2)
++	return (
++		(
++			"%s after %.1f s, boss hp %.0f, warnings charge/jump/smash %s, lost %s, "
++			+ "refilling %.1f s, reinforcement at %.1f s, left %d+%d"
++		)
++		% [
++			_app._result.title(),
++			_time - t0,
++			boss.max_hp,
++			warned,
++			lost,
++			refill,
++			rescue,
++			w.soldier_count,
++			w.reserve_count,
++		]
++	)
++
++
++## J: how many taps on 生成門排 (one a second) until a row holds a shotgun gate, and how soon the
++## reserve grows from 300+0.
++func _gates() -> void:
++	var taps := PackedInt32Array()
++	for run_seed in range(1, 21):
++		await _new_run(run_seed)
++		_app.invincible = true
++		_three_fingers()
++		await _wait(2.0)
++		var n := 0
++		var found := false
++		while not found and n < 30 and _app.world().phase == SimWorld.Phase.RUNNING:
++			_press(_app._debug, "生成門排")
++			n += 1
++			await _wait(1.0)
++			found = _has_unit_gate(_app.world())
++		taps.append(n if found else -1)
++		_three_fingers()
++	_app.invincible = false
++	print("taps until a shotgun gate, seeds 1 to 20 (-1: never): ", taps)
++	for run_seed in range(1, 11):
++		await _new_run(run_seed)
++		await _wait(2.0)
++		_three_fingers()
++		_press(_app._debug, "300＋0")
++		_three_fingers()
++		_bot = BotRunner.make_bot("greedy", _registry, _app.world().run_seed)
++		var t0 := _time
++		while _app.world().reserve_count == 0 and _running():
++			await _step()
++		print("300+0, seed %d: %s after %.1f s" % [run_seed, _app._hud._status.text, _time - t0])
++
++
++func _has_unit_gate(w: SimWorld) -> bool:
++	for i in w.gate_count:
++		if w.gate_unit[i] > 0:
++			return true
++	return false
+diff --git a/tools/soak/resume_check.gd b/tools/soak/resume_check.gd
+new file mode 100644
+index 0000000..42fed92
+--- /dev/null
++++ b/tools/soak/resume_check.gd
+@@ -0,0 +1,34 @@
++extends SceneTree
++## What one very long frame (the app comes back from the background) does to a running battle.
++## Desktop only: how Android itself pauses and resumes the app is not covered, and neither are the
++## animations and effects. No input is given, so a squad that stays put proves nothing by itself.
++## Usage: godot --headless --fixed-fps 60 --path . --script res://tools/soak/resume_check.gd
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var app := (load("res://scenes/battle.tscn") as PackedScene).instantiate() as BattleApp
++	root.add_child(app)
++	for i in 300:
++		await process_frame
++	for away: float in [1.0, 30.0, 3600.0]:
++		var w := app.world()
++		var before := w.step_index
++		var x := w.squad_x
++		app._process(away)
++		var now := w.step_index
++		for i in 60:
++			await process_frame
++		print(
++			(
++				(
++					"resume_check: %6.0f s away -> %d steps in that frame, "
++					+ "squad moved %.2f m, then %d steps in 60 frames, same run %s"
++				)
++				% [away, now - before, absf(w.squad_x - x), w.step_index - now, app.world() == w]
++			)
++		)
++	quit(0)
+diff --git a/tools/soak/run.sh b/tools/soak/run.sh
+new file mode 100755
+index 0000000..255824e
+--- /dev/null
++++ b/tools/soak/run.sh
+@@ -0,0 +1,23 @@
++#!/usr/bin/env bash
++# Soak test without drawing: the real battle and menu scenes at a fixed 1/60 s per frame, as fast
++# as the machine goes. Desktop memory is not phone memory; this only shows whether the game grows.
++#
++# Usage: tools/soak/run.sh <name> <timeout s> key=value...   (keys: see tools/soak/soak.gd)
++# Writes build/soak/<name>.csv and build/soak/<name>.log; SOAK_OUT=<folder> puts them elsewhere.
++set -euo pipefail
++source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
++[[ $# -ge 2 ]] || { sed -n '2,6p' "$0" >&2; exit 2; }
++require_godot
++ensure_imported
++
++name="$1"; limit="$2"; shift 2
++out="${SOAK_OUT:-$REPO_ROOT/build/soak}"
++mkdir -p "$out"
++# Godot would import the CSV files as translations.
++touch "$out/.gdignore"
++code=0
++timeout "$limit" "$GODOT_BIN" --headless --fixed-fps 60 --path "$REPO_ROOT" \
++	--script res://tools/soak/soak.gd -- "out=$out/$name.csv" "$@" >"$out/$name.log" 2>&1 || code=$?
++tail -n 12 "$out/$name.log"
++echo "$name: exit $code, $out/$name.csv"
++exit "$code"
+diff --git a/tools/soak/run_draw.sh b/tools/soak/run_draw.sh
+new file mode 100755
+index 0000000..6cfbbea
+--- /dev/null
++++ b/tools/soak/run_draw.sh
+@@ -0,0 +1,25 @@
++#!/usr/bin/env bash
++# Soak test with drawing (Xvfb and software OpenGL), for video memory. Pass draw=<n> to draw
++# every n-th frame; every frame would take hours.
++#
++# Usage: tools/soak/run_draw.sh <name> <timeout s> draw=<n> key=value...   (keys: see soak.gd)
++# Writes build/soak/<name>.csv and build/soak/<name>.log; SOAK_OUT=<folder> puts them elsewhere.
++set -euo pipefail
++source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
++[[ $# -ge 2 ]] || { sed -n '2,6p' "$0" >&2; exit 2; }
++require_godot
++ensure_imported
++
++name="$1"; limit="$2"; shift 2
++out="${SOAK_OUT:-$REPO_ROOT/build/soak}"
++mkdir -p "$out"
++# Godot would import the CSV files as translations.
++touch "$out/.gdignore"
++code=0
++timeout "$limit" xvfb-run -a -s "-screen 0 1200x2500x24" "$GODOT_BIN" --path "$REPO_ROOT" \
++	--resolution 540x1158 --audio-driver Dummy --rendering-driver opengl3 --fixed-fps 60 \
++	--disable-vsync --script res://tools/soak/soak.gd -- "out=$out/$name.csv" "$@" \
++	>"$out/$name.log" 2>&1 || code=$?
++tail -n 12 "$out/$name.log"
++echo "$name: exit $code, $out/$name.csv"
++exit "$code"
+diff --git a/tools/soak/shotgun_gates.gd b/tools/soak/shotgun_gates.gd
+new file mode 100644
+index 0000000..e9f368f
+--- /dev/null
++++ b/tools/soak/shotgun_gates.gd
+@@ -0,0 +1,41 @@
++extends SceneTree
++## How often a run shows a shotgun gate before the boss (greedy bot, seeds 1 to 20).
++## Usage: godot --headless --path . --script res://tools/soak/shotgun_gates.gd
++
++
++func _initialize() -> void:
++	var registry := DataRegistry.load_dir()
++	var with_gate := 0
++	var first := PackedFloat64Array()
++	var got := 0
++	for run_seed in range(1, 21):
++		var world := SimWorld.new(RunConfig.new(run_seed, RunConfig.Mode.BATTLE), registry)
++		var bot := BotRunner.make_bot("greedy", registry, run_seed)
++		var input := SimInput.new()
++		var seen := -1.0
++		var joined := false
++		while BotRunner._running(world) and not world.level.boss_started:
++			bot.decide(world, input)
++			world.step(input)
++			world.drain_events(SimEventBuffer.new())
++			var units := world.gate_unit
++			for i in world.gate_count:
++				if units[i] > 0 and seen < 0.0:
++					seen = world.step_index / 60.0
++			for i in world.soldier_count:
++				joined = joined or world.soldier_type[i] > 0
++		if seen >= 0.0:
++			with_gate += 1
++			first.append(seen)
++		if joined:
++			got += 1
++	first.sort()
++	print("runs with a gate of another unit: %d of 20, bot took one in %d" % [with_gate, got])
++	if not first.is_empty():
++		print(
++			(
++				"first seen at: median %.1f s, range %.1f to %.1f s"
++				% [first[first.size() / 2], first[0], first[-1]]
++			)
++		)
++	quit(0)
+diff --git a/tools/soak/soak.gd b/tools/soak/soak.gd
+new file mode 100644
+index 0000000..03cc027
+--- /dev/null
++++ b/tools/soak/soak.gd
+@@ -0,0 +1,234 @@
++extends SceneTree
++## Soak test of the real game scenes: does anything grow? A bot stands in for the thumb. Start, the
++## stress switch, "5 minutes endurance" and restart are pressed as in the app; the picture quality
++## and the way back to the menu are set directly, without the settings screen or the menu button.
++## Only runs started by restart have a fixed seed; the first run of every battle scene is random.
++## Run with --fixed-fps 60, so every frame is 1/60 s of game time however long it takes.
++## Arguments after --: part=stress|runs|menu out=<csv> seconds=<sim s> cycles=<n> every=<sample s>
++##   draw=<n>   draw every n-th frame (needs a display); 0 leaves drawing to the engine
++##   quality=high|performance  leak=1 (control: keeps one orphan node and 64 KiB per second)
++
++const DT := 1.0 / 60.0
++const BOTS := ["greedy", "mediocre", "greedy-nododge", "idle"]
++
++var _args := {
++	"part": "stress",
++	"out": "",
++	"seconds": "600",
++	"cycles": "12",
++	"every": "10",
++	"draw": "0",
++	"quality": "high",
++	"leak": "0",
++}
++var _file: FileAccess
++var _app: BattleApp
++var _main: Node
++var _frames := 0
++var _since_draw := 0
++var _registry: DataRegistry
++var _leaked: Array = []
++
++
++func _initialize() -> void:
++	for arg in OS.get_cmdline_user_args():
++		var parts := arg.split("=", true, 1)
++		if parts.size() != 2 or not _args.has(parts[0]):
++			printerr("soak: unknown argument %s" % arg)
++			quit(2)
++			return
++		_args[parts[0]] = parts[1]
++	_file = FileAccess.open(_args["out"], FileAccess.WRITE)
++	(
++		_file
++		. store_line(
++			(
++				"part,label,sim_s,nodes,orphans,objects,resources,static_mb,static_max_mb,video_mb,rss_mb,"
++				+ "soldiers,enemies,projectiles,phase"
++			)
++		)
++	)
++	_registry = DataRegistry.load_dir()
++	_run.call_deferred()
++
++
++func _run() -> void:
++	if int(_args["draw"]) > 0:
++		RenderingServer.render_loop_enabled = false
++	match _args["part"]:
++		"stress":
++			await _stress()
++		"runs":
++			await _runs()
++		"menu":
++			await _menu()
++	print("soak: %s done, %d frames = %.0f simulated s" % [_args["part"], _frames, _frames * DT])
++	_file.close()
++	for node: Variant in _leaked:
++		if node is Node:
++			(node as Node).free()
++	quit(0)
++
++
++func _frame() -> void:
++	await process_frame
++	_frames += 1
++	if _args["leak"] == "1" and _frames % 60 == 0:
++		_leaked.append(Node.new())
++		var block := PackedByteArray()
++		block.resize(65536)
++		_leaked.append(block)
++	var every := int(_args["draw"])
++	if every > 0:
++		_since_draw += 1
++		if _since_draw >= every:
++			_since_draw = 0
++			RenderingServer.force_draw(false)
++
++
++func _wait(seconds: float) -> void:
++	for i in roundi(seconds / DT):
++		await _frame()
++
++
++func _sample(label: String) -> void:
++	var rss := _rss_mb()
++	var mb := 1048576.0
++	var w: SimWorld = _app.world() if is_instance_valid(_app) else null
++	(
++		_file
++		. store_line(
++			(
++				"%s,%s,%.1f,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.1f,%d,%d,%d,%d"
++				% [
++					_args["part"],
++					label,
++					_frames * DT,
++					Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
++					Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
++					Performance.get_monitor(Performance.OBJECT_COUNT),
++					Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
++					OS.get_static_memory_usage() / mb,
++					OS.get_static_memory_peak_usage() / mb,
++					Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / mb,
++					rss,
++					w.soldier_count if w else 0,
++					w.enemy_count if w else 0,
++					w.projectile_count if w else 0,
++					w.phase if w else -1,
++				]
++			)
++		)
++	)
++	_file.flush()
++
++
++## What the operating system gives the whole process, 0 where /proc is missing.
++func _rss_mb() -> float:
++	var status := FileAccess.open("/proc/self/status", FileAccess.READ)
++	while status != null and not status.eof_reached():
++		var line := status.get_line()
++		if line.begins_with("VmRSS:"):
++			return float(line.trim_prefix("VmRSS:").strip_edges().get_slice(" ", 0)) / 1024.0
++	return 0.0
++
++
++func _press(under: Node, text: String) -> void:
++	for b: Button in under.find_children("*", "Button", true, false):
++		if b.text == text and b.is_visible_in_tree():
++			b.pressed.emit()
++			return
++	printerr("soak: no visible button '%s'" % text)
++	quit(3)
++
++
++func _open_battle() -> void:
++	_app = (load("res://scenes/battle.tscn") as PackedScene).instantiate() as BattleApp
++	root.add_child(_app)
++	await _frame()
++	_app._seeds.seed = 20261224
++	if _args["quality"] == "performance":
++		_app.settings.quality = GameSettings.Quality.PERFORMANCE
++		_app.settings.changed.emit()
++
++
++func _stress() -> void:
++	await _open_battle()
++	_sample("battle opened")
++	_press(_app._hud, "壓力測試")
++	await _frame()
++	_press(_app._hud, "5 分鐘耐久")
++	var every := float(_args["every"])
++	for k in ceili(float(_args["seconds"]) / every):
++		await _wait(every)
++		_sample("stress")
++	print("soak: panel text:\n" + PerfPanel.measurement_text(_app._perf))
++	_press(_app._hud, "結束壓測")
++	await _wait(1.0)
++	_sample("back to battle")
++
++
++## Plays whole runs in one scene, restarted with the result screen's own button.
++func _runs() -> void:
++	await _open_battle()
++	for k in int(_args["cycles"]):
++		var name: String = BOTS[k % BOTS.size()]
++		await _wait(1.0)
++		_sample("run %d start" % k)
++		await _play(name, 240.0)
++		await _wait(3.0)
++		var w := _app.world()
++		print(
++			(
++				"soak: run %d %s seed %d phase %d after %.1f s, best %d"
++				% [k, name, w.run_seed, w.phase, w.step_index * DT, w.peak_soldiers]
++			)
++		)
++		_sample("run %d end" % k)
++		_press(_app._result, "重新開始")
++	await _wait(1.0)
++	_sample("last start")
++
++
++func _play(name: String, limit: float) -> void:
++	var w := _app.world()
++	var bot: Bot = null if name == "idle" else BotRunner.make_bot(name, _registry, w.run_seed)
++	var input := SimInput.new()
++	var next := float(_args["every"])
++	while BotRunner._running(w) and w.step_index * DT < limit:
++		if bot != null and not _app._view.in_hitstop():
++			bot.decide(w, input)
++			_app._input._pending = input.lateral
++		await _frame()
++		if w.step_index * DT >= next:
++			next += float(_args["every"])
++			_sample("in run")
++
++
++## The whole app: menu, battle, stress on and off, quality both ways, back to the menu.
++func _menu() -> void:
++	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
++	root.add_child(_main)
++	await _wait(0.5)
++	_sample("menu at start")
++	for k in int(_args["cycles"]):
++		_press(_main, "開始")
++		await _frame()
++		_app = _main.call("battle")
++		_app._seeds.seed = k
++		await _play(BOTS[k % BOTS.size()], 15.0)
++		var settings: GameSettings = _app.settings
++		settings.quality = (
++			GameSettings.Quality.PERFORMANCE
++			if settings.quality == GameSettings.Quality.HIGH
++			else GameSettings.Quality.HIGH
++		)
++		settings.changed.emit()
++		_press(_app._hud, "壓力測試")
++		await _wait(5.0)
++		_press(_app._hud, "結束壓測")
++		await _wait(1.0)
++		_app.menu_requested.emit()
++		_app = null
++		await _wait(0.5)
++		_sample("menu after %d" % (k + 1))
+diff --git a/tools/soak/summary.py b/tools/soak/summary.py
+new file mode 100644
+index 0000000..d5b379c
+--- /dev/null
++++ b/tools/soak/summary.py
+@@ -0,0 +1,54 @@
++"""Growth of each counter of a soak run after its warm-up: first and last kept sample, range and
++slope per simulated minute.
++
++Usage: python3 tools/soak/summary.py [--dir FOLDER] [--skip N] NAME...
++Reads FOLDER/NAME.csv (default build/soak). --skip: samples left out at the start (default 2).
++"""
++import argparse
++import csv
++from pathlib import Path
++
++KEEP = {
++    "stress": lambda r: r["label"] == "stress",
++    "runs": lambda r: r["label"].endswith("start"),
++    "menu": lambda r: "after" in r["label"],
++}
++COLS = ["nodes", "orphans", "objects", "resources", "static_mb", "video_mb", "rss_mb"]
++
++
++def kept_rows(rows: list[dict], skip: int) -> list[dict]:
++    part = rows[0]["part"]
++    kept = [r for r in rows if KEEP[part](r)]
++    # The five-minute measurement records every frame, so a long stress run is compared after it.
++    after = [r for r in kept if float(r["sim_s"]) > 310]
++    return after if part == "stress" and len(kept) > 40 and after else kept[skip:]
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--dir", type=Path, default=Path(__file__).parents[2] / "build" / "soak")
++    parser.add_argument("--skip", type=int, default=2)
++    parser.add_argument("names", nargs="+")
++    args = parser.parse_args()
++    for name in args.names:
++        with open(args.dir / f"{name}.csv") as f:
++            rows = list(csv.DictReader(f))
++        kept = kept_rows(rows, args.skip)
++        t = [float(r["sim_s"]) for r in kept]
++        print(
++            f"\n{name}: {len(rows)} samples, {rows[-1]['sim_s']} simulated s; "
++            f"compared {len(kept)} samples from {t[0]:.0f} to {t[-1]:.0f} s"
++        )
++        for c in COLS:
++            v = [float(r[c]) for r in kept]
++            mt, mv = sum(t) / len(t), sum(v) / len(v)
++            spread = max(sum((a - mt) ** 2 for a in t), 1e-9)
++            slope = 60 * sum((a - mt) * (b - mv) for a, b in zip(t, v)) / spread
++            print(
++                f"  {c:10s} first {v[0]:.3f}  last {v[-1]:.3f}  min {min(v):.3f}  "
++                f"max {max(v):.3f}  slope/min {slope:+.4f}"
++            )
++
++
++if __name__ == "__main__":
++    main()

@@ -1,0 +1,9 @@
+spawn: spawn41 spawn_z -41.0 valid true 
+spawn: spawn45 spawn_z -45.0 valid false levels.json: levels[0].encounters.the most rows at their least gaps end at 34.10 s, after the last entry at 33.80 s
+spawn: spawn50 spawn_z -50.0 valid false levels.json: levels[0].encounters.the most rows at their least gaps end at 34.10 s, after the last entry at 32.80 s
+spawn: spawn60 spawn_z -60.0 valid false levels.json: levels[0].encounters.the most rows at their least gaps end at 34.10 s, after the last entry at 30.80 s
+spawn: in memory -40 | rules: ok | after 10 s, seeds 1-3: c92b7e2b8523931 (last row due 34.80 s), 3af3ffb32af4a70 (last row due 34.80 s), 6c3bfe34a8782072 (last row due 34.80 s) | growth gate at 0 s costs 1039
+spawn: in memory -41 | rules: ok | after 10 s, seeds 1-3: 1564e610fa79b22a (last row due 34.60 s), b2267a30185a374 (last row due 34.60 s), 4be1c71f50f9eebd (last row due 34.60 s) | growth gate at 0 s costs 1082
+spawn: in memory -45 | rules: levels.json: levels[0].encounters.the most rows at their least gaps end at 34.10 s, after the last entry at 33.80 s | after 10 s, seeds 1-3: 181b79cecd068e46 (last row due 33.80 s), 4992136e31835bbe (last row due 33.80 s), 1775753db99ea184 (last row due 33.80 s) | growth gate at 0 s costs 1272
+spawn: in memory -50 | rules: levels.json: levels[0].encounters.the most rows at their least gaps end at 34.10 s, after the last entry at 32.80 s | after 10 s, seeds 1-3: 61fd769c8ad5a4e2 (last row due 32.80 s), 7435bfc5e66eb71a (last row due 32.80 s), 13ef99cee2685ed6 (last row due 32.80 s) | growth gate at 0 s costs 1556
+spawn: in memory -60 | rules: levels.json: levels[0].encounters.the most rows at their least gaps end at 34.10 s, after the last entry at 30.80 s | after 10 s, seeds 1-3: 719eeb44536ea953 (last row due 30.80 s), 621a84875833c75b (last row due 30.80 s), 3ff006fbdba4a84b (last row due 30.80 s) | growth gate at 0 s costs 2072

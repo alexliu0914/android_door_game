@@ -1,0 +1,82 @@
+{
+	"limits": {
+		"barrels": 32,
+		"gates": 24,
+		"spikes": 8,
+		"enemies": 600,
+		"spawn_z": -40.0,
+		"despawn_z": 12.0
+	},
+	"openings": {
+		"1": "2ab2f2854853e025 29e827e96273c665",
+		"2": "124a0ef5dd875ccd c77fe084054bb18d",
+		"3": "1ec560a5ccf2cb95 5b1c9d49000e956c",
+		"4": "7bb05048cf4d26a8 6d29d0f99b365eef",
+		"5": "64519632a376777f 8bfb3be93af06269",
+		"6": "1d83f1b5e632800 e3eb6656756597f1",
+		"7": "17ced11e067e9906 36342c449318c64a",
+		"8": "6309ba9d0f2522 e1a724d4444cc726",
+		"9": "9a0608b74bc15a1 74c0845ebf52ea9c",
+		"10": "1a49bc07b6612cfa d8079c1ab095f9ff",
+		"11": "1f49bfb5e3277761 0075565e35636c47",
+		"12": "4c030cbf34ff04c 7d7668bd47125c46",
+		"13": "5cafcfebd4a415c6 d3770f99c50cfcc1",
+		"14": "4ab72d1684243585 1ff73ec7e7345ba4",
+		"15": "778460e90cb9aeda 44ce70c598e04406",
+		"16": "4f0d23beceeecd90 eacaaa98fe076f94",
+		"17": "4cf3e30c7536c4ac c90c3807e4d45da6",
+		"18": "27ae9b1e3764ee2f 7c6149e4f8d9b386",
+		"19": "2688ef660f2dd20b 9728a8150193e0b9",
+		"20": "4be6531e9c2c85a6 8b46aa2ed04ae903",
+		"21": "5fb26cf928d9f74d 209bfafbfb63d7fc",
+		"22": "63b0a8a13f0942a1 2df29c51462223a3",
+		"23": "c10a2631220f1eb eac45cb2c3d98638",
+		"24": "3034e84bc6696267 dd921579275fa974",
+		"25": "7e792dffb5a7a1df d13d52cd308b910c",
+		"26": "425aa3995d4fe498 6a5fc9ea17cdd9bc",
+		"27": "1194dbaeced6a666 18d26d88a810890d",
+		"28": "4d2047d457a32ae8 8206b6d9956a80ca",
+		"29": "335e9ac616cee543 20219758f3868a87",
+		"30": "3330aa9656d98ebc 9b191118f2b063dd",
+		"31": "2dd449eecd754afb 31c4baa253efb9a3",
+		"32": "73f21fd1fd25d835 67dc27b3b6c9355f",
+		"33": "13020567bacc5ad0 320bb014c22ee2d7",
+		"34": "3a15de433e16769b bb52786d896a12e6",
+		"35": "7fe14afffce86e46 7637a1f12d998cb8",
+		"36": "6c62ca801ba0a1df 32871d34c7903688",
+		"37": "76c73f654ec44308 56304f520710d009",
+		"38": "1143381c5e0db354 4cb7ef4f79301452",
+		"39": "3bf50ea5d688af93 24c1975fc72c421a",
+		"40": "197c741e591ae352 87fa30066060b007"
+	},
+	"games": {
+		"greedy 101": {
+			"hash": "7cf879a112f764f4",
+			"steps": 3549,
+			"won": true,
+			"peak": 795,
+			"tier": 3
+		},
+		"mediocre 101": {
+			"hash": "5e3e84310270a517",
+			"steps": 2096,
+			"won": false,
+			"peak": 45,
+			"tier": 2
+		},
+		"greedy 168410597": {
+			"hash": "13bcdcb2f84e6b43",
+			"steps": 4810,
+			"won": false,
+			"peak": 49,
+			"tier": 2
+		},
+		"mediocre 168410597": {
+			"hash": "220d4e20b605c0ed",
+			"steps": 1071,
+			"won": false,
+			"peak": 3,
+			"tier": 0
+		}
+	}
+}

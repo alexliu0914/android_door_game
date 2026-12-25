@@ -1,0 +1,234 @@
+{
+ "id": "n1",
+ "version": 2,
+ "name": "第一關：先有人，再有槍",
+ "length": 215,
+ "goal": {
+  "type": "clear"
+ },
+ "rows": [
+  {
+   "at": 18,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 30,
+     "reward": "count",
+     "amount": 2,
+     "key": true
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 95,
+     "reward": "weapon",
+     "amount": 0.5
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 30,
+     "reward": "count",
+     "amount": 2,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 34,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 120,
+     "reward": "count",
+     "amount": 4
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 50,
+     "reward": "count",
+     "amount": 2
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 230,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 54,
+   "enemies": {
+    "n": 8,
+    "x": [
+     -1.2,
+     1.2
+    ],
+    "depth": 4,
+    "hp": 40
+   }
+  },
+  {
+   "at": 74,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 520.0,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 300.0,
+     "reward": "count",
+     "amount": 6
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 300.0,
+     "reward": "count",
+     "amount": 6
+    }
+   ]
+  },
+  {
+   "at": 90,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": -6,
+     "top": 18,
+     "steps": 25,
+     "damage": 1400
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 5
+    }
+   ]
+  },
+  {
+   "at": 108,
+   "enemies": {
+    "n": 18,
+    "x": [
+     -1.6,
+     1.6
+    ],
+    "depth": 5,
+    "hp": 90
+   }
+  },
+  {
+   "at": 128,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 1300.0,
+     "reward": "count",
+     "amount": 10
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 800.0,
+     "reward": "atk",
+     "amount": 0.5
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 2400.0,
+     "reward": "weapon",
+     "amount": 0.5
+    }
+   ]
+  },
+  {
+   "at": 144,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": 8
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": -15,
+     "top": 45,
+     "steps": 31,
+     "damage": 6000
+    }
+   ]
+  },
+  {
+   "at": 162,
+   "enemies": {
+    "n": 36,
+    "x": [
+     -2.2,
+     2.2
+    ],
+    "depth": 6,
+    "hp": 220
+   }
+  },
+  {
+   "at": 182,
+   "barrels": [
+    {
+     "x": -3.1,
+     "w": 1.7,
+     "hp": 4500.0,
+     "reward": "count",
+     "amount": 20,
+     "key": true
+    },
+    {
+     "x": 0.0,
+     "w": 1.7,
+     "hp": 2500.0,
+     "reward": "count",
+     "amount": 12
+    },
+    {
+     "x": 3.1,
+     "w": 1.7,
+     "hp": 2500.0,
+     "reward": "spd",
+     "amount": 0.5
+    }
+   ]
+  },
+  {
+   "at": 208,
+   "enemies": {
+    "n": 60,
+    "x": [
+     -2.6,
+     2.6
+    ],
+    "depth": 8,
+    "hp": 420
+   }
+  }
+ ]
+}

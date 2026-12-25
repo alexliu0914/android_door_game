@@ -1,0 +1,13 @@
+level,barrels,plain_4_digits,plain_5_or_more,text_3_chars_or_less,text_like_1.2k,text_like_26k,total_enemies,enemies_rule
+c1,15,3,0,12,3,0,236,ok
+c2,21,7,4,14,7,4,50,ok
+c3,18,6,1,12,6,1,130,ok
+c4,15,4,2,11,4,2,278,ok
+c5,13,4,4,9,4,4,404,ok
+c all,82,24,11,58,24,11,,
+n1,15,5,0,10,5,0,122,ok
+n2,21,7,4,14,7,4,160,ok
+n3,18,6,1,12,6,1,130,ok
+n4,15,5,1,10,5,1,278,ok
+n5,17,7,3,10,7,3,220,ok
+n all,86,30,9,56,30,9,,

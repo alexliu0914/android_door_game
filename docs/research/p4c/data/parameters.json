@@ -1,0 +1,140 @@
+{
+ "conditions": {
+  "A0": {
+   "reward": "fell",
+   "obstacle": "fell",
+   "hazard": "fell",
+   "goal": "legacy",
+   "full": "nothing"
+  },
+  "A1": {
+   "reward": "fell",
+   "obstacle": "fell",
+   "hazard": "fell",
+   "goal": "strict",
+   "full": "nothing"
+  },
+  "B0": {
+   "reward": "safe",
+   "obstacle": "fell",
+   "hazard": "fell",
+   "goal": "legacy",
+   "full": "nothing"
+  },
+  "B1": {
+   "reward": "safe",
+   "obstacle": "fell",
+   "hazard": "fell",
+   "goal": "strict",
+   "full": "nothing"
+  },
+  "B2": {
+   "reward": "safe",
+   "obstacle": "safe",
+   "hazard": "fell",
+   "goal": "strict",
+   "full": "nothing"
+  },
+  "B3": {
+   "reward": "safe",
+   "obstacle": "ram",
+   "hazard": "fell",
+   "goal": "strict",
+   "full": "nothing",
+   "ram_cap": 0.15
+  },
+  "B4": {
+   "reward": "safe",
+   "obstacle": "ram",
+   "hazard": "fell",
+   "goal": "strict",
+   "full": "nothing",
+   "ram_cap": 0.15,
+   "miss": true
+  },
+  "B5": {
+   "reward": "safe",
+   "obstacle": "ram",
+   "hazard": "ram",
+   "goal": "strict",
+   "full": "count",
+   "ram_cap": 0.15,
+   "miss": true
+  },
+  "C": {
+   "reward": "safe",
+   "obstacle": "ram",
+   "ram_cap": 0.15,
+   "hazard": "ram",
+   "miss": true,
+   "goal": "strict",
+   "full": "count"
+  },
+  "CA": {
+   "reward": "fell",
+   "obstacle": "fell",
+   "hazard": "fell",
+   "goal": "strict",
+   "full": "nothing"
+  }
+ },
+ "steps": {
+  "A0": "原碰撞＋原判定",
+  "A1": "A0＋漏敵即失敗",
+  "B0": "A0＋獎勵桶不傷人",
+  "B1": "B0＋漏敵即失敗",
+  "B2": "B1＋障礙桶也不傷人（敏感度）",
+  "B3": "B1＋障礙桶改為撞開、最多損失 15%",
+  "B4": "B3＋錯過的獎勵桶立刻消失",
+  "B5": "B4＋滿階武器桶改給人數、危險桶改撞開（舊配置＋最終規則）",
+  "C": "最終規則＋新配置",
+  "CA": "新配置＋原碰撞（交叉對照）"
+ },
+ "casual_seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19
+ ],
+ "random_route_seed": 7,
+ "random_routes": 40,
+ "handicap_seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "boss_seed": 1,
+ "view_ahead_m": 40,
+ "base_commit": "a4780ea",
+ "godot": "4.8-stable",
+ "level_versions": {
+  "n1": 2,
+  "n2": 3,
+  "n3": 2,
+  "n4": 2,
+  "n5": 3
+ }
+}

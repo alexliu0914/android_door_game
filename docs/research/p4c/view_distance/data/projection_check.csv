@@ -1,0 +1,7 @@
+source,metres,foot_y,barrel_top_y,lane_edge_x
+formula,20,915.3,881.8,718.3
+formula,40,690.9,666.7,654.0
+formula,60,585.5,566.7,623.8
+rendered scene,20,915.3502,881.7744,718.2891
+rendered scene,40,690.9235,666.729,653.9971
+rendered scene,60,585.4578,566.7439,623.7842

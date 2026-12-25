@@ -1,0 +1,101 @@
+
+stress: 92 samples, 901.0 simulated s; compared 59 samples from 320 to 900 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3379.000  last 3368.000  min 3366.000  max 3380.000  slope/min -0.4068
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 90.318  last 90.291  min 90.286  max 90.320  slope/min -0.0012
+  video_mb   first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  rss_mb     first 180.900  last 180.900  min 180.900  max 180.900  slope/min +0.0000
+
+stress_perf: 34 samples, 321.0 simulated s; compared 30 samples from 30 to 320 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3374.000  last 3378.000  min 3366.000  max 3378.000  slope/min +0.0734
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 89.968  last 90.277  min 89.968  max 90.277  slope/min +0.0623
+  video_mb   first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  rss_mb     first 182.700  last 183.200  min 182.700  max 183.200  slope/min +0.1136
+
+runs: 113 samples, 932.4 simulated s; compared 15 samples from 102 to 932 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3437.000  last 3414.000  min 3414.000  max 3444.000  slope/min -0.7365
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 121.418  last 121.678  min 121.418  max 122.072  slope/min +0.0120
+  video_mb   first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  rss_mb     first 213.000  last 213.500  min 213.000  max 213.500  slope/min +0.0129
+
+menu: 49 samples, 507.6 simulated s; compared 22 samples from 65 to 508 s
+  nodes      first 29.000  last 29.000  min 29.000  max 29.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 1877.000  last 1879.000  min 1864.000  max 1887.000  slope/min +0.5733
+  resources  first 144.000  last 144.000  min 144.000  max 144.000  slope/min +0.0000
+  static_mb  first 104.408  last 104.909  min 104.367  max 104.925  slope/min +0.0695
+  video_mb   first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  rss_mb     first 205.900  last 206.700  min 205.900  max 206.700  slope/min +0.0789
+
+control: 14 samples, 121.0 simulated s; compared 10 samples from 30 to 120 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 30.000  last 120.000  min 30.000  max 120.000  slope/min +60.0000
+  objects    first 3401.000  last 3487.000  min 3401.000  max 3487.000  slope/min +58.1091
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 91.901  last 97.682  min 91.901  max 97.682  slope/min +3.8616
+  video_mb   first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  rss_mb     first 184.400  last 190.200  min 184.400  max 190.200  slope/min +3.8582
+
+draw_stress: 34 samples, 321.0 simulated s; compared 30 samples from 30 to 320 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3362.000  last 3364.000  min 3361.000  max 3364.000  slope/min -0.1455
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 97.838  last 98.143  min 97.838  max 98.143  slope/min +0.0623
+  video_mb   first 32.827  last 32.827  min 32.826  max 32.827  slope/min -0.0001
+  rss_mb     first 543.800  last 544.700  min 540.200  max 544.700  slope/min -0.1532
+
+draw_runs: 44 samples, 357.3 simulated s; compared 5 samples from 105 to 357 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3419.000  last 3398.000  min 3398.000  max 3424.000  slope/min -3.9937
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 117.791  last 118.549  min 117.791  max 118.884  slope/min +0.1732
+  video_mb   first 47.150  last 48.159  min 47.150  max 48.164  slope/min +0.2191
+  rss_mb     first 611.100  last 650.500  min 609.800  max 651.600  slope/min +11.5734
+
+draw_menu: 17 samples, 165.2 simulated s; compared 6 samples from 65 to 165 s
+  nodes      first 29.000  last 29.000  min 29.000  max 29.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 1869.000  last 1871.000  min 1869.000  max 1885.000  slope/min +3.5704
+  resources  first 144.000  last 144.000  min 144.000  max 144.000  slope/min +0.0000
+  static_mb  first 106.930  last 108.049  min 106.930  max 108.096  slope/min +0.4627
+  video_mb   first 32.856  last 43.523  min 32.856  max 43.523  slope/min +2.6902
+  rss_mb     first 526.500  last 603.600  min 526.500  max 610.900  slope/min +38.6049
+
+draw_runs_long: 68 samples, 934.6 simulated s; compared 15 samples from 105 to 935 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3417.000  last 3399.000  min 3399.000  max 3422.000  slope/min -0.5607
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 117.766  last 118.607  min 117.766  max 118.986  slope/min +0.0301
+  video_mb   first 47.148  last 48.151  min 47.148  max 48.170  slope/min +0.0266
+  rss_mb     first 537.100  last 612.900  min 537.100  max 625.600  slope/min +4.9362
+
+draw_menu_long: 49 samples, 512.4 simulated s; compared 22 samples from 62 to 512 s
+  nodes      first 29.000  last 29.000  min 29.000  max 29.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 1871.000  last 1875.000  min 1871.000  max 1888.000  slope/min -0.6725
+  resources  first 144.000  last 144.000  min 144.000  max 144.000  slope/min +0.0000
+  static_mb  first 108.047  last 108.068  min 108.047  max 108.102  slope/min -0.0022
+  video_mb   first 33.981  last 43.523  min 33.981  max 43.523  slope/min +0.1655
+  rss_mb     first 532.700  last 605.700  min 527.800  max 623.300  slope/min +2.1633
+
+--- run starts from the sixth on (--skip 5) ---
+
+draw_runs_long: 68 samples, 934.6 simulated s; compared 12 samples from 297 to 935 s
+  nodes      first 571.000  last 571.000  min 571.000  max 571.000  slope/min +0.0000
+  orphans    first 0.000  last 0.000  min 0.000  max 0.000  slope/min +0.0000
+  objects    first 3422.000  last 3399.000  min 3399.000  max 3422.000  slope/min -0.9875
+  resources  first 146.000  last 146.000  min 146.000  max 146.000  slope/min +0.0000
+  static_mb  first 118.886  last 118.607  min 118.607  max 118.986  slope/min -0.0023
+  video_mb   first 48.164  last 48.151  min 48.151  max 48.170  slope/min +0.0003
+  rss_mb     first 615.100  last 612.900  min 612.100  max 625.600  slope/min -0.0175

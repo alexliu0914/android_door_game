@@ -1,0 +1,2810 @@
+diff --git a/assets/shaders/crate_label.gdshader b/assets/shaders/crate_label.gdshader
+new file mode 100644
+index 0000000..4f6bffa
+--- /dev/null
++++ b/assets/shaders/crate_label.gdshader
+@@ -0,0 +1,217 @@
++// Barrel labels of one MultiMesh (view/crates/crate_labels.gd, P4-C0 prototype). A quad per
++// barrel, facing the screen, its size worked out in pixels here: world size near by, never smaller
++// than min_em while the barrel's room allows it. Three looks by distance: reward over number;
++// icon and number on one line; icon alone where a number would be unreadable.
++// Instance data: basis x = room in metres, z = metres to the next nearer row; COLOR = icon + 32 x role, fill, reward kind,
++// metres to a gate just in front (0: none);
++// CUSTOM = two characters each: number, number, reward, reward.
++shader_type spatial;
++render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
++
++uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
++// Letter size (em) in metres, and its limits in pixels of a 1080 wide screen.
++uniform float world_em = 0.82;
++uniform float min_em = 28.0;
++uniform float max_em = 78.0;
++// Pixels per metre from which there is height for two lines.
++uniform float two_lines_from = 33.0;
++// Smallest em with which icon and number still share a line; below it the icon stands alone.
++uniform float one_line_em = 17.0;
++// Metres the plate's lower edge stands above its far place once it is near: there is height then
++// for the barrel to show below it, further away rows are too close together on screen.
++uniform float near_lift = 0.45;
++// 1 draws the plates in front of everything, 0 those just behind a gate.
++uniform float layer = 1.0;
++// What is left of a plate that a nearer gate's number stands on.
++uniform float behind_number = 0.3;
++
++const float CELL = 1.1;
++const float ADV[20] = float[](0.0, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58,
++	0.283, 0.582, 0.93, 0.58, 0.58, 0.58, 0.873, 0.752, 0.623);
++const float ICON = 1.02;
++const float ICON_GAP = 0.14;
++// The same on one line with the number, where width is short.
++const float SMALL_ICON = 0.88;
++const float SMALL_GAP = 0.1;
++
++varying vec2 at;
++varying flat vec4 number_codes;
++varying flat vec4 reward_codes;
++varying flat vec4 em;   // number, reward, number width, reward width (in em)
++varying flat vec4 look; // icon, role, fill, reward kind
++varying flat float opacity;
++varying flat vec4 box;  // width, height, look by distance, unit
++
++vec4 unpack(vec2 pair) {
++	pair = floor(pair + 0.5);
++	return vec4(mod(pair.x, 32.0), floor(pair.x / 32.0), mod(pair.y, 32.0), floor(pair.y / 32.0));
++}
++
++float width_of(vec4 codes) {
++	return ADV[int(codes.x)] + ADV[int(codes.y)] + ADV[int(codes.z)] + ADV[int(codes.w)];
++}
++
++void vertex() {
++	number_codes = unpack(INSTANCE_CUSTOM.xy);
++	reward_codes = unpack(INSTANCE_CUSTOM.zw);
++	float packed = floor(COLOR.r + 0.5);
++	look = vec4(mod(packed, 32.0), floor(packed / 32.0), COLOR.g, floor(COLOR.b + 0.5));
++	vec4 middle = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
++	float unit = VIEWPORT_SIZE.x / 1080.0;
++	float per_metre = PROJECTION_MATRIX[0][0] * VIEWPORT_SIZE.x * 0.5 / -middle.z;
++	float room = length(MODEL_MATRIX[0].xyz) * per_metre;
++	float pad = 0.3;
++	// "999" and "1.2k" get the same size, so a row reads evenly.
++	float number_w = max(width_of(number_codes), 1.75);
++	float reward_w = width_of(reward_codes);
++	float has_icon = look.x > 0.5 ? 1.0 : 0.0;
++	float icon_w = has_icon * ICON;
++	if (reward_w > 0.0) {
++		reward_w += icon_w + ICON_GAP * has_icon;
++	} else {
++		reward_w = icon_w;
++	}
++	float wish = clamp(world_em * per_metre, min_em * unit, max_em * unit);
++	// Pixels of height until the next nearer row, whose plates lie over this one's.
++	vec4 nearer = middle + VIEW_MATRIX * vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0);
++	float height = per_metre * (middle.y - nearer.y * middle.z / min(nearer.z, -0.1));
++	float two_lines = 1.18 * min(wish, room / (number_w + pad)) * 1.75;
++	float tier = per_metre >= two_lines_from * unit && height >= two_lines ? 0.0 : 1.0;
++	vec2 size;
++	if (tier < 0.5) {
++		float n = min(wish, room / (number_w + pad));
++		float r = min(n * 0.86, room / (reward_w + pad));
++		em = vec4(n, r, width_of(number_codes), reward_w);
++		size.x = max(n * (number_w + pad), r * (reward_w + pad));
++		size.y = n * 1.18 + r * has_icon * 1.08;
++	} else {
++		float gap = SMALL_GAP * has_icon;
++		icon_w = SMALL_ICON * has_icon;
++		float n = min(wish, room / (icon_w + gap + number_w + 0.16));
++		if (n < one_line_em * unit && has_icon > 0.5) {
++			tier = 2.0;
++			n = min(24.0 * unit, room / 1.2);
++			size = vec2(n * 1.15);
++		} else {
++			size = vec2(n * (icon_w + gap + number_w + 0.16), n * 1.12);
++		}
++		em = vec4(n, n, width_of(number_codes), icon_w);
++	}
++	box = vec4(size, tier, unit);
++	at = vec2(VERTEX.x, VERTEX.y + 0.5) * size;
++	// Walls and hazards stand taller than a barrel.
++	float lift = near_lift * (look.y > 1.5 ? 1.7 : 1.0);
++	middle += VIEW_MATRIX * vec4(0.0, lift * smoothstep(27.0, 42.0, per_metre / unit), 0.0, 0.0);
++	vec4 foot = middle;
++	middle.xy += at / per_metre;
++	bool behind = COLOR.a > 0.0;
++	opacity = 1.0;
++	if (behind) {
++		// The gate's number and caption stand between 0.6 and 2.4 m above the road.
++		vec4 low = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0.0, 0.6 - MODEL_MATRIX[3].y, COLOR.a), 1.0);
++		vec4 high = low + VIEW_MATRIX * vec4(0.0, 1.8, 0.0, 0.0);
++		float focal = per_metre * -foot.z;
++		float under = focal * foot.y / -foot.z;
++		if (under < focal * high.y / -high.z && under + size.y > focal * low.y / -low.z) {
++			opacity = behind_number;
++		}
++	}
++	POSITION = behind == (layer < 0.5) ? PROJECTION_MATRIX * middle : vec4(3.0, 3.0, 0.0, 1.0);
++}
++
++// Coverage of a character whose middle stands at x (in em from there) and y above its baseline.
++float glyph(float code, vec2 p, float size) {
++	if (code < 0.5 || abs(p.x) > CELL * 0.5 || p.y < -0.2 || p.y > 0.9) {
++		return 0.0;
++	}
++	vec2 uv = vec2(p.x / CELL + 0.5, 1.0 - (p.y + 0.2) / CELL);
++	vec2 cell = vec2(mod(code, 8.0), floor(code / 8.0));
++	float lod = max(log2(64.0 / (size * CELL)) - 0.6, 0.0);
++	float d = textureLod(atlas, (cell + uv) / vec2(8.0, 4.0), lod).r - 0.5;
++	// One grey unit is 16 cell pixels; the edge is one screen pixel soft, a hair bolder when small.
++	float pixels = d * 16.0 * size * CELL / 64.0;
++	return clamp(pixels + 0.5 + 0.18 * clamp(24.0 / size - 0.6, 0.0, 1.0), 0.0, 1.0);
++}
++
++float line(vec4 codes, vec2 p, float size) {
++	float x = p.x;
++	for (int k = 0; k < 4; k++) {
++		float adv = ADV[int(codes[k])];
++		if (x < adv) {
++			return glyph(codes[k], vec2(x - adv * 0.5, p.y), size);
++		}
++		x -= adv;
++	}
++	return 0.0;
++}
++
++void fragment() {
++	float role = look.y;
++	float unit = box.w;
++	vec2 half_size = box.xy * 0.5;
++	vec2 p = vec2(at.x, at.y - half_size.y);
++	// The outline tells the role: rounded, square with cut corners, or a slab with stripes.
++	float r = role < 1.5 ? min(half_size.y * 0.5, 14.0 * unit) : 0.0;
++	vec2 q = abs(p) - half_size + r;
++	float edge = -(length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r);
++	if (role > 1.5 && role < 2.5) {
++		float cut = min(half_size.y * 0.55, 12.0 * unit);
++		edge = min(edge, (half_size.x + half_size.y - cut - abs(p.x) - abs(p.y)) * 0.7071);
++	}
++	vec3 tint = vec3(1.0);
++	if (look.w < 0.5) tint = vec3(0.45, 0.72, 1.0);
++	else if (look.w < 1.5) tint = vec3(0.45, 0.95, 0.5);
++	else if (look.w < 2.5) tint = vec3(1.0, 0.6, 0.45);
++	else if (look.w < 3.5) tint = vec3(1.0, 0.84, 0.3);
++	vec3 plate = vec3(0.03, 0.045, 0.08);
++	vec3 rim = tint * 0.85;
++	vec3 ink = vec3(1.0);
++	float solid = 0.86;
++	float rim_px = 2.0 * unit;
++	if (role > 2.5) {
++		plate = vec3(1.0, 0.8, 0.08);
++		rim = vec3(0.02);
++		ink = vec3(0.02);
++		tint = vec3(0.02);
++		solid = 1.0;
++		rim_px = 3.0 * unit;
++	} else if (role > 1.5) {
++		plate = vec3(0.1, 0.11, 0.13);
++		rim = vec3(0.86, 0.88, 0.92);
++		tint = look.w > 3.5 ? vec3(0.9, 0.92, 0.96) : tint;
++		rim_px = 4.0 * unit;
++	}
++	// Thin where small, or it runs into the characters.
++	if (box.z > 0.5) rim_px *= 0.55;
++	vec3 colour = mix(plate, rim, clamp(rim_px + 0.5 - edge, 0.0, 1.0));
++	float n = em.x;
++	float ink_on = 0.0;
++	float tint_on = 0.0;
++	if (box.z < 0.5) {
++		float split = n * 1.18;
++		if (at.y < split) {
++			ink_on = line(number_codes, vec2(at.x + em.z * n * 0.5, at.y - n * 0.32) / n, n);
++			// Hit points left as a bar along the lower edge.
++			vec2 inner = vec2(half_size.x - n * 0.16, 0.0);
++			float bar = step(n * 0.1, at.y) * step(at.y, n * 0.2) * step(abs(at.x), inner.x);
++			float on = step((at.x + inner.x) / (2.0 * inner.x), look.z);
++			colour = mix(colour, mix(plate * 0.5 + 0.12, role > 2.5 ? ink : tint, on), bar);
++		} else {
++			vec2 c = vec2(at.x + em.w * em.y * 0.5, at.y - split - em.y * 0.12) / em.y;
++			tint_on = glyph(look.x, c - vec2(ICON * 0.5, 0.0), em.y);
++			ink_on = c.x > ICON ? line(reward_codes, c - vec2(ICON + ICON_GAP, 0.0), em.y) : 0.0;
++		}
++	} else if (box.z < 1.5) {
++		float gap = look.x > 0.5 ? SMALL_GAP : 0.0;
++		float whole = (em.w + gap + em.z) * n;
++		vec2 c = vec2(at.x + whole * 0.5, at.y - n * 0.18) / n;
++		if (c.x < em.w + gap * 0.5) tint_on = glyph(look.x, (c - vec2(SMALL_ICON * 0.5, 0.0)) / SMALL_ICON, n * SMALL_ICON);
++		else ink_on = line(number_codes, c - vec2(em.w + gap, 0.0), n);
++	} else {
++		tint_on = glyph(look.x, vec2(at.x, at.y - n * 0.14) / n, n);
++	}
++	colour = mix(colour, tint, tint_on);
++	colour = mix(colour, ink, ink_on);
++	ALBEDO = pow(colour, vec3(2.2));
++	ALPHA = clamp(edge + 0.5, 0.0, 1.0) * max(max(solid, clamp(rim_px + 0.5 - edge, 0.0, 1.0)), max(ink_on, tint_on)) * opacity;
++}
+diff --git a/assets/shaders/crate_label.gdshader.uid b/assets/shaders/crate_label.gdshader.uid
+new file mode 100644
+index 0000000..63e93eb
+--- /dev/null
++++ b/assets/shaders/crate_label.gdshader.uid
+@@ -0,0 +1 @@
++uid://8j3ra4hax5a7
+diff --git a/assets/textures/crate_label_atlas.png b/assets/textures/crate_label_atlas.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0878a8b225d0ab171554d9a9fc368e5b9363ce9d
+GIT binary patch
+literal 25692
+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
+YI{P1AUtvH$=zIqrJ<!)IhugmXKhw3|-T(jq
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/textures/crate_label_atlas.png.import b/assets/textures/crate_label_atlas.png.import
+new file mode 100644
+index 0000000..3734d12
+--- /dev/null
++++ b/assets/textures/crate_label_atlas.png.import
+@@ -0,0 +1,43 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ccqlsqmjgbbvy"
++path="res://.godot/imported/crate_label_atlas.png-13ecb90cbf8bae44a64c355e7677627d.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/textures/crate_label_atlas.png"
++dest_files=["res://.godot/imported/crate_label_atlas.png-13ecb90cbf8bae44a64c355e7677627d.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/high_quality_mode=0
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++mipmaps/preserve_alpha_test_coverage=false
++mipmaps/alpha_test_threshold=0.5
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/src/view/crates/crate_bodies.gd b/src/view/crates/crate_bodies.gd
+new file mode 100644
+index 0000000..b36c0ca
+--- /dev/null
++++ b/src/view/crates/crate_bodies.gd
+@@ -0,0 +1,190 @@
++class_name CrateBodies
++extends Node3D
++## The barrels themselves, one MultiMesh and so one draw call per look (P4-C0 prototype). A look is
++## told by its outline: today's square barrel, the same in red for an explosive one, a round barrel
++## lying down for a harmless reward, a high notched wall for an obstacle, drums with spikes for a
++## hazard. Meshes are one metre wide and stretched to the barrel's width.
++
++enum Look { PLAIN, EXPLOSIVE, REWARD, OBSTACLE, HAZARD }
++
++const STRIDE := 12
++const WOOD := Color(0.62, 0.42, 0.22)
++const WOOD_DARK := Color(0.5, 0.33, 0.17)
++const IRON := Color(0.22, 0.17, 0.13)
++const STEEL := Color(0.6, 0.63, 0.68)
++const STEEL_DARK := Color(0.36, 0.38, 0.43)
++const RED := Color(0.78, 0.13, 0.09)
++const YELLOW := Color(1.0, 0.82, 0.1)
++const BLACK := Color(0.07, 0.07, 0.08)
++
++var _batches: Array[MultiMeshInstance3D] = []
++var _buffers: Array[PackedFloat32Array] = []
++var _counts := PackedInt32Array([0, 0, 0, 0, 0])
++
++
++func _init() -> void:
++	var material := StandardMaterial3D.new()
++	material.vertex_color_use_as_albedo = true
++	material.vertex_color_is_srgb = true
++	for look in Look.size():
++		var mm := MultiMesh.new()
++		mm.transform_format = MultiMesh.TRANSFORM_3D
++		mm.instance_count = CrateStore.CAPACITY
++		mm.visible_instance_count = 0
++		mm.mesh = _mesh_of(look, material)
++		var node := MultiMeshInstance3D.new()
++		node.multimesh = mm
++		node.custom_aabb = AABB(Vector3(-20.0, -5.0, -120.0), Vector3(40.0, 20.0, 160.0))
++		add_child(node)
++		_batches.append(node)
++		var buffer := PackedFloat32Array()
++		buffer.resize(CrateStore.CAPACITY * STRIDE)
++		_buffers.append(buffer)
++
++
++static func look_of(role: int, explosive: bool) -> int:
++	match role:
++		CrateLabels.Role.REWARD:
++			return Look.REWARD
++		CrateLabels.Role.OBSTACLE:
++			return Look.OBSTACLE
++		CrateLabels.Role.HAZARD:
++			return Look.HAZARD
++	return Look.EXPLOSIVE if explosive else Look.PLAIN
++
++
++func render(c: CrateReadout, alpha: float, roles: PackedInt32Array) -> void:
++	_counts.fill(0)
++	var xs := c.x
++	var zs := c.z
++	var prev := c.prev_z
++	var half := c.half_width
++	var explosive := c.explosive
++	for i in c.count:
++		var look := look_of(roles[i], explosive[i] == 1)
++		var o := _counts[look] * STRIDE
++		_counts[look] += 1
++		var buffer := _buffers[look]
++		buffer[o] = half[i] * 2.0 - (0.0 if look == Look.OBSTACLE else CrateSlot.SEAM)
++		buffer[o + 5] = 1.0
++		buffer[o + 10] = 1.0
++		buffer[o + 3] = xs[i]
++		buffer[o + 11] = lerpf(prev[i], zs[i], alpha)
++	for look in _batches.size():
++		var mm := _batches[look].multimesh
++		mm.visible_instance_count = _counts[look]
++		_batches[look].visible = _counts[look] > 0
++		if _counts[look] > 0:
++			mm.buffer = _buffers[look]
++
++
++static func _mesh_of(look: int, material: Material) -> ArrayMesh:
++	var st := SurfaceTool.new()
++	st.begin(Mesh.PRIMITIVE_TRIANGLES)
++	match look:
++		Look.PLAIN:
++			_square_barrel(st, WOOD, IRON)
++		Look.EXPLOSIVE:
++			_square_barrel(st, RED, YELLOW)
++		Look.REWARD:
++			_round_barrel(st)
++		Look.OBSTACLE:
++			_wall(st)
++		Look.HAZARD:
++			_drums(st)
++	st.set_material(material)
++	return st.commit()
++
++
++static func _square_barrel(st: SurfaceTool, body: Color, hoop: Color) -> void:
++	_box(st, Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 0.9, 0.5), body)
++	for y: float in [0.2, 0.7]:
++		_box(st, Vector3(-0.51, y - 0.05, -0.52), Vector3(0.51, y + 0.05, 0.52), hoop)
++
++
++## Lying across the lane: a bulging row of staves with two hoops.
++static func _round_barrel(st: SurfaceTool) -> void:
++	var stops: Array[float] = [-0.5, -0.38, -0.3, -0.12, 0.12, 0.3, 0.38, 0.5]
++	var sides := 14
++	for k in stops.size() - 1:
++		var hoop := k == 1 or k == 5
++		for s in sides:
++			var a := TAU * s / sides
++			var b := TAU * (s + 1) / sides
++			var colour := IRON if hoop else (WOOD if s % 2 == 0 else WOOD_DARK)
++			var fat := 0.03 if hoop else 0.0
++			_quad(
++				st,
++				_stave(stops[k], a, fat),
++				_stave(stops[k], b, fat),
++				_stave(stops[k + 1], b, fat),
++				_stave(stops[k + 1], a, fat),
++				colour
++			)
++	for x: float in [-0.5, 0.5]:
++		for s in sides:
++			var a := _stave(x, TAU * s / sides, 0.0)
++			var b := _stave(x, TAU * (s + 1) / sides, 0.0)
++			var mid := Vector3(x, 0.45, 0.0)
++			_triangle(st, mid, a if x > 0.0 else b, b if x > 0.0 else a, WOOD_DARK)
++
++
++static func _stave(x: float, angle: float, fat: float) -> Vector3:
++	var r := 0.33 + 0.13 * cos(PI * x) + fat
++	return Vector3(x, 0.46 + sin(angle) * r, cos(angle) * r * 1.08)
++
++
++static func _wall(st: SurfaceTool) -> void:
++	_box(st, Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 1.05, 0.5), STEEL_DARK)
++	for k in 3:
++		var x := -0.5 + k * 0.38
++		_box(st, Vector3(x, 1.05, -0.5), Vector3(x + 0.24, 1.4, 0.5), STEEL)
++	for y: float in [0.12, 0.62]:
++		_box(st, Vector3(-0.5, y, 0.5), Vector3(0.5, y + 0.26, 0.56), STEEL)
++
++
++static func _drums(st: SurfaceTool) -> void:
++	for k in 6:
++		var x := -0.5 + k / 6.0
++		var colour := YELLOW if k % 2 == 0 else BLACK
++		_box(st, Vector3(x, 0.0, -0.5), Vector3(x + 1.0 / 6.0, 0.22, 0.5), colour)
++	for k in 5:
++		var x := -0.4 + k * 0.2
++		_cone(st, Vector3(x, 0.2, 0.32), Vector2(0.09, 0.2), 1.0 if k % 2 == 0 else 0.75, YELLOW)
++	for x: float in [-0.25, 0.25]:
++		_cone(st, Vector3(x, 0.2, -0.1), Vector2(0.2, 0.36), 1.25, RED)
++
++
++static func _cone(st: SurfaceTool, at: Vector3, r: Vector2, tall: float, colour: Color) -> void:
++	for s in 6:
++		var a := TAU * s / 6.0
++		var b := TAU * (s + 1) / 6.0
++		var from := at + Vector3(sin(a) * r.x, 0.0, cos(a) * r.y)
++		var to := at + Vector3(sin(b) * r.x, 0.0, cos(b) * r.y)
++		_triangle(st, from, to, at + Vector3(0.0, tall, 0.0), colour)
++
++
++static func _box(st: SurfaceTool, a: Vector3, b: Vector3, c: Color) -> void:
++	var p := func(x: int, y: int, z: int) -> Vector3:
++		return Vector3(b.x if x else a.x, b.y if y else a.y, b.z if z else a.z)
++	_quad(st, p.call(0, 0, 1), p.call(1, 0, 1), p.call(1, 1, 1), p.call(0, 1, 1), c)
++	_quad(st, p.call(1, 0, 0), p.call(0, 0, 0), p.call(0, 1, 0), p.call(1, 1, 0), c)
++	_quad(st, p.call(0, 1, 1), p.call(1, 1, 1), p.call(1, 1, 0), p.call(0, 1, 0), c)
++	_quad(st, p.call(0, 0, 0), p.call(0, 0, 1), p.call(0, 1, 1), p.call(0, 1, 0), c)
++	_quad(st, p.call(1, 0, 1), p.call(1, 0, 0), p.call(1, 1, 0), p.call(1, 1, 1), c)
++
++
++## Corners counter-clockwise seen from outside.
++static func _quad(
++	st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color
++) -> void:
++	_triangle(st, a, b, c, colour)
++	_triangle(st, a, c, d, colour)
++
++
++static func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, colour: Color) -> void:
++	var normal := (b - a).cross(c - a).normalized()
++	for v: Vector3 in [a, c, b]:
++		st.set_color(colour)
++		st.set_normal(normal)
++		st.add_vertex(v)
+diff --git a/src/view/crates/crate_bodies.gd.uid b/src/view/crates/crate_bodies.gd.uid
+new file mode 100644
+index 0000000..7f6d64c
+--- /dev/null
++++ b/src/view/crates/crate_bodies.gd.uid
+@@ -0,0 +1 @@
++uid://d1fwvb52q5047
+diff --git a/src/view/crates/crate_labels.gd b/src/view/crates/crate_labels.gd
+new file mode 100644
+index 0000000..2764732
+--- /dev/null
++++ b/src/view/crates/crate_labels.gd
+@@ -0,0 +1,220 @@
++class_name CrateLabels
++extends MultiMeshInstance3D
++## Every barrel's label in one draw call (P4-C0 prototype, layout B): a plate with the reward (icon
++## and amount) over the hit points left and a bar. One quad per barrel; the shader
++## (crate_label.gdshader) turns the packed characters into pictures from a small distance-field
++## atlas, keeps the text above a smallest size on screen and drops detail with distance. Nothing is
++## allocated and no String is made while a battle runs.
++
++## What a barrel does, told by the plate's outline, icon and polarity, not by colour alone.
++## PLAIN is today's barrel of the random mode (blocks, hurts and may pay).
++enum Role { PLAIN, REWARD, OBSTACLE, HAZARD }
++
++const STRIDE := 20
++## Icon cells of the atlas; 0 is none.
++const ICON_OF_REWARD: Array[int] = [20, 22, 23, 21, 0]
++const ICON_WALL := 24
++const ICON_DANGER := 25
++## Steps a number stands before it may change again (0.1 s): a volley changes it every step, which
++## reads as noise. A held number is an older one, so it is never below the truth.
++const HOLD_STEPS := 6
++## Room a label may take beside its barrel, and the most it takes at all, in metres.
++const SIDE_ROOM := 0.2
++const MOST_ROOM := 3.2
++## Furthest a nearer row is looked for, whose plates would cover this one's.
++const MOST_GAP := 12.0
++## A gate this many metres nearer than a barrel, or less, stands in front of its plate on screen.
++const GATE_REACH := 9.0
++## Height above the road of the plate's lower edge.
++const LIFT := 0.5
++
++var hold_steps: int = HOLD_STEPS
++
++var _buffer := PackedFloat32Array()
++var _order := PackedInt32Array()
++var _ordered: int = 0
++## Metres each label may be wide, worked out again only when a barrel came, went or moved index.
++var _room := PackedFloat32Array()
++## Metres to the next nearer row.
++var _gap := PackedFloat32Array()
++## What each store index showed last, to tell when another barrel moved into it.
++var _seen_x := PackedFloat32Array()
++var _seen_max := PackedFloat32Array()
++var _shown := PackedInt32Array()
++var _changed_at := PackedInt32Array()
++var _reward := PackedInt32Array()
++var _icon := PackedInt32Array()
++
++
++func _init() -> void:
++	var n := CrateStore.CAPACITY
++	for array: Variant in [
++		_order, _seen_x, _seen_max, _shown, _changed_at, _reward, _icon, _room, _gap
++	]:
++		array.resize(n)
++	_seen_max.fill(-1.0)
++	_buffer.resize(n * STRIDE)
++	var quad := QuadMesh.new()
++	quad.size = Vector2.ONE
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.use_colors = true
++	mm.use_custom_data = true
++	mm.instance_count = n
++	mm.visible_instance_count = 0
++	mm.mesh = quad
++	multimesh = mm
++	var material := ShaderMaterial.new()
++	material.shader = preload("res://assets/shaders/crate_label.gdshader")
++	material.set_shader_parameter("atlas", preload("res://assets/textures/crate_label_atlas.png"))
++	# Above everything on the lane, the floating damage numbers (4) too: those rise from the very
++	# place the plate stands.
++	material.render_priority = 5
++	material_override = material
++	# The same plates once more under the gates' numbers (2) and over their panels, for barrels
++	# just behind a gate: the shader leaves out those of the other layer.
++	var under := MultiMeshInstance3D.new()
++	under.multimesh = mm
++	var low := material.duplicate() as ShaderMaterial
++	low.render_priority = 1
++	low.set_shader_parameter("layer", 0.0)
++	under.material_override = low
++	add_child(under)
++	under.custom_aabb = AABB(Vector3(-20.0, -5.0, -120.0), Vector3(40.0, 20.0, 160.0))
++	custom_aabb = AABB(Vector3(-20.0, -5.0, -120.0), Vector3(40.0, 20.0, 160.0))
++
++
++## roles holds a Role per barrel; the sim has no such field yet. gate_z: where the gates stand.
++func render(
++	c: CrateReadout,
++	step: int,
++	alpha: float,
++	roles: PackedInt32Array,
++	gate_z := PackedFloat32Array()
++) -> void:
++	var n := mini(c.count, CrateStore.CAPACITY)
++	multimesh.visible_instance_count = n
++	if n == 0:
++		_ordered = 0
++		return
++	var xs := c.x
++	var zs := c.z
++	var prev := c.prev_z
++	var hp := c.hp
++	var max_hp := c.max_hp
++	var reward := c.reward
++	_follow(c, n, step, roles)
++	var front := c.depth * 0.5
++	for k in n:
++		var i := _order[k]
++		var o := k * STRIDE
++		_buffer[o] = _room[i]
++		_buffer[o + 5] = 1.0
++		_buffer[o + 10] = _gap[i]
++		_buffer[o + 3] = xs[i]
++		_buffer[o + 7] = LIFT
++		_buffer[o + 11] = lerpf(prev[i], zs[i], alpha) + front
++		_buffer[o + 12] = _icon[i] + 32.0 * roles[i]
++		_buffer[o + 13] = clampf(hp[i] / max_hp[i], 0.0, 1.0) if max_hp[i] > 0.0 else 0.0
++		_buffer[o + 14] = reward[i]
++		_buffer[o + 15] = _to_gate(zs[i], gate_z)
++		# Stored as half floats, which hold whole numbers to 2048: two characters each.
++		_buffer[o + 16] = _shown[i] & 1023
++		_buffer[o + 17] = _shown[i] >> 10
++		_buffer[o + 18] = _reward[i] & 1023
++		_buffer[o + 19] = _reward[i] >> 10
++	multimesh.buffer = _buffer
++
++
++## What each barrel's plate says now, the drawing order and, when the set of barrels changed, how
++## much room every plate has.
++func _follow(c: CrateReadout, n: int, step: int, roles: PackedInt32Array) -> void:
++	var xs := c.x
++	var zs := c.z
++	var hp := c.hp
++	var max_hp := c.max_hp
++	var changed := n != _ordered
++	_sort_far_to_near(n, zs)
++	for i in n:
++		if xs[i] != _seen_x[i] or max_hp[i] != _seen_max[i]:
++			changed = true
++			_meet(i, xs[i], max_hp[i], c.reward[i], c.amount[i], roles[i])
++			_shown[i] = CrateNumber.durability(hp[i])
++			_changed_at[i] = step
++		elif step - _changed_at[i] >= hold_steps or step < _changed_at[i]:
++			var codes := CrateNumber.durability(hp[i])
++			if codes != _shown[i]:
++				_shown[i] = codes
++				_changed_at[i] = step
++	if changed:
++		var half := c.half_width
++		for i in n:
++			_room[i] = _room_of(i, n, xs, zs, half)
++			_gap[i] = _gap_of(i, n, zs)
++
++
++## The characters and icon shown for barrel i, for tests.
++func shown(i: int) -> String:
++	return CrateNumber.text(_shown[i])
++
++
++func reward_shown(i: int) -> String:
++	return CrateNumber.text(_reward[i])
++
++
++func icon_shown(i: int) -> int:
++	return _icon[i]
++
++
++func _meet(i: int, x: float, max_hp: float, reward: int, amount: float, role: int) -> void:
++	_seen_x[i] = x
++	_seen_max[i] = max_hp
++	_reward[i] = CrateNumber.reward(reward, amount)
++	_icon[i] = ICON_OF_REWARD[reward]
++	if reward == CrateReward.Kind.NONE and role == Role.OBSTACLE:
++		_icon[i] = ICON_WALL
++	elif role == Role.HAZARD:
++		_icon[i] = ICON_DANGER
++
++
++## Metres the label of barrel i may be wide: to the middle of the gap beside it.
++func _room_of(
++	i: int, n: int, xs: PackedFloat32Array, zs: PackedFloat32Array, half: PackedFloat32Array
++) -> float:
++	var room := MOST_ROOM
++	for j in n:
++		if j != i and absf(zs[j] - zs[i]) < 1.0:
++			room = minf(room, absf(xs[j] - xs[i]))
++	return maxf(room - 0.05, 2.0 * half[i] + SIDE_ROOM) if room < MOST_ROOM else room
++
++
++## Metres to the nearest gate just in front of a barrel at z, or 0 when there is none.
++func _to_gate(z: float, gate_z: PackedFloat32Array) -> float:
++	var nearest := GATE_REACH
++	for at in gate_z:
++		if at > z:
++			nearest = minf(nearest, at - z)
++	return nearest if nearest < GATE_REACH else 0.0
++
++
++func _gap_of(i: int, n: int, zs: PackedFloat32Array) -> float:
++	var gap := MOST_GAP
++	for j in n:
++		if zs[j] > zs[i] + 1.0:
++			gap = minf(gap, zs[j] - zs[i])
++	return gap
++
++
++## Insertion sort of the order kept from the last frame, which is nearly right already.
++func _sort_far_to_near(n: int, zs: PackedFloat32Array) -> void:
++	if n != _ordered:
++		_ordered = n
++		for i in n:
++			_order[i] = i
++	for k in range(1, n):
++		var i := _order[k]
++		var at := k - 1
++		while at >= 0 and zs[_order[at]] > zs[i]:
++			_order[at + 1] = _order[at]
++			at -= 1
++		_order[at + 1] = i
+diff --git a/src/view/crates/crate_labels.gd.uid b/src/view/crates/crate_labels.gd.uid
+new file mode 100644
+index 0000000..21edc81
+--- /dev/null
++++ b/src/view/crates/crate_labels.gd.uid
+@@ -0,0 +1 @@
++uid://bln2fflima0nl
+diff --git a/src/view/crates/crate_number.gd b/src/view/crates/crate_number.gd
+new file mode 100644
+index 0000000..1aa67c7
+--- /dev/null
++++ b/src/view/crates/crate_number.gd
+@@ -0,0 +1,76 @@
++class_name CrateNumber
++extends RefCounted
++## Durability numbers of the barrels (P4-C0 prototype): at most four characters, always rounded
++## up. Rounding up means a barrel with hit points left never reads 0 and never reads less than it
++## has; and because hit points only fall, a number shown only ever falls too.
++## A text is packed as four codes of 5 bits, the first character lowest, so it can be compared and
++## written into the label buffer without making a String.
++
++const DOT := 11
++const KILO := 12
++const MEGA := 13
++const PLUS := 14
++const MINUS := 15
++const TIMES := 16
++const PERCENT := 17
++const LETTER_U := 18
++const LETTER_P := 19
++const CHARS := " 0123456789.kM+−×%UP"
++const BITS := 5
++const MASK := 31
++
++
++## 1 to 999, then 1.0k to 9.9k, 10k to 999k, 1.0M to 9.9M, 10M to 999M.
++static func durability(hp: float) -> int:
++	var n := maxi(ceili(hp), 1)
++	if n < 1000:
++		return whole(n)
++	if n <= 999000:
++		return _scaled(n, 1000, KILO)
++	return _scaled(mini(n, 999000000), 1000000, MEGA)
++
++
++## What a reward gives: "+12", "+50%" or "UP" for the weapon; 0 for nothing. Rounded down past
++## 999, so it never promises more than it pays.
++static func reward(kind: int, amount: float) -> int:
++	match kind:
++		CrateReward.Kind.WEAPON:
++			return LETTER_U | LETTER_P << BITS
++		CrateReward.Kind.SPD, CrateReward.Kind.ATK:
++			var percent := whole(clampi(roundi(amount * 100.0), 0, 99))
++			return PLUS | percent << BITS | PERCENT << BITS * (1 + length(percent))
++		CrateReward.Kind.COUNT:
++			return PLUS | whole(clampi(roundi(amount), 0, 999)) << BITS
++	return 0
++
++
++static func whole(n: int) -> int:
++	if n < 10:
++		return n + 1
++	if n < 100:
++		return n / 10 + 1 | (n % 10 + 1) << BITS
++	return n / 100 + 1 | (n / 10 % 10 + 1) << BITS | (n % 10 + 1) << 2 * BITS
++
++
++static func length(codes: int) -> int:
++	var n := 0
++	while codes > 0:
++		codes >>= BITS
++		n += 1
++	return n
++
++
++static func text(codes: int) -> String:
++	var out := ""
++	while codes > 0:
++		out += CHARS[codes & MASK]
++		codes >>= BITS
++	return out
++
++
++static func _scaled(n: int, unit: int, letter: int) -> int:
++	var tenths := ceili(n * 10.0 / unit)
++	if tenths < 100:
++		return tenths / 10 + 1 | DOT << BITS | (tenths % 10 + 1) << 2 * BITS | letter << 3 * BITS
++	var units := whole(ceili(n * 1.0 / unit))
++	return units | letter << BITS * length(units)
+diff --git a/src/view/crates/crate_number.gd.uid b/src/view/crates/crate_number.gd.uid
+new file mode 100644
+index 0000000..7a26aac
+--- /dev/null
++++ b/src/view/crates/crate_number.gd.uid
+@@ -0,0 +1 @@
++uid://dfs5k7wau8sp2
+diff --git a/src/view/crates/crate_slot.gd b/src/view/crates/crate_slot.gd
+index 08bd1b9..befd8cb 100644
+--- a/src/view/crates/crate_slot.gd
++++ b/src/view/crates/crate_slot.gd
+@@ -29,6 +29,8 @@ const HP_TEXT := Color(1.0, 1.0, 1.0)
+ const BAR_BACK := Color(0.08, 0.08, 0.1)
+ 
+ var label: Label3D
++## Hit points left, under the reward (P4-C0 prototype, layout A); null as shipped.
++var number: Label3D
+ 
+ var _box: MeshInstance3D
+ var _hoops: Array[MeshInstance3D] = []
+@@ -40,6 +42,7 @@ var _fill_material: StandardMaterial3D
+ var _reward: int = -1
+ var _amount: float = NAN
+ var _hp_shown: int = -1
++var _codes: int = -1
+ var _explosive: int = -1
+ var _fill: float = -1.0
+ var _width: float = 0.0
+@@ -73,6 +76,18 @@ func _init() -> void:
+ 	visible = false
+ 
+ 
++## Layout A: today's label for the reward and a second one for the hit points left.
++func add_number() -> void:
++	number = Label3D.new()
++	for property: String in [
++		"font_size", "outline_size", "billboard", "shaded", "render_priority", "no_depth_test"
++	]:
++		number.set(property, label.get(property))
++	number.position.y = HEIGHT * 0.55
++	label.position.y = BAR_Y + 0.35
++	add_child(number)
++
++
+ ## What a barrel says: "+5" soldiers, "SPD +50%", "ATK +50%", "GUN UP", or nothing.
+ static func reward_text(reward: int, amount: float) -> String:
+ 	match reward:
+@@ -111,11 +126,24 @@ func show_crate(
+ 		_apply_text(hp)
+ 	elif reward == CrateReward.Kind.NONE and ceili(hp) != _hp_shown:
+ 		_apply_text(hp)
++	if number != null:
++		var codes := CrateNumber.durability(hp)
++		if codes != _codes:
++			_codes = codes
++			number.text = CrateNumber.text(codes)
++		label.visible = reward != CrateReward.Kind.NONE
++		_fit(label, size.x, 0.62)
++		_fit(number, size.x, 0.74)
+ 	_apply_bar(hp / max_hp if max_hp > 0.0 else 0.0)
+ 	position = Vector3(x, 0.0, z)
+ 	visible = true
+ 
+ 
++## Letters at most `em` metres high and no wider than the barrel.
++func _fit(l: Label3D, width: float, em: float) -> void:
++	l.pixel_size = minf(em, (width + 0.1) / (maxi(l.text.length(), 3) * 0.6)) / l.font_size
++
++
+ ## The body's size in metres, for tests.
+ func body_size() -> Vector3:
+ 	return _box.scale
+diff --git a/src/view/crates/crate_view.gd b/src/view/crates/crate_view.gd
+index 87a6ef0..4ffe8e0 100644
+--- a/src/view/crates/crate_view.gd
++++ b/src/view/crates/crate_view.gd
+@@ -4,18 +4,45 @@ extends Node3D
+ ## barrel (CrateStore.CAPACITY), so a battle never instantiates or frees anything. z is
+ ## interpolated between the last two sim steps.
+ 
++## Which layout to draw (P4-C0 prototype). TODAY is the shipped one and the default; WORDS adds a
++## second Label3D with the hit points under today's reward (layout A); PLATES draws bodies and
++## labels in batches (layout B).
++enum Style { TODAY, WORDS, PLATES }
++
++static var style: Style = Style.TODAY
++## Role per barrel for the prototype's pictures; the sim has no such field yet. Empty: all PLAIN.
++static var preview_roles := PackedInt32Array()
++
++var bodies: CrateBodies
++var labels: CrateLabels
+ var _slots: Array[CrateSlot] = []
++var _roles := PackedInt32Array()
+ 
+ 
+ func _ready() -> void:
++	_roles.resize(CrateStore.CAPACITY)
++	if style == Style.PLATES:
++		bodies = CrateBodies.new()
++		add_child(bodies)
++		labels = CrateLabels.new()
++		add_child(labels)
++		return
+ 	for i in CrateStore.CAPACITY:
+ 		var slot := CrateSlot.new()
+ 		add_child(slot)
++		if style == Style.WORDS:
++			slot.add_number()
+ 		_slots.append(slot)
+ 
+ 
+ func render(w: SimWorld, alpha: float) -> void:
+ 	var c := w.crates
++	if style == Style.PLATES:
++		for i in c.count:
++			_roles[i] = preview_roles[i] if i < preview_roles.size() else 0
++		bodies.render(c, alpha, _roles)
++		labels.render(c, w.step_index, alpha, _roles, w.gate_z)
++		return
+ 	var n := mini(c.count, _slots.size())
+ 	if n > 0:
+ 		var xs := c.x
+diff --git a/tests/view/test_crate_labels.gd b/tests/view/test_crate_labels.gd
+new file mode 100644
+index 0000000..b53986f
+--- /dev/null
++++ b/tests/view/test_crate_labels.gd
+@@ -0,0 +1,148 @@
++extends GutTest
++## Barrel numbers and plates (P4-C0 prototype). How it looks is judged in pictures and on the
++## phone; here: a number never reads less than is left and never climbs, texts stay four characters
++## short, a plate follows its barrel when the store moves it, and nothing is built during play.
++
++
++func after_each() -> void:
++	CrateView.style = CrateView.Style.TODAY
++	CrateView.preview_roles = PackedInt32Array()
++
++
++func _world() -> SimWorld:
++	return SimTestKit.world({"units.units.0.damage": 0})
++
++
++func _plates() -> CrateView:
++	CrateView.style = CrateView.Style.PLATES
++	var view := CrateView.new()
++	add_child_autofree(view)
++	return view
++
++
++## What a player reads out of a text: "1.2k" is 1200.
++func _value(text: String) -> float:
++	var unit := 1.0
++	if text.ends_with("k"):
++		unit = 1000.0
++	elif text.ends_with("M"):
++		unit = 1000000.0
++	return text.trim_suffix("k").trim_suffix("M").to_float() * unit
++
++
++func test_a_number_never_understates_never_climbs_and_stays_short() -> void:
++	var last := INF
++	var n := 1300000
++	var wrong := 0
++	while n > 0:
++		var text := CrateNumber.text(CrateNumber.durability(n))
++		var value := _value(text)
++		# Rounded up by less than a tenth, never down.
++		if value < n or value > last or text.length() > 4 or value > n * 1.1 + 0.001:
++			wrong += 1
++			gut.p("%d reads %s" % [n, text])
++		last = value
++		n -= 1 if n < 12000 else 37
++	assert_eq(wrong, 0)
++	assert_eq(CrateNumber.text(CrateNumber.durability(5.0e8)), "500M")
++
++
++func test_known_numbers() -> void:
++	var texts := {
++		0.001: "1",
++		5.0: "5",
++		7.4: "8",
++		999.0: "999",
++		999.2: "1.0k",
++		1200.0: "1.2k",
++		1201.0: "1.3k",
++		9900.0: "9.9k",
++		9901.0: "10k",
++		26000.0: "26k",
++		70000.0: "70k",
++		69000.5: "70k",
++		999000.0: "999k",
++		999001.0: "1.0M",
++	}
++	for hp: float in texts:
++		assert_eq(CrateNumber.text(CrateNumber.durability(hp)), texts[hp], "%f" % hp)
++
++
++func test_rewards_fit_four_characters() -> void:
++	var kind := CrateReward.Kind
++	assert_eq(CrateNumber.text(CrateNumber.reward(kind.COUNT, 12.0)), "+12")
++	assert_eq(CrateNumber.text(CrateNumber.reward(kind.COUNT, 5000.0)), "+999")
++	assert_eq(CrateNumber.text(CrateNumber.reward(kind.SPD, 0.5)), "+50%")
++	assert_eq(CrateNumber.text(CrateNumber.reward(kind.WEAPON, 0.0)), "UP")
++	assert_eq(CrateNumber.text(CrateNumber.reward(kind.NONE, 0.0)), "")
++
++
++func test_a_plate_shows_number_and_reward_and_follows_its_barrel() -> void:
++	var w := _world()
++	var crates := SimTestKit.state(w).crates
++	crates.add(-2.0, 0.8, -10.0, 100.0, CrateReward.Kind.COUNT, 5.0)
++	crates.add(2.0, 0.8, -20.0, 1200.0, CrateReward.Kind.WEAPON, 0.0)
++	var view := _plates()
++	view.render(w, 1.0)
++	assert_eq(view.labels.shown(0), "100")
++	assert_eq(view.labels.reward_shown(0), "+5")
++	assert_eq(view.labels.shown(1), "1.2k")
++	assert_eq(view.labels.reward_shown(1), "UP")
++	# Breaking the first moves the second to its index: its own number shows at once.
++	crates.hp[0] = 0.0
++	w.step(SimInput.new())
++	view.render(w, 1.0)
++	assert_eq(view.labels.multimesh.visible_instance_count, 1)
++	assert_eq(view.labels.shown(0), "1.2k")
++	assert_eq(view.labels.reward_shown(0), "UP")
++
++
++func test_a_number_changes_at_most_ten_times_a_second() -> void:
++	var w := _world()
++	var crates := SimTestKit.state(w).crates
++	crates.add(0.0, 0.8, -30.0, 900.0, CrateReward.Kind.COUNT, 5.0)
++	var view := _plates()
++	view.render(w, 1.0)
++	var changes := 0
++	var last := view.labels.shown(0)
++	for k in 60:
++		crates.hp[0] -= 3.0
++		w.step(SimInput.new())
++		view.render(w, 1.0)
++		var now := view.labels.shown(0)
++		assert_gte(_value(now), crates.hp[0], "never below what is left")
++		changes += 1 if now != last else 0
++		last = now
++	assert_between(changes, 8, 10)
++
++
++func test_every_role_and_look_has_its_own_batch_and_play_adds_no_nodes() -> void:
++	var w := _world()
++	var crates := SimTestKit.state(w).crates
++	for i in CrateStore.CAPACITY:
++		crates.add(-3.6 + 1.8 * (i % 5), 0.77, -8.0 - 5.0 * (i / 5), 50.0, i % 5, 5.0)
++	CrateView.preview_roles = PackedInt32Array([0, 1, 2, 3])
++	var view := _plates()
++	var nodes := view.find_children("*", "", true, false).size()
++	view.render(w, 1.0)
++	assert_eq(view.labels.multimesh.visible_instance_count, CrateStore.CAPACITY)
++	assert_eq(view.labels.icon_shown(2), CrateLabels.ICON_OF_REWARD[2], "a wall that pays")
++	assert_eq(view.labels.icon_shown(3), CrateLabels.ICON_DANGER)
++	assert_eq(view.find_children("*", "", true, false).size(), nodes)
++
++
++func test_a_plate_just_behind_a_gate_lies_under_the_gates_number() -> void:
++	var w := _world()
++	var crates := SimTestKit.state(w).crates
++	crates.add(0.0, 0.8, -20.0, 50.0, CrateReward.Kind.COUNT, 5.0)
++	crates.add(0.0, 0.8, -5.0, 60.0, CrateReward.Kind.COUNT, 5.0)
++	SimTestKit.put_gate(w, GateEffect.Kind.COUNT, 40.0, -15.0)
++	var view := _plates()
++	view.render(w, 1.0)
++	var buffer := view.labels.multimesh.buffer
++	var layer := CrateLabels.STRIDE - 5
++	assert_almost_eq(buffer[layer], 5.0, 1e-3, "the far barrel, drawn first, is 5 m behind it")
++	assert_eq(buffer[CrateLabels.STRIDE + layer], 0.0, "the near one stands in front of it")
++	var under := view.labels.get_child(0) as MultiMeshInstance3D
++	assert_lt(under.material_override.render_priority, 2, "below GateSlot's labels")
++	assert_gt(view.labels.material_override.render_priority, 4, "above gates and damage numbers")
+diff --git a/tests/view/test_crate_labels.gd.uid b/tests/view/test_crate_labels.gd.uid
+new file mode 100644
+index 0000000..bd1ac96
+--- /dev/null
++++ b/tests/view/test_crate_labels.gd.uid
+@@ -0,0 +1 @@
++uid://2sys3hxd3m76
+diff --git a/tools/crates/all.sh b/tools/crates/all.sh
+new file mode 100755
+index 0000000..7fed09a
+--- /dev/null
++++ b/tools/crates/all.sh
+@@ -0,0 +1,26 @@
++#!/bin/bash
++# 重做全部圖片與量測（在 repo 副本內執行；圖輸出到 ../shots，表格到 ..，拼圖到 ../img）
++set -e
++export LP_NUM_THREADS=1; S=1080x2316; L=1080x1920; O=${1:-../shots}
++python3 tools/crates/preview.py $O n0:none:$S:60:2:0 f0:full:$S:60:2:0 f1:full:$S:60:2:1 f2:full:$S:60:2:2 \
++ t0:mix:$S:60:2:0 a0:mix:$S:60:2:1 b0:mix:$S:60:2:2 t300:mix:$S:300:3:0 a300:mix:$S:300:3:1 b300:mix:$S:300:3:2 \
++ b5_1:five:$S:1:0:2 b5_60:five:$S:60:2:2 b5_300:five:$S:300:3:2 b4_1:four:$S:1:0:2 b4_60:four:$S:60:2:2 b4_300:four:$S:300:3:2 \
++ b3_1:three:$S:1:0:2 b3_60:three:$S:60:2:2 b3_300:three:$S:300:3:2 \
++ c5_1:five:$L:1:0:2 c5_60:five:$L:60:2:2 c5_300:five:$L:300:3:2 c4_1:four:$L:1:0:2 c4_60:four:$L:60:2:2 c4_300:four:$L:300:3:2 \
++ c3_1:three:$L:1:0:2 c3_60:three:$L:60:2:2 c3_300:three:$L:300:3:2 \
++ br1:roles:$S:1:0:2 br:roles:$S:60:2:2 br300:roles:$S:300:3:2 cr1:roles:$L:1:0:2 cr60:roles:$L:60:2:2 cr300:roles:$L:300:3:2 \
++ a5_60:five:$S:60:2:1 a4_60:four:$S:60:2:1 a3_60:three:$S:60:2:1 a5_300:five:$S:300:3:1 \
++ tight:tight:$S:60:2:2 tightL:tight:$L:300:3:2 msaa:mix:$S:60:2:2:msaa=2 \
++ gate_t:mix:$S:60:2:0:gate=3.5 gate_b:mix:$S:60:2:2:gate=3.5 gate_c:mix:$L:300:3:2:gate=3.5
++python3 tools/crates/measure.py $O b5_1 b5_60 b5_300 b4_1 b4_60 b4_300 b3_1 b3_60 b3_300 c5_1 c5_60 c5_300 c4_1 c4_60 c4_300 c3_1 c3_60 c3_300 br1 br br300 cr1 cr60 cr300 a5_60 a4_60 a3_60 a5_300 > ../measured.md
++python3 tools/crates/measure_rewards.py $O b5_1 b5_60 b5_300 b4_1 b4_60 b4_300 b3_1 b3_60 b3_300 c5_1 c5_60 c5_300 c4_1 c4_60 c4_300 c3_1 c3_60 c3_300 br1 br br300 cr1 cr60 cr300 b0 b300 tight tightL t0 t300 a0 a300 a5_60 a4_60 a3_60 a5_300 > ../measured_rewards.md
++G=${GODOT:-~/.cache/battle-evolution/godot/4.8-stable/godot}
++# 同一個 seed 各跑一局：現況與 B，最後的雜湊必須相同
++for v in "0 capture/capture_game.gd" "2 crates/play_plates.gd"; do set -- $v
++ timeout 300 xvfb-run -a -s "-screen 0 1200x2500x24" $G --path . --audio-driver Dummy --rendering-driver opengl3 --fixed-fps 60 \
++  --resolution $S --script res://tools/$2 -- seed=632 bot=greedy seconds=60 msaa=0 out=$O/play$1 "shots=s8:t>8;s22:t>22;s30:t>30;s36:t>36;z:t>999" 2>&1 | grep "capture_game: seed"
++ mv $O/play$1/s8.png $O/play$1_s8.png
++done
++timeout 300 $G --headless --path . --script res://tools/crates/gate_fade_cli.gd > ../gate_fade.md
++mkdir -p ../img
++python3 tools/crates/figures.py $O ../img
+diff --git a/tools/crates/bake_atlas.py b/tools/crates/bake_atlas.py
+new file mode 100644
+index 0000000..05a2035
+--- /dev/null
++++ b/tools/crates/bake_atlas.py
+@@ -0,0 +1,124 @@
++"""Bakes assets/textures/crate_label_atlas.png: 19 characters (dump_glyphs.gd, the engine's default
++font) and 7 icons drawn here, as signed distances so one small picture stays sharp at any size.
++
++    python tools/crates/bake_atlas.py <folder of dump_glyphs.gd> <out.png> [preview.png]
++
++8 x 4 cells of 64 px. A cell is 1.1 em wide and high; the character's middle is the cell's, its
++baseline 0.2 em above the cell's lower edge. Cell 0 is empty, 1-19 characters, 20-26 icons.
++Grey 128 is the outline; one grey level is 1.1 em x 16 / 64 / 256 of distance.
++"""
++
++import json
++import math
++import sys
++from pathlib import Path
++
++import numpy as np
++from PIL import Image, ImageDraw
++
++CELL, COLS, ROWS, FINE, REACH = 64, 8, 4, 512, 8
++EM = 1.1
++
++
++def soldier(d, p):
++    d.ellipse(p(0.32, 0.98, 0.68, 0.62), fill=255)
++    d.rounded_rectangle(p(0.16, 0.56, 0.84, 0.02), radius=70, fill=255)
++    d.rectangle(p(0.16, 0.2, 0.84, 0.02), fill=255)
++
++
++def gun(d, p):
++    d.polygon(p(0.0, 0.62, 0.98, 0.62, 0.98, 0.46, 0.7, 0.42, 0.62, 0.2, 0.5, 0.2, 0.5, 0.42,
++                0.36, 0.42, 0.28, 0.1, 0.1, 0.1, 0.16, 0.42, 0.0, 0.42), fill=255)
++    d.polygon(p(0.35, 0.7, 0.35, 0.82, 0.62, 0.82, 0.62, 0.7), fill=255)
++
++
++def speed(d, p):
++    for x in (0.02, 0.34, 0.66):
++        d.polygon(p(x, 0.9, x + 0.14, 0.9, x + 0.34, 0.5, x + 0.14, 0.1, x, 0.1, x + 0.17, 0.5),
++                  fill=255)
++
++
++def burst(d, p):
++    points = []
++    for k in range(16):
++        r = 0.52 if k % 2 == 0 else 0.25
++        a = math.pi * k / 8
++        points += [0.5 + r * math.sin(a), 0.5 + r * math.cos(a)]
++    d.polygon(p(*points), fill=255)
++
++
++def wall(d, p):
++    """A closed barrier: two posts and three planks."""
++    for y in (0.72, 0.42, 0.12):
++        d.rectangle(p(0.0, y + 0.2, 1.0, y), fill=255)
++    d.rectangle(p(0.1, 0.98, 0.26, 0.02), fill=255)
++    d.rectangle(p(0.74, 0.98, 0.9, 0.02), fill=255)
++
++
++def danger(d, p):
++    d.polygon(p(0.5, 1.04, 1.06, 0.02, -0.06, 0.02), fill=255)
++    d.polygon(p(0.42, 0.74, 0.58, 0.74, 0.55, 0.33, 0.45, 0.33), fill=0)
++    d.ellipse(p(0.42, 0.25, 0.58, 0.1), fill=0)
++
++
++def lock(d, p):
++    d.ellipse(p(0.22, 1.0, 0.78, 0.4), fill=255)
++    d.ellipse(p(0.36, 0.86, 0.64, 0.54), fill=0)
++    d.rectangle(p(0.1, 0.58, 0.9, 0.02), fill=255)
++
++
++ICONS = [soldier, gun, speed, burst, wall, danger, lock]
++
++
++def distances(mask):
++    """Signed distance of every cell pixel to the outline, in cell pixels."""
++    inside = mask > 127
++    edge = np.zeros_like(inside)
++    edge[:-1] |= inside[:-1] != inside[1:]
++    edge[:, :-1] |= inside[:, :-1] != inside[:, 1:]
++    ys, xs = np.nonzero(edge)
++    step = FINE // CELL
++    at = (np.arange(CELL) + 0.5) * step
++    gx, gy = np.meshgrid(at, at)
++    if len(xs) == 0:
++        return np.full((CELL, CELL), -float(REACH))
++    d2 = (gx.reshape(-1, 1) - xs) ** 2 + (gy.reshape(-1, 1) - ys) ** 2
++    d = np.sqrt(d2.min(axis=1)).reshape(CELL, CELL) / step
++    return np.where(inside[(gy).astype(int), (gx).astype(int)], d, -d)
++
++
++def main():
++    folder, out = Path(sys.argv[1]), sys.argv[2]
++    glyphs = json.loads((folder / "glyphs.json").read_text())
++    atlas = np.zeros((CELL * ROWS, CELL * COLS), np.uint8)
++    masks = [np.zeros((FINE, FINE), np.uint8)]
++    for i, g in enumerate(glyphs):
++        picture = Image.open(folder / f"{i:02d}.png").split()[-1]
++        k = FINE / EM
++        size = (round(g["w"] * k), round(g["h"] * k))
++        cell = Image.new("L", (FINE, FINE))
++        left = FINE / 2 + (g["x"] - g["advance"] / 2) * k
++        top = FINE - 0.2 * k + g["y"] * k
++        cell.paste(picture.resize(size, Image.LANCZOS), (round(left), round(top)))
++        masks.append(np.asarray(cell))
++    for icon in ICONS:
++        cell = Image.new("L", (FINE, FINE))
++        k = FINE / EM * 0.92
++
++        def place(*v):
++            xy = [(FINE / 2 + (x - 0.5) * k, FINE / 2 - (y - 0.5) * k) for x, y in zip(v[::2], v[1::2])]
++            return xy
++
++        icon(ImageDraw.Draw(cell), place)
++        masks.append(np.asarray(cell))
++    for i, mask in enumerate(masks):
++        d = np.clip(distances(mask) / REACH, -1, 1)
++        y, x = divmod(i, COLS)
++        atlas[y * CELL:(y + 1) * CELL, x * CELL:(x + 1) * CELL] = np.round(127.5 + d * 127.5)
++    Image.fromarray(atlas).save(out, optimize=True)
++    print(len(masks), "cells;", "advances", [round(g["advance"], 3) for g in glyphs])
++    if len(sys.argv) > 3:
++        Image.fromarray(np.where(atlas > 127, 255, 0).astype(np.uint8)).save(sys.argv[3])
++
++
++main()
+diff --git a/tools/crates/crate_preview.gd b/tools/crates/crate_preview.gd
+new file mode 100644
+index 0000000..a6274dc
+--- /dev/null
++++ b/tools/crates/crate_preview.gd
+@@ -0,0 +1,153 @@
++extends SceneTree
++## Pictures of barrels at chosen places in the real battle scene (P4-C0): the bot-free game runs
++## while the rows are held where the layout says, so the army, its volley and the camera are the
++## game's own. Used by tools/crates/preview.py.
++##   -- out=<file.png> layout=<json file> n=60 tier=2 style=0|1|2 steps=100 [hud=1] [msaa=0]
++##      [gate=3.5]
++## gate: metres a pair of gates stands in front of every row; 0 for none.
++## A row: {"z": -18, "items": [[x, width, hp, max_hp, reward, amount, role, explosive], ...]}
++
++var _args := {
++	"out": "",
++	"layout": "",
++	"n": "1",
++	"tier": "0",
++	"style": "2",
++	"steps": "100",
++	"hud": "1",
++	"msaa": "0",
++	"x": "0",
++	"labels": "1",
++	"numbers": "1",
++	"gate": "0",
++}
++var _app: BattleApp
++var _state: SimState
++var _items: Array = []
++
++
++func _initialize() -> void:
++	for arg in OS.get_cmdline_user_args():
++		_args[arg.get_slice("=", 0)] = arg.substr(arg.find("=") + 1)
++	CrateView.style = int(_args["style"]) as CrateView.Style
++	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(_args["layout"]))
++	for row: Dictionary in rows:
++		for item: Array in row["items"]:
++			_items.append([float(row["z"])] + item)
++			CrateView.preview_roles.append(int(item[6]))
++	_app = (load("res://scenes/battle.tscn") as PackedScene).instantiate() as BattleApp
++	root.add_child(_app)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	var registry := DataRegistry.load_dir()
++	var config := RunConfig.new(5, RunConfig.Mode.BATTLE, int(_args["n"]) - 1)
++	var world := SimWorld.new(config, registry)
++	_app._world = world
++	_state = world._state
++	_app._view.bind(world)
++	_app._hud.bind(world, _app._perf)
++	_app._accumulator = 1e-4
++	_app.invincible = true
++	_app._view.call("set_quality", true)
++	_app._view.set_damage_numbers(_args["numbers"] == "1")
++	root.msaa_3d = Viewport.MSAA_2X if _args["msaa"] == "2" else Viewport.MSAA_DISABLED
++	_app.get_node("DebugOverlay").visible = false
++	_app.get_node("BattleHud").visible = _args["hud"] == "1"
++	RenderingServer.render_loop_enabled = false
++	for k in int(_args["steps"]):
++		_hold(true)
++		_app._input._pending = clampf(float(_args["x"]) - world.squad_x, -0.1, 0.1)
++		await process_frame
++	_hold(false)
++	_app.process_mode = Node.PROCESS_MODE_DISABLED
++	_app._view.render(1.0)
++	# A Label3D takes up its new text at the end of the frame.
++	await process_frame
++	await process_frame
++	var crates := _app.get_node("BattleView/Crates") as CrateView
++	if _args["labels"] == "0" and crates.labels != null:
++		crates.labels.visible = false
++	RenderingServer.force_draw(false)
++	root.get_texture().get_image().save_png(_args["out"])
++	_report(world)
++	quit()
++
++
++## Our barrels only, at their places. While the volley builds up they cannot break.
++func _hold(running: bool) -> void:
++	_state.weapon_tier = int(_args["tier"])
++	_state.gates.count = 0
++	_state.hazards.count = 0
++	_state.enemies.count = 0
++	var c := _state.crates
++	c.count = 0
++	var back := _state.scroll_speed * SimState.DT if running else 0.0
++	if float(_args["gate"]) > 0.0:
++		_put_gates(float(_args["gate"]) - back)
++	for item: Array in _items:
++		var i := c.add(item[1], item[2] * 0.5, item[0] - back, item[4], int(item[5]), item[6])
++		c.explosive[i] = int(item[8])
++		c.hp[i] = 1e9 if running else float(item[3])
++		c.max_hp[i] = item[4]
++
++
++func _put_gates(ahead: float) -> void:
++	var last := NAN
++	for item: Array in _items:
++		if item[0] != last:
++			last = item[0]
++			var kind := GateEffect.Kind.COUNT
++			_state.gates.add(_state.gates.count, kind, -4.5, 0.0, last + ahead, 9.0)
++			_state.gates.add(_state.gates.count - 1, kind, 0.0, 4.5, last + ahead, 14.0)
++
++
++## Where every barrel is on screen, for measuring: centre of the road under it and pixels a metre.
++func _report(world: SimWorld) -> void:
++	var camera := _app.get_node("BattleView/Camera3D") as Camera3D
++	var out := []
++	for item: Array in _items:
++		var at := Vector3(item[1], CrateLabels.LIFT, item[0] + 0.5)
++		var a := camera.unproject_position(at)
++		var b := camera.unproject_position(at + Vector3.RIGHT)
++		var c := camera.unproject_position(at + Vector3.UP)
++		var room := CrateLabels.MOST_ROOM
++		for other: Array in _items:
++			if other != item and other[0] == item[0]:
++				room = minf(room, absf(other[1] - item[1]) - 0.05)
++		var scale := root.get_texture().get_width() / root.get_visible_rect().size.x
++		out.append(
++			{
++				"z": item[0],
++				"x": item[1],
++				"w": item[2],
++				"hp": item[3],
++				"role": item[7],
++				"reward": item[5],
++				"room": room,
++				"up": (a.y - c.y) * scale,
++				"px": a.x * scale,
++				"py": a.y * scale,
++				"per_metre": (b.x - a.x) * scale
++			}
++		)
++	print(
++		"CRATES ",
++		(
++			JSON
++			. stringify(
++				{
++					"n": world.soldier_count,
++					"bullets": world.projectile_count,
++					"items": out,
++					"draw_calls":
++					root.get_render_info(
++						Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME
++					),
++					"framing": camera.call("framing_name"),
++				}
++			)
++		)
++	)
+diff --git a/tools/crates/crate_preview.gd.uid b/tools/crates/crate_preview.gd.uid
+new file mode 100644
+index 0000000..66bf3ec
+--- /dev/null
++++ b/tools/crates/crate_preview.gd.uid
+@@ -0,0 +1 @@
++uid://chlyltrd1alfc
+diff --git a/tools/crates/dump_glyphs.gd b/tools/crates/dump_glyphs.gd
+new file mode 100644
+index 0000000..6c03406
+--- /dev/null
++++ b/tools/crates/dump_glyphs.gd
+@@ -0,0 +1,46 @@
++extends SceneTree
++## Writes the characters the barrel labels need, from the engine's own default font, as grey
++## pictures plus their metrics; tools/crates/bake_atlas.py turns them into the atlas.
++##   godot --headless --path . --script res://tools/crates/dump_glyphs.gd -- <dir>
++
++const CHARS := "0123456789.kM+−×%UP"
++const SIZE := 512
++const BOLDER := 0.55
++
++
++func _initialize() -> void:
++	var dir := OS.get_cmdline_user_args()[0]
++	var font := FontVariation.new()
++	font.base_font = ThemeDB.fallback_font
++	font.variation_embolden = BOLDER
++	var ts := TextServerManager.get_primary_interface()
++	var rid: RID = font.get_rids()[0]
++	var size := Vector2i(SIZE, 0)
++	var out := []
++	for i in CHARS.length():
++		var glyph := ts.font_get_glyph_index(rid, SIZE, CHARS.unicode_at(i), 0)
++		ts.font_render_glyph(rid, size, glyph)
++		var page := ts.font_get_texture_image(
++			rid, size, ts.font_get_glyph_texture_idx(rid, size, glyph)
++		)
++		var uv := ts.font_get_glyph_uv_rect(rid, size, glyph)
++		var image := page.get_region(Rect2i(uv))
++		image.convert(Image.FORMAT_RGBA8)
++		image.save_png(dir.path_join("%02d.png" % i))
++		var off := ts.font_get_glyph_offset(rid, size, glyph)
++		var sz := ts.font_get_glyph_size(rid, size, glyph)
++		out.append(
++			{
++				"char": CHARS[i],
++				"advance": ts.font_get_glyph_advance(rid, SIZE, glyph).x / SIZE,
++				"x": off.x / SIZE,
++				"y": off.y / SIZE,
++				"w": sz.x / SIZE,
++				"h": sz.y / SIZE
++			}
++		)
++	FileAccess.open(dir.path_join("glyphs.json"), FileAccess.WRITE).store_string(
++		JSON.stringify(out, " ")
++	)
++	print(font.base_font.get_font_name(), " ", out.size())
++	quit()
+diff --git a/tools/crates/dump_glyphs.gd.uid b/tools/crates/dump_glyphs.gd.uid
+new file mode 100644
+index 0000000..a860225
+--- /dev/null
++++ b/tools/crates/dump_glyphs.gd.uid
+@@ -0,0 +1 @@
++uid://b631k8ikhpbqk
+diff --git a/tools/crates/figures.py b/tools/crates/figures.py
+new file mode 100644
+index 0000000..a3bce47
+--- /dev/null
++++ b/tools/crates/figures.py
+@@ -0,0 +1,93 @@
++"""Puts pictures of preview.py side by side, captioned, as JPG under 400 KB.
++
++    python tools/crates/figures.py SHOTS_DIR OUT_DIR
++"""
++
++import sys
++from pathlib import Path
++
++import numpy as np
++from PIL import Image, ImageDraw, ImageFont
++
++FONT = next(p for p in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
++                        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc") if Path(p).exists())
++# Machado, Oliveira and Fernandes 2009, severity 1, on linear light.
++SEEN_BY = {
++    "deuteranopia": [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413],
++                     [-0.011820, 0.042940, 0.968881]],
++    "protanopia": [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216],
++                   [-0.003882, -0.048116, 1.051998]],
++}
++
++
++def seen(picture, matrix):
++    c = np.asarray(picture, float) / 255
++    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
++    if matrix is None:
++        c = np.repeat((c @ np.array([0.2126, 0.7152, 0.0722]))[..., None], 3, axis=2)
++    else:
++        c = c @ np.array(matrix).T
++    c = np.clip(c, 0, 1)
++    c = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
++    return Image.fromarray((c * 255).round().astype(np.uint8))
++
++
++def sheet(out, panels, width):
++    """panels: (caption, picture). All the same size; the whole at most `width` wide."""
++    bar = 46
++    w = sum(p.width for _, p in panels) + 8 * (len(panels) - 1)
++    scale = min(1.0, (width - 10) / w, (1600 - bar) / panels[0][1].height)
++    ready = [(t, p.resize((int(p.width * scale), int(p.height * scale)), Image.LANCZOS) if scale < 1 else p)
++             for t, p in panels]
++    whole = Image.new("RGB", (sum(p.width for _, p in ready) + 8 * (len(ready) - 1), ready[0][1].height + bar),
++                      (14, 18, 26))
++    pen, x = ImageDraw.Draw(whole), 0
++    for text, p in ready:
++        size = 24
++        while ImageDraw.Draw(whole).textlength(text, ImageFont.truetype(FONT, size)) > p.width - 16:
++            size -= 1
++        pen.text((x + 8, 8), text, font=ImageFont.truetype(FONT, size), fill="white")
++        whole.paste(p, (x, bar))
++        x += p.width + 8
++    for quality in range(90, 40, -5):
++        whole.save(out, quality=quality, optimize=True)
++        if out.stat().st_size < 390_000:
++            break
++    print(out.name, whole.size, out.stat().st_size // 1024, "KB, quality", quality)
++
++
++def main():
++    shots, out = Path(sys.argv[1]), Path(sys.argv[2])
++
++    def cut(name, box):
++        return Image.open(shots / f"{name}.png").convert("RGB").crop(box)
++
++    tall = (150, 480, 930, 1230)
++    sheet(out / "01_today_a_b.jpg", [
++        ("現況：獎勵桶沒有耐久數字", cut("t0", tall)), ("A：兩行 Label3D", cut("a0", tall)),
++        ("B（建議）：牌子", cut("b0", tall))], 1600)
++    full = (90, 330, 990, 2316)
++    sheet(out / "02_volley_300.jpg", [
++        ("現況，300 人最高階齊射", cut("t300", full)), ("B，同一刻", cut("b300", full))], 1500)
++    sheet(out / "03_three_kinds.jpg", [
++        ("1080×2316，60 人：9、18、30、40、50、59 m", cut("br", (150, 480, 930, 1320))),
++        ("1080×1920，60 人：同一配置", cut("cr60", (150, 330, 930, 1170)))], 1600)
++    real = (150, 500, 930, 1300)
++    sheet(out / "04_play_and_tight.jpg", [
++        ("現況，seed 632 第 8 秒", cut("play0_s8", real)), ("B，同一局同一刻", cut("play2_s8", real)),
++        ("B，1080×1920、300 人，八排只隔 3.5 m", cut("tightL", (150, 330, 930, 1130)))], 1600)
++    near = (290, 520, 790, 1200)
++    sheet(out / "05_five_actual_size.jpg", [
++        ("原始像素，1 人", cut("b5_1", near)), ("60 人", cut("b5_60", near)),
++        ("300 人", cut("b5_300", near))], 1600)
++    crop = cut("br", (200, 500, 880, 1240))
++    sheet(out / "06_colour_blind.jpg", [
++        ("綠色盲模擬", seen(crop, SEEN_BY["deuteranopia"])),
++        ("紅色盲模擬", seen(crop, SEEN_BY["protanopia"])), ("灰階", seen(crop, None))], 1600)
++    sheet(out / "07_behind_gates.jpg", [
++        ("現況，1080×2316、60 人，門在桶前 3.5 m", cut("gate_t", (240, 480, 840, 1180))),
++        ("B，同一刻", cut("gate_b", (240, 480, 840, 1180))),
++        ("B，1080×1920、300 人，門在桶前 3.5 m", cut("gate_c", (240, 380, 840, 1080)))], 1600)
++
++
++main()
+diff --git a/tools/crates/gate_fade_cli.gd b/tools/crates/gate_fade_cli.gd
+new file mode 100644
+index 0000000..333b106
+--- /dev/null
++++ b/tools/crates/gate_fade_cli.gd
+@@ -0,0 +1,75 @@
++extends SceneTree
++## How often a gate dims the plate of a barrel row behind it (P4-C0), from the random mode's own
++## schedule, the camera's geometry and the rule in crate_label.gdshader (checked against pictures
++## of crate_preview.gd with gate=3.5 and gate=7). No battle is run: rows are taken where the
++## schedule puts them, moving at the lane's speed.
++##   godot --headless --path . --script res://tools/crates/gate_fade_cli.gd [-- seeds=600]
++
++const FAR: Array[float] = [10.0, 18.0, 25.0, 30.0, 40.0]
++
++
++func _initialize() -> void:
++	var seeds := 600
++	for arg in OS.get_cmdline_user_args():
++		seeds = int(arg.trim_prefix("seeds="))
++	var registry := DataRegistry.load_dir()
++	var gaps := _gaps(registry, seeds)
++	var near := 0
++	for gap in gaps:
++		near += 1 if gap < CrateLabels.GATE_REACH else 0
++	print(
++		(
++			"%d seeds, %d barrel rows, a gate less than 9 m in front: %.0f%%"
++			% [seeds, gaps.size(), 100.0 * near / gaps.size()]
++		)
++	)
++	var framing := CameraFraming.new(CameraFraming.Scene.from_registry(registry))
++	print("Share of rows dimmed at each distance, and the widest gate gap that dims there:")
++	print("| screen | soldiers | " + " m | ".join(FAR.map(str)) + " m |")
++	print("|" + " --- |".repeat(FAR.size() + 2))
++	for size: Vector2 in [Vector2(1080, 2316), Vector2(1080, 1920)]:
++		framing.set_screen(size, 0.0, 0.0, 330.0)
++		var policy := CameraPolicy.new(framing)
++		for n: int in [1, 60, 300]:
++			var plan := policy.plan(n)
++			var cells: PackedStringArray = []
++			for far in FAR:
++				var hit := 0
++				for gap in gaps:
++					hit += 1 if _dimmed(framing, plan, far, gap) else 0
++				var most := 0.0
++				for k in range(10, 90):
++					most = k * 0.1 if _dimmed(framing, plan, far, k * 0.1) else most
++				cells.append("%.0f%%, %.1f m" % [100.0 * hit / gaps.size(), most])
++			print("| %d x %d | %d | %s |" % [size.x, size.y, n, " | ".join(cells)])
++	quit()
++
++
++## Metres from every barrel row to the next gate row in front of it (INF: none).
++func _gaps(registry: DataRegistry, seeds: int) -> PackedFloat32Array:
++	var out := PackedFloat32Array()
++	for run_seed in range(1, seeds + 1):
++		var world := SimWorld.new(RunConfig.new(run_seed), registry)
++		var last_gate := -INF
++		for k in world.schedule_times.size():
++			if world.schedule_kinds[k] == EncounterSchedule.Kind.GATE:
++				last_gate = world.schedule_times[k]
++			elif world.schedule_kinds[k] == EncounterSchedule.Kind.BARREL:
++				out.append((world.schedule_times[k] - last_gate) * registry.battle.scroll_speed)
++	return out
++
++
++## The shader's rule for a two- or one-line plate with room to spare.
++func _dimmed(framing: CameraFraming, plan: CameraFraming.Plan, far: float, gap: float) -> bool:
++	if gap >= CrateLabels.GATE_REACH:
++		return false
++	var focal := 540.0 / framing.tangents().x
++	var z := 0.5 - far
++	var m := focal / framing._depth(plan, Vector3(0.0, 0.5, z))
++	var em := clampf(0.82 * m, 28.0, 78.0)
++	var tall := em * (1.18 + 0.86 * 1.08) if m >= 33.0 else em * 1.12
++	var foot := Vector3(0.0, 0.5 + 0.45 * smoothstep(27.0, 42.0, m), z)
++	var under := focal * framing._up(plan, foot, 0.0)
++	var low := focal * framing._up(plan, Vector3(0.0, 0.6, z + gap), 0.0)
++	var high := focal * framing._up(plan, Vector3(0.0, 2.4, z + gap), 0.0)
++	return under < high and under + tall > low
+diff --git a/tools/crates/gate_fade_cli.gd.uid b/tools/crates/gate_fade_cli.gd.uid
+new file mode 100644
+index 0000000..cb4a1e2
+--- /dev/null
++++ b/tools/crates/gate_fade_cli.gd.uid
+@@ -0,0 +1 @@
++uid://c431dok4jpgk5
+diff --git a/tools/crates/label_cost.gd b/tools/crates/label_cost.gd
+new file mode 100644
+index 0000000..d6d3e07
+--- /dev/null
++++ b/tools/crates/label_cost.gd
+@@ -0,0 +1,162 @@
++extends SceneTree
++## What showing barrel numbers costs (P4-C0). Every frame 32 barrels change their number.
++##   xvfb-run -a godot --path . --audio-driver Dummy --rendering-driver opengl3 --disable-vsync \
++##     --script res://tools/crates/label_cost.gd
++## Not headless: there the main loop sleeps, and nothing is uploaded.
++## Each case runs FRAMES frames without drawing (render_loop off), the time between two frames is
++## the whole main loop: script, the Label3D rebuild at the end of the frame, and the upload.
++## The median over RUNS x FRAMES, less the same case with nothing changing or the empty loop.
++
++const N := 32
++const FRAMES := 400
++const RUNS := 5
++
++var _state: SimState
++var _world: SimWorld
++
++
++func _initialize() -> void:
++	RenderingServer.render_loop_enabled = false
++	Engine.max_fps = 0
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	_world = SimWorld.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), DataRegistry.load_dir())
++	_state = _world._state
++	for i in N:
++		var c := _state.crates
++		c.add(-3.6 + 1.8 * (i % 5), 0.775, -8.0 - 5.0 * (i / 5), 90000.0, i % 5, 5.0)
++	print("| 情況 | 每幀 us（中位） | 扣掉空迴圈 us | 每個變動的數字 us |\n| --- | --- | --- | --- |")
++	var empty := await _time(func(_k: int) -> void: pass)
++	_row("空迴圈", empty, empty, 0)
++	await _label3d_alone(empty)
++	for style in CrateView.Style.values():
++		CrateView.style = style
++		var view := CrateView.new()
++		root.add_child(view)
++		await process_frame
++		if view.labels != null:
++			view.labels.hold_steps = 1
++		var name: String = ["現況", "A（兩個 Label3D）", "B（圖集一次畫完）"][style]
++		_fill(0)
++		view.render(_world, 1.0)
++		await process_frame
++		var still := await _time(
++			func(k: int) -> void:
++				_move(k)
++				view.render(_world, 1.0)
++		)
++		_row(name + "，32 桶只移動", still, empty, 0)
++		var busy := await _time(
++			func(k: int) -> void:
++				_move(k)
++				_fill(k)
++				# A plate holds its number by the sim's clock.
++				_state.step_index = k
++				view.render(_world, 1.0)
++		)
++		_check(view)
++		# As shipped only the barrels without a reward show a number.
++		var changed := 6 if style == CrateView.Style.TODAY else N
++		_row(name + "，%d 個數字每幀都改" % changed, busy, empty, changed, still)
++		if view.labels != null:
++			view.labels.hold_steps = CrateLabels.HOLD_STEPS
++		if style == CrateView.Style.PLATES:
++			var held := await _time(
++				func(k: int) -> void:
++					_move(k)
++					_fill(k)
++					_state.step_index = k
++					view.render(_world, 1.0)
++			)
++			_row(name + "，每 6 步才改一次", held, empty, 0)
++		print("<!-- %s: %d nodes -->" % [name, _count(view)])
++		view.free()
++	print(
++		(
++			"<!-- %s, %s, %s -->"
++			% [
++				RenderingServer.get_video_adapter_name(),
++				OS.get_processor_name(),
++				"debug" if OS.is_debug_build() else "release"
++			]
++		)
++	)
++	quit()
++
++
++## The bare text change, without any barrel around it.
++func _label3d_alone(empty: float) -> void:
++	var labels: Array[Label3D] = []
++	for i in N:
++		var l := Label3D.new()
++		l.font_size = 96
++		l.outline_size = 20
++		root.add_child(l)
++		labels.append(l)
++	var texts := PackedStringArray()
++	for k in 1000:
++		texts.append(str(100 + k % 900))
++	var setter := await _time(
++		func(k: int) -> void:
++			for i in N:
++				labels[i].text = texts[(k * 7 + i) % 1000]
++	)
++	_row("只有 32 個 Label3D 換三位數", setter, empty, N)
++	for l in labels:
++		l.free()
++
++
++## All at whole numbers of three digits (the usual case) that differ from frame to frame.
++func _fill(k: int) -> void:
++	for i in N:
++		_state.crates.hp[i] = 100.0 + (k * 7 + i * 13) % 900
++
++
++func _move(k: int) -> void:
++	for i in N:
++		var z := -8.0 - 5.0 * (i / 5) + 0.01 * (k % 100)
++		_state.crates.prev_z[i] = z - 0.08
++		_state.crates.z[i] = z
++
++
++func _time(work: Callable) -> float:
++	var times := PackedFloat64Array()
++	for r in RUNS:
++		for k in FRAMES:
++			var t0 := Time.get_ticks_usec()
++			work.call(k)
++			await process_frame
++			times.append(Time.get_ticks_usec() - t0)
++	times.sort()
++	return times[times.size() / 2]
++
++
++## The last frame's numbers must be the ones on show, or the case above measured nothing.
++func _check(view: CrateView) -> void:
++	for i in N:
++		var want := str(int(_state.crates.hp[i]))
++		var slot := view.get_child(i) as CrateSlot if view.labels == null else null
++		var got := want
++		if view.labels != null:
++			got = view.labels.shown(i)
++		elif slot.number != null:
++			got = slot.number.text
++		if got != want:
++			print("<!-- WRONG: barrel %d shows %s, not %s -->" % [i, got, want])
++
++
++func _row(name: String, us: float, empty: float, changed: int, still: float = -1.0) -> void:
++	var each := "—"
++	if changed > 0:
++		each = "%.1f" % ((us - (still if still >= 0.0 else empty)) / changed)
++	print("| %s | %.0f | %.0f | %s |" % [name, us, us - empty, each])
++
++
++func _count(node: Node) -> int:
++	var n := 1
++	for child in node.get_children():
++		n += _count(child)
++	return n
+diff --git a/tools/crates/label_cost.gd.uid b/tools/crates/label_cost.gd.uid
+new file mode 100644
+index 0000000..69010c6
+--- /dev/null
++++ b/tools/crates/label_cost.gd.uid
+@@ -0,0 +1 @@
++uid://fa4duxu2lafh
+diff --git a/tools/crates/legibility_cli.gd b/tools/crates/legibility_cli.gd
+new file mode 100644
+index 0000000..cd4f1ab
+--- /dev/null
++++ b/tools/crates/legibility_cli.gd
+@@ -0,0 +1,60 @@
++extends SceneTree
++## From how far the numbers of layout B can be read, for screens, armies and barrel widths, from the
++## camera's own geometry and the label shader's rules (checked against pictures: measure.py).
++##   godot --headless --path . --script res://tools/crates/legibility_cli.gd [-- hud=330]
++
++## Digit height over em, measured in the pictures.
++const DIGIT := 0.75
++const ROOMS := {"5 桶（1.55 m）": 1.75, "4 桶（2.0 m）": 2.2, "3 桶（2.75 m）": 2.95, "1.7 m、間隔 3 m": 2.95}
++
++
++func _initialize() -> void:
++	var hud := 330.0
++	for arg in OS.get_cmdline_user_args():
++		hud = float(arg.trim_prefix("hud="))
++	var framing := CameraFraming.new(CameraFraming.Scene.from_registry(DataRegistry.load_dir()))
++	print("| 螢幕 | 兵力 | 一排 | 數字 ≥ 21 px | 數字 ≥ 16 px | 有數字（≥ 13 px） | 顯示完整兩行（含獎勵數量） |")
++	print("|" + " --- |".repeat(7))
++	for size: Vector2 in [Vector2(1080, 2316), Vector2(1080, 1920)]:
++		framing.set_screen(size, 0.0, 0.0, hud)
++		var policy := CameraPolicy.new(framing)
++		for n: int in [1, 60, 300]:
++			var plan := policy.plan(n)
++			for row: String in ROOMS:
++				var far := [0.0, 0.0, 0.0, 0.0]
++				for k in range(1, 121):
++					var z := k * 0.5
++					var m := (
++						540.0
++						/ framing.tangents().x
++						/ framing._depth(plan, Vector3(0, 0.5, 0.5 - z))
++					)
++					var em := _em(m, ROOMS[row])
++					for t in 3:
++						if em * DIGIT >= [21.0, 16.0, 12.7][t] and far[t] == z - 0.5:
++							far[t] = z
++					if m >= 33.0:
++						far[3] = z
++				print(
++					(
++						"| %d × %d | %d | %s | %s | %s | %s | %.1f m |"
++						% [size.x, size.y, n, row, _m(far[0]), _m(far[1]), _m(far[2]), far[3]]
++					)
++				)
++		var seen: PackedStringArray = []
++		for n: int in [1, 60, 300]:
++			seen.append("%.1f m" % framing.readable_road(policy.plan(n), 0.0, 1.8, 70.0))
++		print("<!-- %s; seen below the HUD up to: %s -->" % [policy.name(), ", ".join(seen)])
++	quit()
++
++
++func _m(z: float) -> String:
++	return "60 m 以上" if z >= 60.0 else "%.1f m" % z
++
++
++func _em(m: float, room: float) -> float:
++	var wish := clampf(0.82 * m, 28.0, 78.0)
++	if m >= 33.0:
++		return minf(wish, room * m / 2.05)
++	var em := minf(wish, room * m / 2.89)
++	return em if em >= 17.0 else 0.0
+diff --git a/tools/crates/legibility_cli.gd.uid b/tools/crates/legibility_cli.gd.uid
+new file mode 100644
+index 0000000..ab53ef7
+--- /dev/null
++++ b/tools/crates/legibility_cli.gd.uid
+@@ -0,0 +1 @@
++uid://ce5lonftb8xj1
+diff --git a/tools/crates/measure.py b/tools/crates/measure.py
+new file mode 100644
+index 0000000..7cc8e6c
+--- /dev/null
++++ b/tools/crates/measure.py
+@@ -0,0 +1,127 @@
++"""Measures the numbers in pictures made by preview.py: height of the digits in pixels and their
++contrast, from the pixels themselves. Prints a Markdown table.
++
++    python tools/crates/measure.py DIR name [name ...]
++
++Finds the white (on a hazard's plate black) blobs around each barrel's place and keeps the row of
++them that stands lowest: the hit points. mm for 1080 px across a 6.6 inch 1080 x 2316 screen;
++minutes of arc from 30 cm. Contrast is WCAG 2 (ink against the pixels between and around it).
++"""
++
++import json
++import sys
++from pathlib import Path
++
++import numpy as np
++from PIL import Image
++
++MM = 6.6 * 25.4 / (1080**2 + 2316**2) ** 0.5
++INK = 165
++
++
++def blobs(mask):
++    """(top, bottom, left, right, area) of every connected group."""
++    seen = np.zeros_like(mask)
++    out = []
++    for y, x in zip(*np.nonzero(mask)):
++        if seen[y, x]:
++            continue
++        todo, box, area = [(y, x)], [y, y, x, x], 0
++        seen[y, x] = True
++        while todo:
++            a, b = todo.pop()
++            area += 1
++            box = [min(box[0], a), max(box[1], a), min(box[2], b), max(box[3], b)]
++            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
++                if 0 <= c < mask.shape[0] and 0 <= d < mask.shape[1] and mask[c, d] and not seen[c, d]:
++                    seen[c, d] = True
++                    todo.append((c, d))
++        out.append((*box, area))
++    return out
++
++
++def luminance(rgb):
++    c = np.asarray(rgb, float) / 255
++    c = np.where(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
++    return c @ np.array([0.2126, 0.7152, 0.0722])
++
++
++def letters(item, unit=1.0):
++    """What crate_label.gdshader works out for this barrel: (em of the number, look by distance,
++    height of the plate's lower edge above the picture's place). Only says where to look; heights
++    come from the pixels."""
++    m, room = item["per_metre"], item["room"] * item["per_metre"]
++    wish = min(max(0.82 * m, 28 * unit), 78 * unit)
++    icon = item["reward"] != 4 or item["role"] >= 2
++    t = min(max((m / unit - 27) / 15, 0), 1)
++    lift = 0.45 * (1.7 if item["role"] >= 2 else 1.0) * t * t * (3 - 2 * t)
++    if m >= 33 * unit:
++        return min(wish, room / 2.05), 0, lift
++    n = min(wish, room / ((0.98 if icon else 0) + 1.75 + 0.16))
++    if n < 17 * unit and icon:
++        return None, 2, lift
++    return n, 1, lift
++
++
++def on_plate(picture, item):
++    """(digit height, contrast) on a plate, or None when only the icon shows."""
++    em, look, lift = letters(item)
++    if em is None:
++        return None
++    base = item["py"] - lift * item["up"]
++    tall = 1.18 * em if look == 0 else 1.12 * em
++    wide = 0.5 * item["room"] * item["per_metre"]
++    part = picture[int(base - tall - 2):int(base - 0.04 * em), int(item["px"] - wide):int(item["px"] + wide)]
++    dark = item["role"] == 3
++    ink = part.max(axis=2) < 90 if dark else part.min(axis=2) > INK
++    found = [b for b in blobs(ink) if 0.5 * em < b[1] - b[0] + 1 < tall * 0.93 and b[3] - b[2] < 0.8 * em]
++    return judge(part, ink, found)
++
++
++def on_barrel(picture, item):
++    """The same for layout A's words on the barrel itself."""
++    m = item["per_metre"]
++    y, half = item["py"], 0.5 * item["w"] * m
++    part = picture[int(y - 0.5 * m):int(y + 0.5 * m), int(item["px"] - half):int(item["px"] + half)]
++    ink = part.min(axis=2) > INK
++    found = [b for b in blobs(ink) if b[1] - b[0] >= 5 and b[3] - b[2] < 1.2 * (b[1] - b[0])]
++    if found:
++        tallest = max(b[1] - b[0] for b in found)
++        found = [b for b in found if b[1] - b[0] > 0.7 * tallest]
++    return judge(part, ink, found)
++
++
++def judge(part, ink, found):
++    if not found:
++        return float("nan"), float("nan")
++    high = float(np.median([b[1] - b[0] + 1 for b in found]))
++    rows = slice(max(min(b[0] for b in found) - 2, 0), max(b[1] for b in found) + 3)
++    cols = slice(max(min(b[2] for b in found) - 2, 0), max(b[3] for b in found) + 3)
++    y, mask = luminance(part[rows, cols]), ink[rows, cols]
++    a, b = float(np.median(y[mask])), float(np.median(y[~mask]))
++    return high, (max(a, b) + 0.05) / (min(a, b) + 0.05)
++
++
++def main():
++    folder = Path(sys.argv[1])
++    print("| 圖 | 距離 m | 桶寬 m | 每公尺 px | 有數字的桶 | 數字高 px（最小） | mm | 視角 ′ | 對比（最低） |")
++    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
++    for name in sys.argv[2:]:
++        picture = np.asarray(Image.open(folder / f"{name}.png").convert("RGB"))
++        facts = json.loads((folder / f"{name}.json").read_text())
++        measure = on_barrel if name.startswith("a") else on_plate
++        rows = {}
++        for item in facts["items"]:
++            rows.setdefault(item["z"], []).append((item, measure(picture, item)))
++        for z, found in rows.items():
++            first = found[0][0]
++            got = [g for _, g in found if g]
++            head = f"| {name} | {-z:g} | {first['w']:g} | {first['per_metre']:.1f} | {len(got)}/{len(found)} |"
++            if not got:
++                print(head + " 只有圖示 | | | |")
++                continue
++            px = min(g[0] for g in got)
++            print(head + f" {px:.0f} | {px * MM:.2f} | {px * MM / 300 * 3437.7:.0f} | {min(g[1] for g in got):.1f} |")
++
++
++main()
+diff --git a/tools/crates/measure_rewards.py b/tools/crates/measure_rewards.py
+new file mode 100644
+index 0000000..f07247b
+--- /dev/null
++++ b/tools/crates/measure_rewards.py
+@@ -0,0 +1,147 @@
++"""Measures the REWARD line ("+5", "+50%", "UP") in pictures made by preview.py: the height of its
++digits (of the letters UP) and their contrast. Prints a Markdown table. measure.py does the hit
++points.
++
++    python tools/crates/measure_rewards.py DIR name [name ...]
++
++Layout B (names not starting with a or t): the two-line look of crate_label.gdshader. Each character
++is looked for where the shader puts it, so characters that touch are still told apart; the height is
++the rows with ink (measure.py's threshold) there, the middle one of a barrel's digits, and the
++smallest barrel of a row. Rows in the other two looks print "no amount".
++Today's label and layout A (t..., a...): the coloured digits behind the "+".
++"""
++
++import json
++import sys
++from pathlib import Path
++
++import numpy as np
++from PIL import Image
++
++INK = 165
++MM = 6.6 * 25.4 / (1080**2 + 2316**2) ** 0.5
++KINDS = ["COUNT", "SPD", "ATK", "WEAPON", "NONE"]
++ADV = dict.fromkeys("0123456789+", 0.58) | {".": 0.283, "k": 0.582, "M": 0.93, "%": 0.873, "U": 0.752, "P": 0.623}
++
++
++def luminance(rgb):
++    c = np.asarray(rgb, float) / 255
++    c = np.where(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
++    return c @ np.array([0.2126, 0.7152, 0.0722])
++
++
++def contrast(part, ink):
++    y = luminance(part)
++    a, b = float(np.median(y[ink])), float(np.median(y[~ink]))
++    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
++
++
++def number_text(hp):
++    n = max(int(np.ceil(hp)), 1)
++    if n < 1000:
++        return str(n)
++    tenths = int(np.ceil(n / 100))
++    return f"{tenths // 10}.{tenths % 10}k" if tenths < 100 else f"{int(np.ceil(n / 1000))}k"
++
++
++def reward_text(kind, amount):
++    return {"WEAPON": "UP", "COUNT": f"+{amount:.0f}"}.get(kind, f"+{amount * 100:.0f}%")
++
++
++def wide(text):
++    return sum(ADV[c] for c in text)
++
++
++def on_plate(picture, item, amount, next_y):
++    """(height, contrast, em of the reward) or None when the plate has no reward line."""
++    m = item["per_metre"]
++    unit, room = picture.shape[1] / 1080, item["room"] * m
++    number_w = max(wide(number_text(item["hp"])), 1.75)
++    text = reward_text(KINDS[int(item["reward"])], amount)
++    line = wide(text) + 1.02 + 0.14
++    n = min(min(max(0.82 * m, 28 * unit), 78 * unit), room / (number_w + 0.3))
++    if m < 33 * unit or (next_y is not None and next_y - item["py"] < 1.18 * n * 1.75):
++        return None
++    r = min(0.86 * n, room / (line + 0.3))
++    t = min(max((m / unit - 27) / 15, 0), 1)
++    lift = 0.45 * (1.7 if item["role"] >= 2 else 1.0) * t * t * (3 - 2 * t)
++    foot = item["py"] - lift * item["up"] - 1.18 * n - 0.12 * r
++    x = item["px"] - line * r / 2 + 1.16 * r
++    heights, cells = [], []
++    for c in text:
++        cell = picture[round(foot - 0.92 * r):round(foot + 0.12 * r), round(x + 0.04 * r):round(x + (ADV[c] - 0.04) * r)]
++        x += ADV[c] * r
++        if c in "+%":
++            continue
++        ink = cell.min(axis=2) > INK
++        rows = np.nonzero(ink.any(axis=1))[0]
++        heights.append(rows[-1] - rows[0] + 1 if len(rows) else np.nan)
++        cells.append((cell, ink))
++    part = np.concatenate([c.reshape(-1, 3) for c, _ in cells])
++    ink = np.concatenate([i.reshape(-1) for _, i in cells])
++    return float(np.median(heights)), contrast(part, ink) if ink.any() else np.nan, r
++
++
++def on_label(picture, item, _amount, _next, up):
++    """Today's coloured words over the barrel, whose outline is black: the tallest run of rows that
++    are at least half the kind's own colour. No contrast: the words have no plate behind them."""
++    kind = KINDS[int(item["reward"])]
++    hue = np.array({"COUNT": (0.3, 0.6, 1.0), "SPD": (0.35, 0.9, 0.45), "ATK": (1.0, 0.45, 0.3), "WEAPON": (1.0, 0.8, 0.2)}[kind])
++    m, half = item["per_metre"], 0.55 * item["w"] * item["per_metre"]
++    y = item["py"] - up * item["up"]
++    part = picture[round(y - 0.9 * m):round(y + 0.25 * m), int(item["px"] - half):int(item["px"] + half)] / 255
++    share = part @ hue / (hue @ hue)
++    ink = (share > 0.5) & (np.abs(part - share[..., None] * hue).max(axis=2) < 0.14)
++    # The health bar has the same colour: rows with a run longer than any stroke are the bar.
++    bar = [max(map(len, "".join("x" if v else " " for v in row).split()), default=0) > 0.55 * m for row in ink]
++    best = run = 0
++    for on in ink.any(axis=1) & ~np.array(bar):
++        run = run + 1 if on else 0
++        best = max(best, run)
++    # Taller than the font can be: yellow damage numbers run into "GUN UP".
++    return (float(best), np.nan, np.nan) if 0 < best < 0.52 * m else None
++
++
++def main():
++    folder = Path(sys.argv[1])
++    layouts = {}
++    for path in (folder / "layouts").glob("*.json"):
++        for row in json.loads(path.read_text()):
++            for i in row["items"]:
++                layouts[(row["z"], round(i[0], 3), i[1], i[2], i[4])] = i[5]
++    print("| picture | distance m | barrel m | COUNT px | SPD/ATK px | WEAPON (UP) px | smallest | mm | contrast |")
++    print("|" + " --- |" * 9)
++    for name in sys.argv[2:]:
++        picture = np.asarray(Image.open(folder / f"{name}.png").convert("RGB"))
++        items = json.loads((folder / f"{name}.json").read_text())["items"]
++        heights = sorted({i["py"] for i in items})
++        rows = {}
++        for i in items:
++            rows.setdefault(i["z"], []).append(i)
++        for z, row in rows.items():
++            below = [y for y in heights if y > row[0]["py"] + 1]
++            got = {"COUNT": [], "BOOST": [], "WEAPON": []}
++            shades = []
++            for i in row:
++                kind = KINDS[int(i["reward"])]
++                if kind == "NONE":
++                    continue
++                key = (i["z"], round(i["x"], 3), i["w"], i["hp"], i["reward"])
++                where = (picture, i, layouts[key], below[0] if below else None)
++                if name[0] in "at" and not name.startswith("tight"):
++                    found = on_label(*where, 1.0 if name[0] == "a" else 1.1)
++                else:
++                    found = on_plate(*where)
++                if found:
++                    got["BOOST" if kind in ("SPD", "ATK") else kind].append(found[0])
++                    shades.append(found[1])
++            head = f"| {name} | {-z:g} | {row[0]['w']:g} |"
++            if not shades:
++                print(head + " no amount shown | | | | | |")
++                continue
++            cells = [f"{min(v):.0f}" if v else "—" for v in got.values()]
++            least = min(min(v) for v in got.values() if v)
++            print(head + " " + " | ".join(cells) + f" | {least:.0f} | {least * MM:.2f} | {min(shades):.1f} |".replace("nan", "—"))
++
++
++main()
+diff --git a/tools/crates/play_plates.gd b/tools/crates/play_plates.gd
+new file mode 100644
+index 0000000..c9c7d60
+--- /dev/null
++++ b/tools/crates/play_plates.gd
+@@ -0,0 +1,8 @@
++extends "res://tools/capture/capture_game.gd"
++## The bot's real run (capture_game.gd, same arguments) with the barrels in layout B; its final
++## hash must equal the run without.
++
++
++func _initialize() -> void:
++	CrateView.style = CrateView.Style.PLATES
++	super()
+diff --git a/tools/crates/play_plates.gd.uid b/tools/crates/play_plates.gd.uid
+new file mode 100644
+index 0000000..e972b12
+--- /dev/null
++++ b/tools/crates/play_plates.gd.uid
+@@ -0,0 +1 @@
++uid://28egcy8ye6lm
+diff --git a/tools/crates/preview.py b/tools/crates/preview.py
+new file mode 100644
+index 0000000..6af8777
+--- /dev/null
++++ b/tools/crates/preview.py
+@@ -0,0 +1,93 @@
++"""Makes the barrel layouts and renders them with crate_preview.gd (Xvfb, software renderer).
++
++    python tools/crates/preview.py OUT_DIR name:layout:WxH:n:tier:style[:key=value,...] ...
++"""
++
++import json
++import os
++import subprocess
++import sys
++from concurrent.futures import ThreadPoolExecutor
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++GODOT = os.environ.get("GODOT", str(Path.home() / ".cache/battle-evolution/godot/4.8-stable/godot"))
++COUNT, SPD, ATK, GUN, NONE = range(5)
++PLAIN, REWARD, WALL, DANGER = range(4)
++WIDTH = {3: 2.75, 4: 2.0, 5: 1.55}
++
++
++def full_row(z, cells):
++    """An even row across the lane as the random mode places it. cells: (hp, max, reward, amount
++    [, role, explosive])."""
++    n = len(cells)
++    return {"z": z, "items": [
++        [-4.5 + 9 / n * (k + 0.5), WIDTH[n], *c, *([PLAIN, 0] if len(c) < 5 else c[4:])]
++        for k, c in enumerate(cells)]}
++
++
++def placed(z, cells, width=1.7):
++    """Barrels of a fixed level: (x, hp, max, reward, amount, role)."""
++    return {"z": z, "items": [[x, width, *rest, 0] for x, *rest in cells]}
++
++
++def layouts():
++    three = [(5, 14, COUNT, 3), (347, 420, GUN, 0), (26000, 40000, COUNT, 80)]
++    four = [(62, 70, SPD, 0.5), (999, 1100, COUNT, 12), (1200, 1200, NONE, 0), (18, 18, ATK, 0.5)]
++    five = [(70000, 70000, GUN, 0), (47, 60, COUNT, 5), (9999, 12000, SPD, 0.5),
++            (150, 150, NONE, 0, PLAIN, 1), (833, 833, COUNT, 11)]
++    out = {}
++    for name, order in {"mix": (three, four, five, three, five), "five": (five,) * 5,
++                        "four": (four,) * 5, "three": (three,) * 5}.items():
++        out[name] = [full_row(z, cells) for z, cells in zip((-10, -18, -30, -40, -57), order)]
++    # The store's 32 barrels, and an empty road, for counting draw calls.
++    out["none"] = []
++    out["full"] = [full_row(-8 - 5 * k, five if k < 6 else five[:2] + five[3:4]) for k in range(7)]
++    out["full"][6]["items"] = out["full"][6]["items"][:2]
++    # The closest two barrel rows the random mode ever makes stand 3.5 m apart.
++    out["tight"] = [full_row(-10 - 3.5 * k, (three, five, four)[k % 3]) for k in range(8)]
++    out["roles"] = [
++        placed(-9, [(-3, 38, 60, COUNT, 5, REWARD), (0, 900, 1200, NONE, 0, WALL),
++                    (3, 120, 120, NONE, 0, DANGER)]),
++        placed(-18, [(-3, 1200, 1500, GUN, 0, REWARD), (0, 260, 260, SPD, 0.5, REWARD),
++                     (3, 12000, 12000, NONE, 0, WALL)]),
++        placed(-30, [(-3, 400, 400, NONE, 0, DANGER), (0, 640, 640, ATK, 0.5, REWARD),
++                     (3, 2500, 2500, COUNT, 40, REWARD)]),
++        placed(-40, [(-3, 26000, 26000, GUN, 0, REWARD), (0, 70000, 70000, NONE, 0, WALL),
++                     (3, 70000, 70000, NONE, 0, WALL)]),
++        placed(-50, [(-3, 5000, 5000, COUNT, 60, REWARD), (0, 800, 800, NONE, 0, DANGER),
++                     (3, 9900, 9900, SPD, 0.5, REWARD)]),
++        placed(-59, [(-3, 70000, 70000, COUNT, 99, REWARD), (3, 70000, 70000, GUN, 0, REWARD)]),
++    ]
++    return out
++
++
++def shoot(out, spec):
++    name, layout, size, n, tier, style, *more = spec.split(":")
++    folder = out / "layouts"
++    folder.mkdir(parents=True, exist_ok=True)
++    path = folder / f"{layout}.json"
++    path.write_text(json.dumps(layouts()[layout]))
++    words = [f"out={out / name}.png", f"layout={path}", f"n={n}", f"tier={tier}", f"style={style}"]
++    words += more[0].split(",") if more else []
++    command = ["timeout", "300", "xvfb-run", "-a", "-s", "-screen 0 1200x2500x24", GODOT, "--path",
++               str(ROOT), "--audio-driver", "Dummy", "--rendering-driver", "opengl3", "--fixed-fps", "60",
++               "--resolution", size, "--script", "res://tools/crates/crate_preview.gd", "--", *words]
++    done = subprocess.run(command, capture_output=True, text=True, check=False,
++                          env=dict(os.environ, LP_NUM_THREADS="1"))
++    text = done.stdout + done.stderr
++    bad = [x for x in text.splitlines() if "ERROR" in x]
++    facts = next((x[7:] for x in text.splitlines() if x.startswith("CRATES ")), None)
++    if facts:
++        (out / f"{name}.json").write_text(facts)
++        f = json.loads(facts)
++        print(name, "n", f["n"], "bullets", f["bullets"], "draws", f["draw_calls"], f["framing"], flush=True)
++    if bad or not facts:
++        print(name, "FAILED", "\n".join(bad[:8]) or text[-800:], flush=True)
++
++
++if __name__ == "__main__":
++    target = Path(sys.argv[1]).resolve()
++    target.mkdir(parents=True, exist_ok=True)
++    with ThreadPoolExecutor(int(os.environ.get("JOBS", "2"))) as pool:
++        list(pool.map(lambda s: shoot(target, s), sys.argv[2:]))

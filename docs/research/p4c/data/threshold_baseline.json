@@ -1,0 +1,838 @@
+{
+"n1|正確攻略＋三種擾動|已知攻略": {
+"runs": 50,
+"effective": 50,
+"won": 35,
+"effective_won": 35
+},
+"n1|正確攻略＋三種擾動|公平 bot E+": {
+"runs": 20,
+"effective": 20,
+"won": 0,
+"effective_won": 0
+},
+"n1|正確攻略＋三種擾動|公平 bot G+": {
+"runs": 20,
+"effective": 20,
+"won": 16,
+"effective_won": 16
+},
+"n1|正確攻略＋三種擾動|公平 bot I": {
+"runs": 20,
+"effective": 20,
+"won": 17,
+"effective_won": 17
+},
+"n1|少一個非關鍵獎勵|已知攻略": {
+"runs": 10,
+"effective": 10,
+"won": 10,
+"effective_won": 10
+},
+"n1|少一個非關鍵獎勵|公平 bot G+": {
+"runs": 10,
+"effective": 10,
+"won": 10,
+"effective_won": 10
+},
+"n1|開局兩排各只取得一個|重新搜尋的路線（有沒有解）": {
+"runs": 9,
+"effective": 9,
+"won": 3,
+"effective_won": 3
+},
+"n1|開局兩排各只取得一個|已知攻略": {
+"runs": 36,
+"effective": 15,
+"won": 1,
+"effective_won": 1
+},
+"n1|開局兩排各只取得一個|公平 bot E+": {
+"runs": 36,
+"effective": 36,
+"won": 2,
+"effective_won": 2
+},
+"n1|開局兩排各只取得一個|公平 bot G+": {
+"runs": 36,
+"effective": 32,
+"won": 2,
+"effective_won": 2
+},
+"n1|開局兩排各只取得一個|公平 bot I": {
+"runs": 36,
+"effective": 32,
+"won": 1,
+"effective_won": 1
+},
+"n1|開局兩排各只取得一個|一般玩家模型": {
+"runs": 45,
+"effective": 35,
+"won": 2,
+"effective_won": 2
+},
+"n1|只取得開局關鍵獎勵|重新搜尋的路線（有沒有解）": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1
+},
+"n1|只取得開局關鍵獎勵|已知攻略": {
+"runs": 11,
+"effective": 11,
+"won": 2,
+"effective_won": 2
+},
+"n1|只取得開局關鍵獎勵|公平 bot E+": {
+"runs": 11,
+"effective": 11,
+"won": 9,
+"effective_won": 9
+},
+"n1|只取得開局關鍵獎勵|公平 bot G+": {
+"runs": 11,
+"effective": 11,
+"won": 8,
+"effective_won": 8
+},
+"n1|只取得開局關鍵獎勵|公平 bot I": {
+"runs": 11,
+"effective": 11,
+"won": 8,
+"effective_won": 8
+},
+"n1|只取得開局關鍵獎勵|一般玩家模型": {
+"runs": 20,
+"effective": 19,
+"won": 6,
+"effective_won": 6
+},
+"n1|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 83,
+"effective_won": 83
+},
+"n2|正確攻略＋三種擾動|已知攻略": {
+"runs": 50,
+"effective": 50,
+"won": 50,
+"effective_won": 50
+},
+"n2|正確攻略＋三種擾動|公平 bot E+": {
+"runs": 20,
+"effective": 20,
+"won": 20,
+"effective_won": 20
+},
+"n2|正確攻略＋三種擾動|公平 bot G+": {
+"runs": 20,
+"effective": 20,
+"won": 13,
+"effective_won": 13
+},
+"n2|正確攻略＋三種擾動|公平 bot I": {
+"runs": 20,
+"effective": 20,
+"won": 9,
+"effective_won": 9
+},
+"n2|少一個非關鍵獎勵|已知攻略": {
+"runs": 12,
+"effective": 12,
+"won": 11,
+"effective_won": 11
+},
+"n2|少一個非關鍵獎勵|公平 bot G+": {
+"runs": 12,
+"effective": 12,
+"won": 12,
+"effective_won": 12
+},
+"n2|開局兩排各只取得一個|重新搜尋的路線（有沒有解）": {
+"runs": 9,
+"effective": 9,
+"won": 1,
+"effective_won": 1
+},
+"n2|開局兩排各只取得一個|已知攻略": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n2|開局兩排各只取得一個|公平 bot E+": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n2|開局兩排各只取得一個|公平 bot G+": {
+"runs": 36,
+"effective": 36,
+"won": 3,
+"effective_won": 3
+},
+"n2|開局兩排各只取得一個|公平 bot I": {
+"runs": 36,
+"effective": 36,
+"won": 3,
+"effective_won": 3
+},
+"n2|開局兩排各只取得一個|一般玩家模型": {
+"runs": 45,
+"effective": 44,
+"won": 1,
+"effective_won": 1
+},
+"n2|只取得開局關鍵獎勵|重新搜尋的路線（有沒有解）": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1
+},
+"n2|只取得開局關鍵獎勵|已知攻略": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n2|只取得開局關鍵獎勵|公平 bot E+": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n2|只取得開局關鍵獎勵|公平 bot G+": {
+"runs": 11,
+"effective": 11,
+"won": 10,
+"effective_won": 10
+},
+"n2|只取得開局關鍵獎勵|公平 bot I": {
+"runs": 11,
+"effective": 11,
+"won": 6,
+"effective_won": 6
+},
+"n2|只取得開局關鍵獎勵|一般玩家模型": {
+"runs": 20,
+"effective": 15,
+"won": 2,
+"effective_won": 2
+},
+"n2|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 62,
+"effective_won": 62
+},
+"n3|正確攻略＋三種擾動|已知攻略": {
+"runs": 50,
+"effective": 50,
+"won": 50,
+"effective_won": 50
+},
+"n3|正確攻略＋三種擾動|公平 bot E+": {
+"runs": 20,
+"effective": 20,
+"won": 18,
+"effective_won": 18
+},
+"n3|正確攻略＋三種擾動|公平 bot G+": {
+"runs": 20,
+"effective": 20,
+"won": 18,
+"effective_won": 18
+},
+"n3|正確攻略＋三種擾動|公平 bot I": {
+"runs": 20,
+"effective": 20,
+"won": 5,
+"effective_won": 5
+},
+"n3|少一個非關鍵獎勵|已知攻略": {
+"runs": 12,
+"effective": 12,
+"won": 12,
+"effective_won": 12
+},
+"n3|少一個非關鍵獎勵|公平 bot G+": {
+"runs": 12,
+"effective": 12,
+"won": 12,
+"effective_won": 12
+},
+"n3|開局兩排各只取得一個|重新搜尋的路線（有沒有解）": {
+"runs": 9,
+"effective": 9,
+"won": 1,
+"effective_won": 1
+},
+"n3|開局兩排各只取得一個|已知攻略": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n3|開局兩排各只取得一個|公平 bot E+": {
+"runs": 36,
+"effective": 36,
+"won": 2,
+"effective_won": 2
+},
+"n3|開局兩排各只取得一個|公平 bot G+": {
+"runs": 36,
+"effective": 36,
+"won": 2,
+"effective_won": 2
+},
+"n3|開局兩排各只取得一個|公平 bot I": {
+"runs": 36,
+"effective": 35,
+"won": 0,
+"effective_won": 0
+},
+"n3|開局兩排各只取得一個|一般玩家模型": {
+"runs": 45,
+"effective": 37,
+"won": 0,
+"effective_won": 0
+},
+"n3|只取得開局關鍵獎勵|重新搜尋的路線（有沒有解）": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1
+},
+"n3|只取得開局關鍵獎勵|已知攻略": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n3|只取得開局關鍵獎勵|公平 bot E+": {
+"runs": 11,
+"effective": 11,
+"won": 2,
+"effective_won": 2
+},
+"n3|只取得開局關鍵獎勵|公平 bot G+": {
+"runs": 11,
+"effective": 11,
+"won": 2,
+"effective_won": 2
+},
+"n3|只取得開局關鍵獎勵|公平 bot I": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n3|只取得開局關鍵獎勵|一般玩家模型": {
+"runs": 20,
+"effective": 13,
+"won": 0,
+"effective_won": 0
+},
+"n3|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 83,
+"won": 54,
+"effective_won": 41
+},
+"n4|正確攻略＋三種擾動|已知攻略": {
+"runs": 50,
+"effective": 50,
+"won": 49,
+"effective_won": 49
+},
+"n4|正確攻略＋三種擾動|公平 bot E+": {
+"runs": 20,
+"effective": 20,
+"won": 13,
+"effective_won": 13
+},
+"n4|正確攻略＋三種擾動|公平 bot G+": {
+"runs": 20,
+"effective": 20,
+"won": 19,
+"effective_won": 19
+},
+"n4|正確攻略＋三種擾動|公平 bot I": {
+"runs": 20,
+"effective": 20,
+"won": 20,
+"effective_won": 20
+},
+"n4|少一個非關鍵獎勵|已知攻略": {
+"runs": 10,
+"effective": 9,
+"won": 8,
+"effective_won": 7
+},
+"n4|少一個非關鍵獎勵|公平 bot G+": {
+"runs": 10,
+"effective": 10,
+"won": 8,
+"effective_won": 8
+},
+"n4|開局兩排各只取得一個|重新搜尋的路線（有沒有解）": {
+"runs": 9,
+"effective": 9,
+"won": 0,
+"effective_won": 0
+},
+"n4|開局兩排各只取得一個|已知攻略": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n4|開局兩排各只取得一個|公平 bot E+": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n4|開局兩排各只取得一個|公平 bot G+": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n4|開局兩排各只取得一個|公平 bot I": {
+"runs": 36,
+"effective": 36,
+"won": 0,
+"effective_won": 0
+},
+"n4|開局兩排各只取得一個|一般玩家模型": {
+"runs": 45,
+"effective": 37,
+"won": 0,
+"effective_won": 0
+},
+"n4|只取得開局關鍵獎勵|重新搜尋的路線（有沒有解）": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0
+},
+"n4|只取得開局關鍵獎勵|已知攻略": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n4|只取得開局關鍵獎勵|公平 bot E+": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n4|只取得開局關鍵獎勵|公平 bot G+": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n4|只取得開局關鍵獎勵|公平 bot I": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n4|只取得開局關鍵獎勵|一般玩家模型": {
+"runs": 20,
+"effective": 15,
+"won": 0,
+"effective_won": 0
+},
+"n4|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 96,
+"won": 34,
+"effective_won": 33
+},
+"n5|正確攻略＋三種擾動|已知攻略": {
+"runs": 50,
+"effective": 50,
+"won": 50,
+"effective_won": 50
+},
+"n5|正確攻略＋三種擾動|公平 bot E+": {
+"runs": 20,
+"effective": 20,
+"won": 18,
+"effective_won": 18
+},
+"n5|正確攻略＋三種擾動|公平 bot G+": {
+"runs": 20,
+"effective": 20,
+"won": 19,
+"effective_won": 19
+},
+"n5|正確攻略＋三種擾動|公平 bot I": {
+"runs": 20,
+"effective": 20,
+"won": 20,
+"effective_won": 20
+},
+"n5|少一個非關鍵獎勵|已知攻略": {
+"runs": 10,
+"effective": 10,
+"won": 9,
+"effective_won": 9
+},
+"n5|少一個非關鍵獎勵|公平 bot G+": {
+"runs": 10,
+"effective": 10,
+"won": 8,
+"effective_won": 8
+},
+"n5|開局兩排各只取得一個|重新搜尋的路線（有沒有解）": {
+"runs": 6,
+"effective": 6,
+"won": 1,
+"effective_won": 1
+},
+"n5|開局兩排各只取得一個|已知攻略": {
+"runs": 24,
+"effective": 24,
+"won": 0,
+"effective_won": 0
+},
+"n5|開局兩排各只取得一個|公平 bot E+": {
+"runs": 24,
+"effective": 24,
+"won": 0,
+"effective_won": 0
+},
+"n5|開局兩排各只取得一個|公平 bot G+": {
+"runs": 24,
+"effective": 24,
+"won": 0,
+"effective_won": 0
+},
+"n5|開局兩排各只取得一個|公平 bot I": {
+"runs": 24,
+"effective": 24,
+"won": 4,
+"effective_won": 4
+},
+"n5|開局兩排各只取得一個|一般玩家模型": {
+"runs": 30,
+"effective": 26,
+"won": 0,
+"effective_won": 0
+},
+"n5|只取得開局關鍵獎勵|重新搜尋的路線（有沒有解）": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1
+},
+"n5|只取得開局關鍵獎勵|已知攻略": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n5|只取得開局關鍵獎勵|公平 bot E+": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n5|只取得開局關鍵獎勵|公平 bot G+": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n5|只取得開局關鍵獎勵|公平 bot I": {
+"runs": 11,
+"effective": 11,
+"won": 0,
+"effective_won": 0
+},
+"n5|只取得開局關鍵獎勵|一般玩家模型": {
+"runs": 20,
+"effective": 10,
+"won": 0,
+"effective_won": 0
+},
+"n5|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 73,
+"won": 11,
+"effective_won": 11
+},
+"n4 改為清光敵人|搜尋|手速 100%": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"why": [
+"leak 62m"
+]
+},
+"n4 改為清光敵人|搜尋|手速 75%": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"why": [
+"leak 62m"
+]
+},
+"n4 改為清光敵人|正常遊玩|公平 bot E+": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"why": [
+"leak 60m"
+]
+},
+"n4 改為清光敵人|正常遊玩|公平 bot G+": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"why": [
+"leak 62m"
+]
+},
+"n4 改為清光敵人|正常遊玩|公平 bot I": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"why": [
+"leak 62m"
+]
+},
+"n4 改為清光敵人|正常遊玩|一般玩家模型": {
+"runs": 20,
+"effective": 18,
+"won": 0,
+"effective_won": 0,
+"why": [
+"leak 60m",
+"leak 60m",
+"leak 60m"
+]
+},
+"n2 障礙上限 5%|正常遊玩|公平 bot E+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+114
+]
+},
+"n2 障礙上限 5%|正常遊玩|公平 bot G+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+113
+]
+},
+"n2 障礙上限 5%|正常遊玩|公平 bot I": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"end": [
+35
+]
+},
+"n2 障礙上限 5%|正常遊玩|公平 bot D+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+92
+]
+},
+"n2 障礙上限 5%|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 66,
+"effective_won": 66
+},
+"n2 障礙上限 8%|正常遊玩|公平 bot E+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+106
+]
+},
+"n2 障礙上限 8%|正常遊玩|公平 bot G+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+116
+]
+},
+"n2 障礙上限 8%|正常遊玩|公平 bot I": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"end": [
+16
+]
+},
+"n2 障礙上限 8%|正常遊玩|公平 bot D+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+96
+]
+},
+"n2 障礙上限 8%|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 65,
+"effective_won": 65
+},
+"n2 障礙上限 10%|正常遊玩|公平 bot E+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+113
+]
+},
+"n2 障礙上限 10%|正常遊玩|公平 bot G+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+113
+]
+},
+"n2 障礙上限 10%|正常遊玩|公平 bot I": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"end": [
+23
+]
+},
+"n2 障礙上限 10%|正常遊玩|公平 bot D+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+86
+]
+},
+"n2 障礙上限 10%|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 65,
+"effective_won": 65
+},
+"n2 障礙上限 12%|正常遊玩|公平 bot E+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+108
+]
+},
+"n2 障礙上限 12%|正常遊玩|公平 bot G+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+107
+]
+},
+"n2 障礙上限 12%|正常遊玩|公平 bot I": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"end": [
+5
+]
+},
+"n2 障礙上限 12%|正常遊玩|公平 bot D+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+64
+]
+},
+"n2 障礙上限 12%|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 64,
+"effective_won": 64
+},
+"n2 障礙上限 15%|正常遊玩|公平 bot E+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+104
+]
+},
+"n2 障礙上限 15%|正常遊玩|公平 bot G+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+103
+]
+},
+"n2 障礙上限 15%|正常遊玩|公平 bot I": {
+"runs": 1,
+"effective": 1,
+"won": 0,
+"effective_won": 0,
+"end": [
+4
+]
+},
+"n2 障礙上限 15%|正常遊玩|公平 bot D+": {
+"runs": 1,
+"effective": 1,
+"won": 1,
+"effective_won": 1,
+"end": [
+78
+]
+},
+"n2 障礙上限 15%|正常遊玩|一般玩家模型": {
+"runs": 100,
+"effective": 100,
+"won": 62,
+"effective_won": 62
+}
+}

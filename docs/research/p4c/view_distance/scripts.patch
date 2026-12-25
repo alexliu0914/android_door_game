@@ -1,0 +1,2871 @@
+diff -ruN a/camp60/lab/levels/full32.json b/camp60/lab/levels/full32.json
+--- a/camp60/lab/levels/full32.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/levels/full32.json	2026-12-24 15:07:12.028121121 +0000
+@@ -0,0 +1 @@
++{"id": "full32", "name": "full32", "length": 100, "goal": {"type": "reach"}, "rows": [{"at": 12.0, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 15.0, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 19.5, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 22.5, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 27.0, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 30.0, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 34.5, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 37.5, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 42.0, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 45.0, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 49.5, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 52.5, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 57.0, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 60.0, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}, {"at": 64.5, "barrels": [{"x": -3.375, "w": 1.9, "hp": 1000000.0, "reward": "count", "amount": 5}, {"x": -1.125, "w": 1.9, "hp": 1000000.0, "reward": "weapon", "amount": 5}, {"x": 1.125, "w": 1.9, "hp": 1000000.0, "reward": "spd", "amount": 5}, {"x": 3.375, "w": 1.9, "hp": 1000000.0, "reward": "none", "amount": 5}]}, {"at": 67.5, "gates": [{"from": -4.5, "to": 0, "effect": "count", "start": -5, "top": 20, "steps": 26, "damage": 1000000.0}, {"from": 0, "to": 4.5, "effect": "count", "start": 3}]}]}
+\ No newline at end of file
+diff -ruN a/camp60/lab/levels/full32.replay.json b/camp60/lab/levels/full32.replay.json
+--- a/camp60/lab/levels/full32.replay.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/levels/full32.replay.json	2026-12-24 15:07:12.028134341 +0000
+@@ -0,0 +1 @@
++{"lateral": []}
+\ No newline at end of file
+diff -ruN a/camp60/lab/over/barrels12x6.json b/camp60/lab/over/barrels12x6.json
+--- a/camp60/lab/over/barrels12x6.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/over/barrels12x6.json	2026-12-24 15:07:12.027007719 +0000
+@@ -0,0 +1,514 @@
++{
++ "id": "barrels12x6",
++ "name": "barrels12x6",
++ "length": 170,
++ "goal": {
++  "type": "reach"
++ },
++ "rows": [
++  {
++   "at": 70,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 75,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 80,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 85,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 90,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 95,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 100,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 105,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 110,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 115,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 120,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 125,
++   "barrels": [
++    {
++     "x": -3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.25,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.75,
++     "w": 1.25,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 100,
++   "enemies": {
++    "n": 10,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 2,
++    "hp": 100
++   }
++  }
++ ]
++}
+\ No newline at end of file
+diff -ruN a/camp60/lab/over/enemies800.json b/camp60/lab/over/enemies800.json
+--- a/camp60/lab/over/enemies800.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/over/enemies800.json	2026-12-24 15:07:12.027024588 +0000
+@@ -0,0 +1,58 @@
++{
++ "id": "enemies800",
++ "name": "enemies800",
++ "length": 140,
++ "goal": {
++  "type": "reach"
++ },
++ "rows": [
++  {
++   "at": 80,
++   "enemies": {
++    "n": 200,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 6,
++    "hp": 100
++   }
++  },
++  {
++   "at": 83,
++   "enemies": {
++    "n": 200,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 6,
++    "hp": 100
++   }
++  },
++  {
++   "at": 86,
++   "enemies": {
++    "n": 200,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 6,
++    "hp": 100
++   }
++  },
++  {
++   "at": 89,
++   "enemies": {
++    "n": 200,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 6,
++    "hp": 100
++   }
++  }
++ ]
++}
+\ No newline at end of file
+diff -ruN a/camp60/lab/over/gates10x3.json b/camp60/lab/over/gates10x3.json
+--- a/camp60/lab/over/gates10x3.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/over/gates10x3.json	2026-12-24 15:07:12.027033612 +0000
+@@ -0,0 +1,424 @@
++{
++ "id": "gates10x3",
++ "name": "gates10x3",
++ "length": 150,
++ "goal": {
++  "type": "reach"
++ },
++ "rows": [
++  {
++   "at": 70,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 74,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 78,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 82,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 86,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 90,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 94,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 98,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 102,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 106,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 110,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 114,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 118,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 122,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 126,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 130,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 134,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  },
++  {
++   "at": 138,
++   "gates": [
++    {
++     "from": -4.5,
++     "to": -1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": -1.5,
++     "to": 1.5,
++     "effect": "count",
++     "start": 1
++    },
++    {
++     "from": 1.5,
++     "to": 4.5,
++     "effect": "count",
++     "start": 1
++    }
++   ]
++  }
++ ]
++}
+\ No newline at end of file
+diff -ruN a/camp60/lab/over/row33.json b/camp60/lab/over/row33.json
+--- a/camp60/lab/over/row33.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/over/row33.json	2026-12-24 15:07:12.027044282 +0000
+@@ -0,0 +1,225 @@
++{
++ "id": "row33",
++ "name": "row33",
++ "length": 120,
++ "goal": {
++  "type": "clear"
++ },
++ "rows": [
++  {
++   "at": 70,
++   "barrels": [
++    {
++     "x": -4.363636363636363,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -4.090909090909091,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -3.8181818181818183,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -3.5454545454545454,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -3.272727272727273,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -3.0,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.7272727272727275,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.4545454545454546,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -2.181818181818182,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -1.9090909090909092,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -1.6363636363636367,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -1.3636363636363638,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -1.0909090909090913,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.8181818181818183,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.5454545454545459,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": -0.2727272727272734,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.0,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.2727272727272725,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.545454545454545,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 0.8181818181818175,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 1.0909090909090908,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 1.3636363636363633,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 1.6363636363636358,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 1.9090909090909083,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.1818181818181817,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.454545454545454,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.7272727272727266,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 2.999999999999999,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.2727272727272725,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.545454545454545,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 3.8181818181818183,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 4.09090909090909,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    },
++    {
++     "x": 4.363636363636363,
++     "w": 0.022727272727272707,
++     "hp": 1000000.0,
++     "reward": "none"
++    }
++   ]
++  },
++  {
++   "at": 80,
++   "enemies": {
++    "n": 5,
++    "x": [
++     -4,
++     4
++    ],
++    "depth": 2,
++    "hp": 1
++   }
++  }
++ ]
++}
+\ No newline at end of file
+diff -ruN a/camp60/lab/over/spikes12.json b/camp60/lab/over/spikes12.json
+--- a/camp60/lab/over/spikes12.json	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/lab/over/spikes12.json	2026-12-24 15:07:12.027054945 +0000
+@@ -0,0 +1,118 @@
++{
++ "id": "spikes12",
++ "name": "spikes12",
++ "length": 140,
++ "goal": {
++  "type": "reach"
++ },
++ "rows": [
++  {
++   "at": 70,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 74,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 78,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 82,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 86,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 90,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 94,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 98,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 102,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 106,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 110,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  },
++  {
++   "at": 114,
++   "spikes": {
++    "x": [
++     -4.4,
++     -3.4
++    ]
++   }
++  }
++ ]
++}
+\ No newline at end of file
+diff -ruN a/camp60/src/lab/busy_cli.gd b/camp60/src/lab/busy_cli.gd
+--- a/camp60/src/lab/busy_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/src/lab/busy_cli.gd	2026-12-24 15:07:12.023574603 +0000
+@@ -0,0 +1,67 @@
++extends SceneTree
++## Draw calls of the same moment with and without the short-lived effects (sparks, flashes, shards,
++## rings, damage numbers). The real battle scene, 300 soldiers sweeping, effects kept up to date
++## every step. -- out=file.csv
++
++var _out := ""
++
++
++func _initialize() -> void:
++	for arg in OS.get_cmdline_user_args():
++		_out = arg.trim_prefix("out=")
++	Lab.load_variant("")
++	Campaign.force_ahead = 60.0
++	Campaign.load_level("lab/levels/busy22.json")
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var app := (load("res://scenes/battle.tscn") as PackedScene).instantiate() as BattleApp
++	root.add_child(app)
++	await process_frame
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var w := SimWorld.new(RunConfig.new(1), app._registry)
++	app._world = w
++	app._view.bind(w)
++	app._hud.bind(w, app._perf)
++	app.get_node("DebugOverlay").visible = false
++	app.set_process(false)
++	RenderingServer.render_loop_enabled = false
++	var view: BattleView = app._view
++	var out := FileAccess.open(_out, FileAccess.WRITE)
++	out.store_line("distance,barrels,gates,enemies,soldiers,draw_calls_with_effects,draw_calls_without_effects,damage_numbers,effect_pools_drawing")
++	var input := SimInput.new()
++	input.invincible = true
++	input.army_field = 300
++	var events := SimEventBuffer.new()
++	while w.phase == SimWorld.Phase.RUNNING:
++		input.lateral = 0.06 * sin(w.step_index * 0.025)
++		w.step(input)
++		events = w.drain_events(events)
++		view.render(1.0, events)
++		view.consume_events(events, SimWorld.DT)
++		if w.step_index % 30 != 0:
++			continue
++		app._hud.refresh()
++		# Label3D builds its text at the end of a frame: without this pause no label is ever drawn.
++		await process_frame
++		var calls := []
++		for on: bool in [true, false]:
++			view._vfx.visible = on
++			view._numbers.visible = on
++			RenderingServer.force_draw(false)
++			RenderingServer.force_draw(false)
++			calls.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
++		view._vfx.visible = true
++		view._numbers.visible = true
++		var labels := 0
++		for l: Label3D in view._numbers._labels:
++			labels += int(l.visible)
++		var pools := 0
++		for p: PopPool in view._vfx._all_pools():
++			pools += int(p.live_count() > 0)
++		out.store_line("%.1f,%d,%d,%d,%d,%d,%d,%d,%d" % [w.scroll_distance, w.crates.count, w.gate_count, w.enemy_count, w.soldier_total, calls[0], calls[1], labels, pools])
++		out.flush()
++	out.close()
++	quit()
+diff -ruN a/camp60/src/lab/camp_occ_cli.gd b/camp60/src/lab/camp_occ_cli.gd
+--- a/camp60/src/lab/camp_occ_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/src/lab/camp_occ_cli.gd	2026-12-24 15:07:12.023587600 +0000
+@@ -0,0 +1,74 @@
++extends SceneTree
++## Lane objects alive in the hand-made levels when rows appear at --ahead=40|50|60.
++## --levels=a.json,b.json --play=replay|<bot> --out=f.csv. One JSON summary per run on stdout.
++
++
++func _initialize() -> void:
++	var o := {"levels": "", "play": "replay", "ahead": "40", "out": "", "fall": "0"}
++	for arg in OS.get_cmdline_user_args():
++		var p := arg.trim_prefix("--").split("=", true, 1)
++		o[p[0]] = p[1]
++	Lab.load_variant("")
++	var registry := DataRegistry.load_dir()
++	var out: FileAccess = null
++	if o["out"] != "":
++		out = FileAccess.open(o["out"], FileAccess.WRITE)
++		out.store_line("level,play,ahead,step,distance,barrels,gates,spikes,enemies,projectiles,barrels_behind,enemies_behind,soldiers")
++	for a: String in (o["ahead"] as String).split(","):
++		for path: String in (o["levels"] as String).split(","):
++			for play: String in (o["play"] as String).split(","):
++				_run(registry, path, play, float(a), out)
++	quit()
++
++
++func _run(registry: DataRegistry, path: String, play: String, ahead: float, out: FileAccess) -> void:
++	Campaign.force_ahead = ahead
++	Campaign.load_level(path)
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var w := SimWorld.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), registry)
++	var inputs: Array = []
++	var bot: Bot = null
++	if play == "replay":
++		inputs = JSON.parse_string(FileAccess.get_file_as_string(path.replace(".json", ".replay.json")))["lateral"]
++	elif play != "none":
++		bot = BotRunner.make_bot(play, registry, 1)
++	var input := SimInput.new()
++	# "none": 300 soldiers that neither hurt anything nor die, so every object stays until it leaves
++	# the lane and every enemy that meets the army stays with it: the upper bound.
++	input.invincible = play == "none"
++	var ev := SimEventBuffer.new()
++	var s: SimState = w._state
++	if play == "none":
++		for i in s.unit_damage.size():
++			s.unit_damage[i] = 0.0
++	var peak := {"barrels": 0, "gates": 0, "spikes": 0, "enemies": 0, "projectiles": 0, "barrels_behind": 0, "enemies_behind": 0}
++	# A level whose goal cannot be met (a row that never fits) would run for ever: stop 60 m past the end.
++	var last := float(Campaign.level["length"]) + 60.0
++	while w.step_index < 9000 and w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS] and w.scroll_distance < last:
++		if play == "none":
++			input.army_field = 300
++			if w.phase == SimWorld.Phase.BOSS:
++				break
++		if bot != null:
++			bot.decide(w, input)
++			var cap := Bot.MAX_SPEED * SimWorld.DT
++			input.lateral = roundi(clampf(input.lateral, -cap, cap) * 10000.0) / 10000.0
++		elif play == "replay":
++			input.lateral = inputs[w.step_index] / 10000.0 if w.step_index < inputs.size() else 0.0
++		w.step(input)
++		ev = w.drain_events(ev)
++		var behind := 0
++		for i in s.crates.count:
++			behind += int(s.crates.z[i] > 0.0)
++		var past := 0
++		for i in s.enemies.count:
++			past += int(s.enemies.pos_z[i] > 0.0)
++		var now := {"barrels": s.crates.count, "gates": s.gates.count, "spikes": s.hazards.count, "enemies": s.enemies.count, "projectiles": s.projectiles.count, "barrels_behind": behind, "enemies_behind": past}
++		for k: String in now:
++			peak[k] = maxi(peak[k], now[k])
++		if out != null:
++			out.store_line("%s,%s,%d,%d,%.3f,%d,%d,%d,%d,%d,%d,%d,%d" % [Campaign.level["id"], play, ahead, w.step_index, w.scroll_distance, now["barrels"], now["gates"], now["spikes"], now["enemies"], now["projectiles"], behind, past, w.soldier_total])
++	var placed := {"level": Campaign.level["id"], "play": play, "ahead": ahead, "won": w.phase == SimWorld.Phase.WON, "seconds": snappedf(w.step_index * SimWorld.DT, 0.01), "distance": snappedf(w.scroll_distance, 0.1), "army": w.soldier_total, "tier": w.weapon_tier, "rows_placed": Campaign.next, "rows": Campaign.level["rows"].size(), "dropped": Campaign.dropped, "waited_steps": Campaign.waited_steps, "projectile_overflow": w.projectile_overflow, "events_dropped": ev.dropped, "hash": "%x" % w.state_hash()}
++	placed.merge(peak)
++	print("occ: " + JSON.stringify(placed))
+diff -ruN a/camp60/src/lab/campaign.gd b/camp60/src/lab/campaign.gd
+--- a/camp60/src/lab/campaign.gd	2026-12-24 15:07:12.001963806 +0000
++++ b/camp60/src/lab/campaign.gd	2026-12-24 15:07:12.023647045 +0000
+@@ -11,6 +11,14 @@
+ ##          {"at":m,"spikes":{"x":[a,b],"period"?}}]}
+ 
+ const AHEAD := 40.0
++## Metres in front of the squad where this level's rows appear: the level file's "ahead", or what a
++## test sets in force_ahead. battle.json's spawn_z is not used and does not change.
++static var ahead := AHEAD
++static var force_ahead := 0.0
++static var wide_grid := false
++## Counted for the capacity study: what a full store cost.
++static var dropped := {"enemies": 0, "spikes": 0}
++static var waited_steps := 0
+ const REWARDS := {"count": 0, "spd": 1, "atk": 2, "weapon": 3, "none": 4, "bomb": 4}
+ const EFFECTS := {
+ 	"count": GateEffect.Kind.COUNT, "multiply": GateEffect.Kind.MULTIPLY, "divide": GateEffect.Kind.DIVIDE,
+@@ -25,6 +33,7 @@
+ 
+ static func load_level(path: String) -> void:
+ 	level = {} if path == "" else JSON.parse_string(FileAccess.get_file_as_string(path))
++	ahead = force_ahead if force_ahead > 0.0 else float(level.get("ahead", AHEAD))
+ 	if not level.is_empty():
+ 		(level["rows"] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _due(a) < _due(b))
+ 
+@@ -32,12 +41,14 @@
+ ## Distance run when the row must be put on the road.
+ static func _due(row: Dictionary) -> float:
+ 	# Enemies come towards the squad at 3 m/s of their own, so they set out later.
+-	return row["at"] - (AHEAD * 5.0 / 8.0 if row.has("enemies") else AHEAD)
++	return row["at"] - (ahead * 5.0 / 8.0 if row.has("enemies") else ahead)
+ 
+ 
+ static func start(s: SimState) -> void:
+ 	next = 0
+ 	gate_rows.clear()
++	dropped = {"enemies": 0, "spikes": 0}
++	waited_steps = 0
+ 	var from: Dictionary = level.get("start", {})
+ 	if from.has("soldiers"):
+ 		ArmyOps.add_soldiers(s, s.battle.squad_unit, int(from["soldiers"]) - ArmyOps.total_soldiers(s))
+@@ -50,6 +61,7 @@
+ 	var d := s.scroll_distance
+ 	while next < rows.size() and _due(rows[next]) <= d:
+ 		if not _place(s, rows[next], next, d):
++			waited_steps += 1
+ 			break
+ 		next += 1
+ 	if d < float(level["length"]):
+@@ -102,11 +114,13 @@
+ 		for k in n:
+ 			# An even pattern, no draws: the same crowd every time.
+ 			var x := lerpf(e["x"][0], e["x"][1], fposmod(k * 0.618034, 1.0))
+-			s.enemies.add(0, x, -AHEAD - float(e["depth"]) * (k + 0.5) / n, e["hp"])
++			if s.enemies.add(0, x, -ahead - float(e["depth"]) * (k + 0.5) / n, e["hp"]) < 0:
++				dropped["enemies"] += 1
+ 			s.enemies_spawned += 1
+ 	elif row.has("spikes"):
+ 		var p: Dictionary = row["spikes"]
+-		s.hazards.add(p["x"][0], p["x"][1], z, p.get("period", 0.0), 0.0)
++		if s.hazards.add(p["x"][0], p["x"][1], z, p.get("period", 0.0), 0.0) < 0:
++			dropped["spikes"] += 1
+ 	return true
+ 
+ 
+diff -ruN a/camp60/src/lab/level_time_cli.gd b/camp60/src/lab/level_time_cli.gd
+--- a/camp60/src/lab/level_time_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/src/lab/level_time_cli.gd	2026-12-24 15:07:12.023598299 +0000
+@@ -0,0 +1,48 @@
++extends SceneTree
++## Time of one simulation step while the recorded routes play the hand-made levels, rows from 40 or
++## 60 m, turn about. -- rounds=4 out=f.csv levels=c4,c5
++
++
++func _initialize() -> void:
++	var o := {"rounds": "4", "out": "", "levels": "c4,c5"}
++	for arg in OS.get_cmdline_user_args():
++		o[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
++	Lab.load_variant("")
++	var registry := DataRegistry.load_dir()
++	var out := FileAccess.open(o["out"], FileAccess.WRITE)
++	out.store_line("round,level,ahead,steps,median_ms,p95_ms,p99_ms,mean_ms,mean_eaters,mean_enemies,mean_bullets")
++	for r in int(o["rounds"]):
++		for level: String in (o["levels"] as String).split(","):
++			var aheads := [40.0, 60.0] if r % 2 == 0 else [60.0, 40.0]
++			for ahead: float in aheads:
++				out.store_line("%d,%s,%.0f,%s" % [r, level, ahead, _run(registry, level, ahead)])
++				out.flush()
++	quit()
++
++
++func _run(registry: DataRegistry, level: String, ahead: float) -> String:
++	Campaign.force_ahead = ahead
++	Campaign.load_level("lab/levels/%s.json" % level)
++	Lab.start_run()
++	Lab.probe = null
++	var inputs: Array = JSON.parse_string(FileAccess.get_file_as_string("lab/levels/%s.replay.json" % level))["lateral"]
++	var w := SimWorld.new(RunConfig.new(1), registry)
++	var s: SimState = w._state
++	Lab.probe = BarrelProbe.new()
++	var input := SimInput.new()
++	var ev := SimEventBuffer.new()
++	var times := PackedFloat64Array()
++	var sums := [0, 0, 0]
++	while w.phase == SimWorld.Phase.RUNNING:
++		input.lateral = inputs[w.step_index] / 10000.0 if w.step_index < inputs.size() else 0.0
++		var t0 := Time.get_ticks_usec()
++		w.step(input)
++		times.append((Time.get_ticks_usec() - t0) / 1000.0)
++		ev = w.drain_events(ev)
++		sums[0] += s.eater_count
++		sums[1] += s.enemies.count
++		sums[2] += s.projectiles.count
++	var st := TimingStats.summarize(times)
++	var n := times.size()
++	times.sort()
++	return "%d,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f" % [n, st["median"], st["p95"], times[int(n * 0.99)], st["mean"], float(sums[0]) / n, float(sums[1]) / n, float(sums[2]) / n]
+diff -ruN a/camp60/src/lab/overflow_cli.gd b/camp60/src/lab/overflow_cli.gd
+--- a/camp60/src/lab/overflow_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/src/lab/overflow_cli.gd	2026-12-24 15:07:12.023607087 +0000
+@@ -0,0 +1,41 @@
++extends SceneTree
++## What the hand-made level prototype does when a store is full: when and where each row appears.
++
++
++func _initialize() -> void:
++	Lab.load_variant("")
++	var registry := DataRegistry.load_dir()
++	for arg in OS.get_cmdline_user_args():
++		var parts := arg.split("@")
++		Campaign.force_ahead = float(parts[1])
++		Campaign.load_level("lab/over/%s.json" % parts[0])
++		Lab.start_run()
++		Lab.probe = BarrelProbe.new()
++		var w := SimWorld.new(RunConfig.new(1), registry)
++		var s: SimState = w._state
++		for i in s.unit_damage.size():
++			s.unit_damage[i] = 0.0
++		var input := SimInput.new()
++		input.invincible = true
++		input.army_field = 5
++		var ev := SimEventBuffer.new()
++		var seen := []
++		var peak := [0, 0, 0, 0]
++		while w.scroll_distance < 260.0 and w.phase == SimWorld.Phase.RUNNING:
++			var next := Campaign.next
++			var d := w.scroll_distance
++			w.step(input)
++			ev = w.drain_events(ev)
++			for k in range(next, Campaign.next):
++				var row: Dictionary = Campaign.level["rows"][k]
++				if not row.has("enemies"):
++					seen.append("%d:%.1f" % [row["at"], row["at"] - d])
++				else:
++					seen.append("E%d late %.1f m" % [row["at"], d - Campaign._due(row)])
++			var now := [s.crates.count, s.gates.count, s.hazards.count, s.enemies.count]
++			for k in 4:
++				peak[k] = maxi(peak[k], now[k])
++		print("overflow: %s ahead %s | peak barrels/gates/spikes/enemies %s | dropped %s | waited steps %d | rows placed %d/%d | ended %s at %.0f m | row:metres ahead when it appears %s" % [
++			parts[0], parts[1], peak, Campaign.dropped, Campaign.waited_steps, Campaign.next, Campaign.level["rows"].size(),
++			"WON" if w.phase == SimWorld.Phase.WON else "never", w.scroll_distance, " ".join(seen)])
++	quit()
+diff -ruN a/camp60/src/lab/proof_cli.gd b/camp60/src/lab/proof_cli.gd
+--- a/camp60/src/lab/proof_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/src/lab/proof_cli.gd	2026-12-24 15:07:12.023622385 +0000
+@@ -0,0 +1,35 @@
++extends SceneTree
++## Plays hand-made levels with rows from 60 m (wide grid too), then, in the same process, traces
++## random runs step by step for comparison with an untouched copy of the game.
++## -- <trace file> <seeds> <bots>
++
++
++func _initialize() -> void:
++	var a := OS.get_cmdline_user_args()
++	Lab.load_variant("")
++	var registry := DataRegistry.load_dir()
++	for k in range(1, 6):
++		for wide: bool in [false, true]:
++			Campaign.force_ahead = 60.0
++			Campaign.wide_grid = wide
++			Campaign.load_level("lab/levels/c%d.json" % k)
++			Lab.start_run()
++			Lab.probe = BarrelProbe.new()
++			var inputs: Array = JSON.parse_string(FileAccess.get_file_as_string("lab/levels/c%d.replay.json" % k))["lateral"]
++			var w := SimWorld.new(RunConfig.new(1), registry)
++			var input := SimInput.new()
++			var ev := SimEventBuffer.new()
++			while w.step_index < 6000 and w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS]:
++				input.lateral = inputs[w.step_index] / 10000.0 if w.step_index < inputs.size() else 0.0
++				w.step(input)
++				ev = w.drain_events(ev)
++			print("proof: c%d at %.0f m, grid from %.0f, steps %d, hash %x" % [k, Campaign.ahead, w._state.enemy_grid.z_min, w.step_index, w.state_hash()])
++	Campaign.load_level("")
++	var out := FileAccess.open(a[0], FileAccess.WRITE)
++	var tracer: GDScript = load("res://src/debug/trace_cli.gd")
++	for bot: String in a[2].split(","):
++		for s: String in a[1].split(","):
++			var r: Dictionary = tracer.trace(bot, int(s), "level_1", registry, 600.0, out)
++			print("proof: random %s %s steps %d digest %s" % [bot, s, r["steps"], r["digest"]])
++	out.close()
++	quit()
+diff -ruN a/camp60/src/lab/shot_cli.gd b/camp60/src/lab/shot_cli.gd
+--- a/camp60/src/lab/shot_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp60/src/lab/shot_cli.gd	2026-12-24 15:07:12.023630543 +0000
+@@ -0,0 +1,75 @@
++extends SceneTree
++## The real battle scene on a hand-made level, played by its recorded route: a picture at one place
++## and the number of draw calls at many. -- level=c3 ahead=60 shot=93 out=dir calls=10
++## Draw calls are counted by the engine and do not depend on how fast this machine draws.
++
++var _args := {"level": "c3", "ahead": "60", "shot": "0", "out": "", "calls": "0", "army": ""}
++
++
++func _initialize() -> void:
++	for arg in OS.get_cmdline_user_args():
++		_args[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
++	Lab.load_variant("")
++	Campaign.force_ahead = float(_args["ahead"])
++	if _args["level"] != "random":
++		Campaign.load_level("lab/levels/%s.json" % _args["level"])
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var app := (load("res://scenes/battle.tscn") as PackedScene).instantiate() as BattleApp
++	root.add_child(app)
++	await process_frame
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var w := SimWorld.new(RunConfig.new(1), app._registry)
++	app._world = w
++	app._view.bind(w)
++	app._hud.bind(w, app._perf)
++	app._accumulator = 1e-4
++	app.get_node("DebugOverlay").visible = false
++	RenderingServer.render_loop_enabled = false
++	var inputs: Array = JSON.parse_string(FileAccess.get_file_as_string("lab/levels/%s.replay.json" % _args["level"]))["lateral"]
++	var step_input := SimInput.new()
++	var events := SimEventBuffer.new()
++	app.set_process(float(_args["calls"]) <= 0.0)
++	var every := float(_args["calls"])
++	var at := every
++	var shot := float(_args["shot"])
++	while w.phase == SimWorld.Phase.RUNNING:
++		var lateral: float = inputs[w.step_index] / 10000.0 if w.step_index < inputs.size() else 0.0
++		if every > 0.0:
++			# Counting only: the simulation steps on its own and the scene is drawn at the sample points
++			# (without the short-lived effects, which do not depend on how far ahead rows appear).
++			step_input.lateral = lateral
++			w.step(step_input)
++			events = w.drain_events(events)
++			if w.scroll_distance >= at:
++				app._view.render(1.0, events)
++				app._view.consume_events(events, 1.0)
++				app._view.render(1.0, events)
++				app._hud.refresh()
++				# Label3D builds its text at the end of a frame: without this pause no label is drawn.
++				await process_frame
++		else:
++			app._input._pending = lateral
++			await process_frame
++		var d := w.scroll_distance
++		if every > 0.0 and d >= at:
++			at += every
++			RenderingServer.force_draw(false)
++			RenderingServer.force_draw(false)
++			print("calls: %s,%s,%.1f,%d,%d,%d,%d,%d,%d" % [_args["level"], _args["ahead"], d, w.crates.count, w.gate_count, w.hazards.count, w.enemy_count,
++				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
++		if shot > 0.0 and d >= shot:
++			RenderingServer.force_draw(false)
++			var image := root.get_texture().get_image()
++			image.save_png("%s/%s_%sm_at%d.png" % [_args["out"], _args["level"], _args["ahead"], shot])
++			var cam: Camera3D = app.get_node("BattleView/Camera3D")
++			for z: float in [20.0, 40.0, 60.0]:
++				print("unproject: %d m foot %s, 0.9 m barrel top %s, half lane %s" % [z, cam.unproject_position(Vector3(0, 0, -z)), cam.unproject_position(Vector3(0, 0.9, -z)), cam.unproject_position(Vector3(4.5, 0, -z))])
++			print("shot: %s, soldiers %d, camera %s, HUD %.0f" % [image.get_size(), w.soldier_total, cam.call("framing_name"), app._hud.covered_height()])
++			shot = 0.0
++			if every <= 0.0:
++				break
++	quit()
+diff -ruN a/camp60/src/sim/sim_state.gd b/camp60/src/sim/sim_state.gd
+--- a/camp60/src/sim/sim_state.gd	2026-12-24 06:31:37.000000000 +0000
++++ b/camp60/src/sim/sim_state.gd	2026-12-24 15:07:12.024761799 +0000
+@@ -260,6 +260,9 @@
+ 	scroll_speed = battle.scroll_speed
+ 	gates = GateStore.new()
+ 	var z_from := battle.spawn_z - battle.spawn_depth - 1.0
++	# Only a hand-made level that shows its rows further out gets a longer grid.
++	if Campaign.wide_grid and not Campaign.level.is_empty():
++		z_from = minf(z_from, -Campaign.ahead - battle.spawn_depth - 1.0)
+ 	var z_to := battle.despawn_z + 1.0
+ 	soldier_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, SoldierStore.CAPACITY)
+ 	enemy_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, EnemyStore.CAPACITY)
+diff -ruN a/camp_n/src/lab/camp_n_cli.gd b/camp_n/src/lab/camp_n_cli.gd
+--- a/camp_n/src/lab/camp_n_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/camp_n/src/lab/camp_n_cli.gd	2026-12-24 15:07:12.029202133 +0000
+@@ -0,0 +1,86 @@
++extends SceneTree
++## Lane objects alive in the redesigned levels (n1-n5, prototype v2) when rows appear at
++## --ahead=40|50|60. Bots play under --rules; "none" is judged by the old rules, so that no barrel
++## and no enemy leaves early.
++## --levels=a.json,b.json --play=replay|<bot> --out=f.csv. One JSON summary per run on stdout.
++
++
++var _rules := {}
++
++
++func _initialize() -> void:
++	var o := {"levels": "", "play": "replay", "ahead": "40", "out": "", "rules": "{}"}
++	for arg in OS.get_cmdline_user_args():
++		var p := arg.trim_prefix("--").split("=", true, 1)
++		o[p[0]] = p[1]
++	Lab.load_variant("")
++	_rules = JSON.parse_string(o["rules"])
++	var registry := DataRegistry.load_dir()
++	var out: FileAccess = null
++	if o["out"] != "":
++		out = FileAccess.open(o["out"], FileAccess.WRITE)
++		out.store_line("level,play,ahead,step,distance,barrels,gates,spikes,enemies,projectiles,barrels_behind,enemies_behind,soldiers")
++	for a: String in (o["ahead"] as String).split(","):
++		for path: String in (o["levels"] as String).split(","):
++			for play: String in (o["play"] as String).split(","):
++				_run(registry, path, play, float(a), out)
++	quit()
++
++
++func _run(registry: DataRegistry, path: String, play: String, ahead: float, out: FileAccess) -> void:
++	Campaign.ahead = ahead
++	Campaign.rules = {} if play == "none" else _rules
++	Campaign.load_level(path)
++	Lab.start_run()
++	Lab.probe = BarrelProbe.new()
++	var w := SimWorld.new(RunConfig.new(1, RunConfig.Mode.BATTLE, 0), registry)
++	var inputs: Array = []
++	var bot: Bot = null
++	if play == "replay":
++		inputs = JSON.parse_string(FileAccess.get_file_as_string(path.replace(".json", ".replay.json")))["lateral"]
++	elif play != "none":
++		bot = PlannerBot.new(registry) if play == "planner" else BotRunner.make_bot(play.trim_suffix("+"), registry, 1)
++		if play.ends_with("+"):
++			(bot as SkilledBot).defends = true
++	var input := SimInput.new()
++	# "none": 300 soldiers that neither hurt anything nor die, so every object stays until it leaves
++	# the lane and every enemy that meets the army stays with it: the upper bound.
++	input.invincible = play == "none"
++	var ev := SimEventBuffer.new()
++	var s: SimState = w._state
++	if play == "none":
++		for i in s.unit_damage.size():
++			s.unit_damage[i] = 0.0
++	var waited := 0
++	var peak := {"barrels": 0, "gates": 0, "spikes": 0, "enemies": 0, "projectiles": 0, "barrels_behind": 0, "enemies_behind": 0}
++	# A level whose goal cannot be met (a row that never fits) would run for ever: stop 60 m past the end.
++	var last := float(Campaign.level["length"]) + 60.0
++	while w.step_index < 9000 and w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS] and w.scroll_distance < last:
++		if play == "none":
++			input.army_field = 300
++			if w.phase == SimWorld.Phase.BOSS:
++				break
++		if bot != null:
++			bot.decide(w, input)
++			var cap := Bot.MAX_SPEED * SimWorld.DT
++			input.lateral = roundi(clampf(input.lateral, -cap, cap) * 10000.0) / 10000.0
++		elif play == "replay":
++			input.lateral = inputs[w.step_index] / 10000.0 if w.step_index < inputs.size() else 0.0
++		w.step(input)
++		var rows: Array = Campaign.level["rows"]
++		waited += int(s.camp_next < rows.size() and Campaign._due(rows[s.camp_next]) <= w.scroll_distance - 0.1)
++		ev = w.drain_events(ev)
++		var behind := 0
++		for i in s.crates.count:
++			behind += int(s.crates.z[i] > 0.0)
++		var past := 0
++		for i in s.enemies.count:
++			past += int(s.enemies.pos_z[i] > 0.0)
++		var now := {"barrels": s.crates.count, "gates": s.gates.count, "spikes": s.hazards.count, "enemies": s.enemies.count, "projectiles": s.projectiles.count, "barrels_behind": behind, "enemies_behind": past}
++		for k: String in now:
++			peak[k] = maxi(peak[k], now[k])
++		if out != null:
++			out.store_line("%s,%s,%d,%d,%.3f,%d,%d,%d,%d,%d,%d,%d,%d" % [Campaign.level["id"], play, ahead, w.step_index, w.scroll_distance, now["barrels"], now["gates"], now["spikes"], now["enemies"], now["projectiles"], behind, past, w.soldier_total])
++	var placed := {"level": Campaign.level["id"], "play": play, "ahead": ahead, "won": w.phase == SimWorld.Phase.WON, "seconds": snappedf(w.step_index * SimWorld.DT, 0.01), "distance": snappedf(w.scroll_distance, 0.1), "army": w.soldier_total, "tier": w.weapon_tier, "rows_placed": s.camp_next, "rows": Campaign.level["rows"].size(), "waited_steps": waited, "why": s.camp_why, "projectile_overflow": w.projectile_overflow, "events_dropped": ev.dropped, "hash": "%x" % w.state_hash()}
++	placed.merge(peak)
++	print("occ: " + JSON.stringify(placed))
+diff -ruN a/repo/src/debug/fit_cli.gd b/repo/src/debug/fit_cli.gd
+--- a/repo/src/debug/fit_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/fit_cli.gd	2026-12-24 15:07:12.020051878 +0000
+@@ -0,0 +1,41 @@
++extends SceneTree
++## How far ahead a barrel's number still fits into a third of the lane, by text and digit height.
++## The widths are the engine's own font; nothing is left for an outline, an icon or a gap.
++## Prints "width:" (text, digit heights wide) and "far:" (screen, army, digit mm, text, metres).
++
++const TEXTS: PackedStringArray = ["26k", "999", "1.2k", "240k", "9999", "70000"]
++
++
++func _initialize() -> void:
++	var font := ThemeDB.fallback_font
++	var ts := TextServerManager.get_primary_interface()
++	var rid := font.get_rids()[0]
++	var glyph := ts.font_get_glyph_index(rid, 96, "0".unicode_at(0), 0)
++	ts.font_render_glyph(rid, Vector2i(96, 0), glyph)
++	var high := -ts.font_get_glyph_offset(rid, Vector2i(96, 0), glyph).y
++	var wide := {}
++	for t in TEXTS:
++		wide[t] = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x / high
++		print("width: %s,%.2f" % [t, wide[t]])
++	var f := CameraFraming.new(CameraFraming.Scene.from_registry(DataRegistry.load_dir()))
++	for height: int in [2400, 2316, 1920]:
++		f.set_screen(Vector2(1080, height), 80.0, 0.0, 330.0)
++		var policy := CameraPolicy.new(f)
++		var mm := 6.6 * 25.4 / sqrt(1080.0 * 1080.0 + height * height)
++		for n: int in [1, 100, 300]:
++			var plan := policy.plan(n)
++			for digit: float in [1.4, 1.5, 1.6]:
++				for t in TEXTS:
++					var z := 10.0
++					while z < 100.0:
++						var at := func(x: float) -> float: return f.project(plan, Vector3(x, 1.6, -z - 0.5)).x
++						if digit * wide[t] >= (at.call(4.5) - at.call(-4.5)) * mm / 3.0:
++							break
++						z += 0.5
++					print("far: %d,%d,%.1f,%s,%.1f" % [height, n, digit, t, z])
++	# Same place as shot_cli.gd's "unproject" lines: 1080x2316, no safe area, 65 soldiers.
++	f.set_screen(Vector2(1080, 2316), 0.0, 0.0, 330.0)
++	var here := CameraPolicy.new(f).plan(65)
++	for z: float in [20.0, 40.0, 60.0]:
++		print("calc: %d,%.1f,%.1f,%.1f" % [z, f.project(here, Vector3(0, 0, -z)).y, f.project(here, Vector3(0, 0.9, -z)).y, f.project(here, Vector3(4.5, 0, -z)).x])
++	quit()
+diff -ruN a/repo/src/debug/font_cli.gd b/repo/src/debug/font_cli.gd
+--- a/repo/src/debug/font_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/font_cli.gd	2026-12-24 15:07:12.020065850 +0000
+@@ -0,0 +1,35 @@
++extends SceneTree
++## Size of the digits Label3D draws with the engine's own font: height and advance per em, and what
++## fits in a third of the lane when digits are 1.6 mm high on a 6.6 inch phone.
++
++
++func _initialize() -> void:
++	var font := ThemeDB.fallback_font
++	var ts := TextServerManager.get_primary_interface()
++	var rid := font.get_rids()[0]
++	var glyph := ts.font_get_glyph_index(rid, 96, "0".unicode_at(0), 0)
++	ts.font_render_glyph(rid, Vector2i(96, 0), glyph)
++	var h := -ts.font_get_glyph_offset(rid, Vector2i(96, 0), glyph).y
++	var w := {}
++	for t: String in ["8", "88", "888", "8888", "+30", "GUN UP", "1.5K"]:
++		w[t] = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
++	print("font: digit height %.3f em, widths in digit heights %s" % [h / 96.0, JSON.stringify(w.keys().map(func(t: String) -> String: return "%s=%.2f" % [t, w[t] / h]))])
++	print("font: barrel label 96 px x 0.0065 m: digit %.3f m high; gate value at most %.2f m" % [h * 0.0065, 1.25 * h / 96.0])
++	var f := CameraFraming.new(CameraFraming.Scene.from_registry(DataRegistry.load_dir()))
++	for height: int in [2400, 2316, 1920]:
++		f.set_screen(Vector2(1080, height), 80.0, 0.0, 330.0)
++		var policy := CameraPolicy.new(f)
++		var mm := 6.6 * 25.4 / sqrt(1080.0 * 1080.0 + height * height)
++		for n: int in [1, 100, 300]:
++			var plan := policy.plan(n)
++			for z: float in [40.0, 45.0, 50.0, 55.0, 60.0]:
++				var lane := (f.project(plan, Vector3(4.5, 1.6, -z)).x - f.project(plan, Vector3(-4.5, 1.6, -z)).x) * mm
++				# Digits, bar and body of a barrel row, and the next row: metres between rows so that they part.
++				var px_row := 0.9
++				var foot := f.project(plan, Vector3(0, 0, -z)).y
++				var top := f.project(plan, Vector3(0, 1.15, -z)).y - 1.6 / mm - 3.0
++				var gap := 0.0
++				while f.project(plan, Vector3(0, 0, -z - gap)).y > top and gap < 60.0:
++					gap += 0.1
++				print("fit: %d,%d,%.0f,%.2f,%.2f,%.2f,%s,%s,%.1f" % [height, n, z, lane, lane / 3.0, lane / 2.0, 1.6 * w["888"] / h < lane / 3.0, 1.6 * w["8888"] / h < lane / 3.0, gap])
++	quit()
+diff -ruN a/repo/src/debug/hidden_cli.gd b/repo/src/debug/hidden_cli.gd
+--- a/repo/src/debug/hidden_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/hidden_cli.gd	2026-12-24 15:07:12.020074755 +0000
+@@ -0,0 +1,38 @@
++extends SceneTree
++## Rows behind rows: how far behind a gate row (3 m) the next row must stand to be seen in full, by
++## distance; and from what distance a row g metres behind a gate row comes clear of it.
++## Also the digit height that gives 1.6 mm on a 6.6 inch phone.
++
++
++func _initialize() -> void:
++	var registry := DataRegistry.load_dir()
++	var f := CameraFraming.new(CameraFraming.Scene.from_registry(registry))
++	for h: int in [2400, 2316, 1920, 1620]:
++		f.set_screen(Vector2(1080, h), 80.0, 0.0, 330.0)
++		var policy := CameraPolicy.new(f)
++		var mm := 6.6 * 25.4 / sqrt(1080.0 * 1080.0 + h * h)
++		for n: int in [1, 100, 300]:
++			var plan := policy.plan(n)
++			var y := func(up: float, z: float) -> float: return f.project(plan, Vector3(0, up, -z)).y
++			for z: float in [20.0, 30.0, 40.0, 50.0, 60.0]:
++				var need := [0.0, 0.0]
++				for k in 2:
++					# foot of the barrel, then bottom of its label (1.6 m less half a letter)
++					var up: float = [0.0, 1.3][k]
++					var g := 0.0
++					while g < z and y.call(3.0, z - g) < y.call(up, z):
++						g += 0.05
++					need[k] = g
++				var depth := f._depth(plan, Vector3(0.0, 1.6, -z))
++				var world: float = 1.6 / mm * depth * f.tangents().y * 2.0 / f.screen.y
++				print("hidden: %d,%d,%d,%.1f,%.1f,%.2f" % [h, n, z, need[0], need[1], world])
++			for g: float in [4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0]:
++				var clear := [0.0, 0.0]
++				for k in 2:
++					var up: float = [0.0, 1.3][k]
++					var z := 80.0
++					while z > g and y.call(3.0, z - g) < y.call(up, z):
++						z -= 0.1
++					clear[k] = z
++				print("clear: %d,%d,%.0f,%.1f,%.1f" % [h, n, g, clear[0], clear[1]])
++	quit()
+diff -ruN a/repo/src/debug/late_row_cli.gd b/repo/src/debug/late_row_cli.gd
+--- a/repo/src/debug/late_row_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/late_row_cli.gd	2026-12-24 15:07:12.020083426 +0000
+@@ -0,0 +1,32 @@
++extends SceneTree
++## Random mode, the shipped generator with a full CrateStore: 5 barrels a row, nothing broken. Says
++## where a waiting row is put and when it reaches the squad against when the schedule meant it to.
++
++
++func _initialize() -> void:
++	var registry := DataRegistry.load_dir()
++	registry.obstacles.row_min = 5
++	var w := SimWorld.new(RunConfig.new(int(OS.get_cmdline_user_args()[0])), registry)
++	var s: SimState = w._state
++	for i in s.unit_damage.size():
++		s.unit_damage[i] = 0.0
++	var due := PackedFloat32Array()
++	for i in s.schedule_time.size():
++		if s.schedule_kind[i] == EncounterSchedule.Kind.BARREL:
++			due.append(s.schedule_time[i])
++	var input := SimInput.new()
++	input.invincible = true
++	# As big as it gets: five soldiers fall to a missed row and end the run early.
++	input.army_field = 300
++	var ev := SimEventBuffer.new()
++	var row := 0
++	while w.phase == SimWorld.Phase.RUNNING:
++		w.step(input)
++		ev = w.drain_events(ev)
++		while row < s.crates_scheduled - s.pending_crates:
++			var z := s.crates.prev_z[s.crates.count - 1]
++			var arrives := s.level_time - z / 5.0
++			var meant := due[row] + 8.0
++			print("late: row %d due %.2f s, appears %.2f s, z %.1f, waiting rows then %d, %.2f s late" % [row, due[row], s.level_time, z, s.pending_crates, arrives - meant])
++			row += 1
++	quit()
+diff -ruN a/repo/src/debug/occ_cli.gd b/repo/src/debug/occ_cli.gd
+--- a/repo/src/debug/occ_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/occ_cli.gd	2026-12-24 15:07:12.020092731 +0000
+@@ -0,0 +1,73 @@
++extends SceneTree
++## How many lane objects are alive at once in the random mode.
++## --do=schedule --from=1 --to=600 --out=f.csv     : every run's schedule (seed,time,kind)
++## --do=runs --seeds=1,2 --bots=greedy --out=f.csv : real runs, one line per step
++## Real runs also give the 60 m figure: what stands between 60 and 40 m is what is placed during
++## the next 20 m of road (4 s), and nothing can touch it there (rifle range is at most 27 m).
++
++
++func _initialize() -> void:
++	var o := {"do": "schedule", "from": "1", "to": "600", "seeds": "", "bots": "greedy", "out": ""}
++	for arg in OS.get_cmdline_user_args():
++		var p := arg.trim_prefix("--").split("=", true, 1)
++		o[p[0]] = p[1]
++	var registry := DataRegistry.load_dir()
++	var out := FileAccess.open(o["out"], FileAccess.WRITE)
++	if o["do"] == "schedule":
++		out.store_line("seed,time,kind")
++		for k in range(int(o["from"]), int(o["to"]) + 1):
++			var w := SimWorld.new(RunConfig.new(k), registry)
++			var t := w.schedule_times
++			var kinds := w.schedule_kinds
++			for i in t.size():
++				out.store_line("%d,%.5f,%s" % [k, t[i], ["gate", "barrel", "spike"][kinds[i]]])
++	else:
++		out.store_line(
++			"bot,seed,step,barrels,gates,spikes,enemies,projectiles,barrels_behind,enemies_behind,"
++			+ "new_barrels,new_gates,new_spikes,new_enemies,waiting_barrel_rows,waiting_gate_rows,waiting_spikes,waiting_enemies,soldiers,boss"
++		)
++		for bot: String in (o["bots"] as String).split(","):
++			for seed_text: String in (o["seeds"] as String).split(","):
++				_run(registry, bot, int(seed_text), out)
++	out.close()
++	quit()
++
++
++func _run(registry: DataRegistry, bot_name: String, run_seed: int, out: FileAccess) -> void:
++	var w := SimWorld.new(RunConfig.new(run_seed), registry)
++	var bot := BotRunner.make_bot(bot_name, registry, run_seed)
++	var input := SimInput.new()
++	var ev := SimEventBuffer.new()
++	var s: SimState = w._state
++	while w.step_index < 9000 and w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS]:
++		bot.decide(w, input)
++		var rows := s.crates_scheduled - s.pending_crates
++		var gate_rows := s.gate_rows_spawned
++		var traps := s.spikes_scheduled - s.pending_spikes
++		var spawned := s.enemies_spawned
++		w.step(input)
++		ev = w.drain_events(ev)
++		var fresh := 0
++		if s.crates_scheduled - s.pending_crates > rows:
++			var low := INF
++			for i in s.crates.count:
++				low = minf(low, s.crates.prev_z[i])
++			for i in s.crates.count:
++				fresh += int(s.crates.prev_z[i] == low or w.step_index == 1)
++		var fresh_gates := 0
++		for i in s.gates.count:
++			fresh_gates += int(s.gates.row[i] >= gate_rows)
++		var behind := 0
++		for i in s.crates.count:
++			behind += int(s.crates.z[i] > 0.0)
++		var past := 0
++		for i in s.enemies.count:
++			past += int(s.enemies.pos_z[i] > 0.0)
++		var line := [
++			bot_name, run_seed, w.step_index, s.crates.count, s.gates.count, s.hazards.count,
++			s.enemies.count, s.projectiles.count, behind, past, fresh, fresh_gates,
++			s.spikes_scheduled - s.pending_spikes - traps, s.enemies_spawned - spawned,
++			s.pending_crates, s.pending_gate_rows, s.pending_spikes, s.pending_spawns,
++			w.soldier_total, int(w.phase == SimWorld.Phase.BOSS)
++		]
++		out.store_line(",".join(line.map(func(v: Variant) -> String: return str(v))))
+diff -ruN a/repo/src/debug/readable_cli.gd b/repo/src/debug/readable_cli.gd
+--- a/repo/src/debug/readable_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/readable_cli.gd	2026-12-24 15:07:12.020101463 +0000
+@@ -0,0 +1,86 @@
++extends SceneTree
++## What the player can see of the road ahead (CameraFraming + CameraPolicy, HUD 330 px).
++## -- --dir=folder : writes readable_from.csv, pixels.csv, policy_spawn60.csv
++
++const HEIGHTS: PackedInt32Array = [2400, 2316, 1920, 1620, 1440]
++const SAFE: Array[Vector2] = [Vector2(0, 0), Vector2(80, 0), Vector2(90, 48), Vector2(120, 60)]
++const HUD := 330.0
++const TALL := {"barrel_0.9": 0.9, "enemy_1.2": 1.2, "label_mid_1.6": 1.6, "label_top_1.9": 1.91, "gate_3.0": 3.0}
++const FAR := 500.0
++
++
++func _initialize() -> void:
++	var dir := OS.get_cmdline_user_args()[0].trim_prefix("--dir=")
++	var registry := DataRegistry.load_dir()
++	var scene := CameraFraming.Scene.from_registry(registry)
++	var f := CameraFraming.new(scene)
++	var a := FileAccess.open(dir + "/readable_from.csv", FileAccess.WRITE)
++	a.store_line("height,safe_top,safe_bottom,framing,pitch,soldiers," + ",".join(PackedStringArray(TALL.keys())))
++	var b := FileAccess.open(dir + "/pixels.csv", FileAccess.WRITE)
++	b.store_line("height,safe_top,safe_bottom,framing,soldiers,metres,mm_per_px,base_y,hud_edge_y,barrel_w_px,barrel_h_px,gate_w_px,gate_h_px,enemy_h_px,digit_px,lane_px,row14_px,label_whole,gate_whole,barrel_w_mm,barrel_h_mm,gate_w_mm,gate_h_mm,digit_mm")
++	for h in HEIGHTS:
++		for safe in SAFE:
++			f.set_screen(Vector2(1080, h), safe.x, safe.y, HUD)
++			var policy := CameraPolicy.new(f)
++			var mm := 6.6 * 25.4 / sqrt(1080.0 * 1080.0 + h * h)
++			var worst := {}
++			for n in range(1, 301):
++				var plan := policy.plan(n)
++				var row := []
++				for k: String in TALL:
++					var d := f.readable_road(plan, 0.0, TALL[k], FAR)
++					row.append(d)
++					worst[k] = minf(worst.get(k, FAR), d)
++				if n in [1, 10, 30, 100, 300]:
++					a.store_line("%d,%d,%d,%s,%.0f,%d,%s" % [h, safe.x, safe.y, policy.name(), policy.pitch, n, ",".join(row.map(func(v: float) -> String: return "%.1f" % v))])
++				if n in [1, 100, 300]:
++					for z: float in [20.0, 30.0, 40.0, 50.0, 60.0]:
++						b.store_line(_pixels(f, plan, policy.name(), n, z, mm))
++			a.store_line("%d,%d,%d,%s,%.0f,worst 1-300,%s" % [h, safe.x, safe.y, policy.name(), policy.pitch, ",".join(worst.values().map(func(v: float) -> String: return "%.1f" % v))])
++	a.close()
++	b.close()
++	_policy_with_60(registry, dir)
++	quit()
++
++
++func _pixels(f: CameraFraming, plan: CameraFraming.Plan, name: String, n: int, z: float, mm: float) -> String:
++	var at := func(x: float, y: float) -> Vector2: return f.project(plan, Vector3(x, y, -z))
++	var foot: Vector2 = at.call(0.0, 0.0)
++	# A front face stands upright; its depth hardly changes with height, so width is taken half way up.
++	var barrel_w: float = at.call(0.85, 0.45).x - at.call(-0.85, 0.45).x
++	var gate_w: float = at.call(2.25, 1.5).x - at.call(-2.25, 1.5).x
++	# The label turns to the camera: its height is not foreshortened.
++	var depth := f._depth(plan, Vector3(0.0, 1.6, -z))
++	var digit := 0.5 / depth / f.tangents().y * 0.5 * f.screen.y
++	var edge := f.safe_top + f.hud_height
++	var v := [foot.y, edge, barrel_w, foot.y - at.call(0.0, 0.9).y, gate_w, foot.y - at.call(0.0, 3.0).y,
++		foot.y - at.call(0.0, 1.2).y, digit, at.call(4.5, 0.0).x - at.call(-4.5, 0.0).x,
++		f.project(plan, Vector3(0, 0, -z + 14.0)).y - foot.y]
++	var label_whole := int(at.call(0.0, 1.91).y >= edge)
++	var gate_whole := int(at.call(0.0, 3.0).y >= edge)
++	return "%d,%d,%d,%s,%d,%d,%.4f,%s,%d,%d,%s" % [f.screen.y, f.safe_top, f.safe_bottom, name, n, z, mm,
++		",".join(v.map(func(q: float) -> String: return "%.1f" % q)), label_whole, gate_whole,
++		",".join([v[2], v[3], v[4], v[5], v[7]].map(func(q: float) -> String: return "%.2f" % (q * mm)))]
++
++
++## CameraPolicy compares framings by readable_road(), which stops at spawn_z: with spawn_z -60 the
++## limits themselves move.
++func _policy_with_60(registry: DataRegistry, dir: String) -> void:
++	var out := FileAccess.open(dir + "/policy_spawn60.csv", FileAccess.WRITE)
++	out.store_line("height,safe_top,safe_bottom,framing_40,framing_60,soldier_px_1_40,soldier_px_1_60,soldier_px_300_40,soldier_px_300_60,distance_1_40,distance_1_60")
++	for h in HEIGHTS:
++		for safe in SAFE:
++			var row := []
++			var px := []
++			var dist := []
++			for spawn: float in [-40.0, -60.0]:
++				var scene := CameraFraming.Scene.from_registry(registry)
++				scene.spawn_z = spawn
++				var f := CameraFraming.new(scene)
++				f.set_screen(Vector2(1080, h), safe.x, safe.y, HUD)
++				var p := CameraPolicy.new(f)
++				row.append(p.name() + " %.0f" % p.pitch)
++				px.append([f.soldier_pixels(p.plan(1), 1), f.soldier_pixels(p.plan(300), 300)])
++				dist.append(p.plan(1).distance)
++			out.store_line("%d,%d,%d,%s,%s,%.0f,%.0f,%.0f,%.0f,%.2f,%.2f" % [h, safe.x, safe.y, row[0], row[1], px[0][0], px[1][0], px[0][1], px[1][1], dist[0], dist[1]])
++	out.close()
+diff -ruN a/repo/src/debug/spawn60_cli.gd b/repo/src/debug/spawn60_cli.gd
+--- a/repo/src/debug/spawn60_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo/src/debug/spawn60_cli.gd	2026-12-24 15:07:12.020112359 +0000
+@@ -0,0 +1,26 @@
++extends SceneTree
++## What happens to the random mode when battle.json's spawn_z itself moves: does the data still
++## pass, and does the state hash change?
++
++
++func _initialize() -> void:
++	for dir: String in OS.get_cmdline_user_args():
++		var r := DataRegistry.load_dir(dir)
++		print("spawn: %s spawn_z %.1f valid %s %s" % [dir.get_file(), r.battle.spawn_z, r.is_valid(), "; ".join(r.errors)])
++	for z: float in [-40.0, -41.0, -45.0, -50.0, -60.0]:
++		var r := DataRegistry.load_dir()
++		r.battle.spawn_z = z
++		var errors := PackedStringArray()
++		LevelRules.check(r, errors)
++		var line := []
++		for s in [1, 2, 3]:
++			var w := SimWorld.new(RunConfig.new(s), r)
++			var input := SimInput.new()
++			var ev := SimEventBuffer.new()
++			for k in 600:
++				w.step(input)
++				ev = w.drain_events(ev)
++			line.append("%x (last row due %.2f s)" % [w.state_hash(), w.schedule_times[w.schedule_times.size() - 1]])
++		var full := GateRowSim.full_durability(SimWorld.new(RunConfig.new(1), r)._state)
++		print("spawn: in memory %.0f | rules: %s | after 10 s, seeds 1-3: %s | growth gate at 0 s costs %.0f" % [z, "ok" if errors.is_empty() else "; ".join(errors), ", ".join(line), full])
++	quit()
+diff -ruN a/repo_cap/src/debug/bench60_clean_cli.gd b/repo_cap/src/debug/bench60_clean_cli.gd
+--- a/repo_cap/src/debug/bench60_clean_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo_cap/src/debug/bench60_clean_cli.gd	2026-12-24 15:07:12.021269821 +0000
+@@ -0,0 +1,139 @@
++extends SceneTree
++## Cost of one simulation step in a full scene, objects spread over 40 m or 60 m of road.
++## Real BATTLE systems (barrels crush, spikes fell, enemies fight; an endless reserve fills up), but
++## the level clock stands still and, between the timed steps, everything that left or died is put
++## back, so the load stays the same. Runs every configuration in every round, order turned by one
++## each round; "40a" and "40b" are the same configuration, their difference is the noise.
++## Clean version: nothing but the step, the refill and handing over the events is inside the loop,
++## so cpu_ms is the step's own cost plus the same small refill everywhere.
++## -- --rounds=6 --steps=400 --out=f.csv --only=a,b
++
++## name: spread m, enemies, bullets, barrels, gates, spikes, metres the grids reach
++const CONFIGS := {
++	"40a full": [40.0, 600, 1500, 32, 24, 8, 49.0],
++	"40b full (same)": [40.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full, grid 49": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full, far eaters left out": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full, grid 69": [60.0, 600, 1500, 32, 24, 8, 69.0],
++	"40 same level": [40.0, 400, 1500, 21, 16, 5, 49.0],
++	"60 bigger stores 48/36/12": [60.0, 600, 1500, 48, 36, 12, 69.0],
++	"60 bigger, far eaters left out": [60.0, 600, 1500, 48, 36, 12, 69.0],
++}
++
++var _registry: DataRegistry
++var _rng := RandomNumberGenerator.new()
++
++
++func _initialize() -> void:
++	var o := {"rounds": "6", "steps": "400", "warmup": "60", "out": ""}
++	for arg in OS.get_cmdline_user_args():
++		var p := arg.trim_prefix("--").split("=", true, 1)
++		o[p[0]] = p[1]
++	_registry = DataRegistry.load_dir()
++	var out := FileAccess.open(o["out"], FileAccess.WRITE)
++	out.store_line("round,place,config,steps,median_ms,p95_ms,mean_ms,p10_ms,eaters_median_us,cpu_ms,soldiers,enemies,bullets,barrels,gates,spikes,enemy_hits_step,object_hits_step,fallen_step,eaters_tested")
++	var names: Array = CONFIGS.keys()
++	for r in int(o["rounds"]):
++		for k in names.size():
++			var name: String = names[(k + r) % names.size()]
++			out.store_line("%d,%d,%s" % [r, k, _measure(name, int(o["steps"]), int(o["warmup"]))])
++			out.flush()
++	out.close()
++	print("bench60: %s, %s build" % [OS.get_processor_name(), "debug" if OS.is_debug_build() else "release"])
++	quit()
++
++
++func _measure(name: String, steps: int, warmup: int) -> String:
++	var c: Array = CONFIGS[name]
++	var ahead: float = c[0]
++	_rng.seed = 99
++	var w := SimWorld.new(RunConfig.new(1), _registry)
++	var s: SimState = w._state
++	var b := s.battle
++	s.enemy_grid = ColumnGrid.new(b.lane_width, -c[6], b.despawn_z + 1.0, EnemyStore.CAPACITY)
++	s.soldier_grid = ColumnGrid.new(b.lane_width, -c[6], b.despawn_z + 1.0, SoldierStore.CAPACITY)
++	s.schedule_next = s.schedule_time.size()
++	s.waves_spawned = s.level.wave_count
++	ProjectileSim.cull = name.contains("left out")
++	_objects(s, c)
++	var input := SimInput.new()
++	input.army_field = 300
++	input.army_reserve = 1000000
++	w.step(input)
++	input.army_field = -1
++	var ev := SimEventBuffer.new()
++	var times := PackedFloat64Array()
++	var eaters := PackedFloat64Array()
++	var sums := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
++	var on_cpu := 0.0
++	for k in warmup + steps:
++		if k == warmup:
++			on_cpu = _on_cpu_ms()
++		_refill(s, c)
++		# The squad sweeps, so barrels, spikes and bullets keep meeting something new.
++		input.lateral = 0.05 * sin(k * 0.02)
++		var t0 := Time.get_ticks_usec()
++		w.step(input)
++		var t1 := Time.get_ticks_usec()
++		if k >= warmup:
++			times.append((t1 - t0) / 1000.0)
++			ev = w.drain_events(ev)
++			var now := [s.soldiers.count, s.enemies.count, s.projectiles.count, s.crates.count, s.gates.count, s.hazards.count]
++			for q in 6:
++				sums[q] += now[q]
++		else:
++			ev = w.drain_events(ev)
++	# Time this process really had a core, whole loop (step, refill, counting): waiting for a core
++	# that other programs use does not count.
++	on_cpu = (_on_cpu_ms() - on_cpu) / steps
++	assert(w.phase == SimWorld.Phase.RUNNING)
++	var st := TimingStats.summarize(times)
++	eaters.append(0.0)
++	times.sort()
++	var parts := [name.replace(",", ";"), steps, "%.3f" % st["median"], "%.3f" % st["p95"], "%.3f" % st["mean"], "%.3f" % times[times.size() / 10], "%.0f" % eaters[eaters.size() / 2], "%.3f" % on_cpu]
++	for v: int in sums:
++		parts.append("%.1f" % (float(v) / steps))
++	return ",".join(parts.map(func(v: Variant) -> String: return str(v)))
++
++
++static func _on_cpu_ms() -> float:
++	var f := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
++	return float(f.get_line().get_slice(" ", 0)) / 1e6
++
++
++## Barrels and spikes evenly over the road from `ahead` to despawn_z, gates in front of the squad.
++func _objects(s: SimState, c: Array) -> void:
++	var ahead: float = c[0]
++	var back := s.battle.despawn_z
++	for i: int in int(c[3]):
++		var row := i / 4
++		var rows := ceili(c[3] / 4.0)
++		s.crates.add(-3.375 + 2.25 * (i % 4), 1.0, back - 0.5 - (ahead + back) * (row + 0.5) / rows, 1e9, CrateReward.Kind.NONE, 0.0)
++	for i: int in int(c[4]):
++		var row := i / 2
++		var rows := ceili(c[4] / 2.0)
++		s.gates.add(row, GateEffect.Kind.COUNT, -4.5 + 4.5 * (i % 2), 4.5 * (i % 2), -ahead * (row + 0.5) / rows, 0.0, 1.0, 90, 1e9)
++	for i: int in int(c[5]):
++		s.hazards.add(-4.0 + i % 5, -2.0 + i % 5, back - 1.0 - (ahead + back) * (i + 0.3) / c[5], 0.0, 0.0)
++
++
++func _refill(s: SimState, c: Array) -> void:
++	var ahead: float = c[0]
++	var length := ahead + s.battle.despawn_z
++	for i in s.crates.count:
++		if s.crates.z[i] > s.battle.despawn_z - 0.1:
++			s.crates.z[i] -= length
++	for i in s.hazards.count:
++		if s.hazards.z[i] > s.battle.despawn_z - 0.1:
++			s.hazards.z[i] -= length
++	for i in s.gates.count:
++		if s.gates.z[i] > -0.1:
++			s.gates.z[i] -= ahead
++	s.level_time = 5.0
++	var limit := s.half_lane() - 0.35
++	while s.enemies.count < c[1]:
++		s.enemies.add(0, _rng.randf_range(-limit, limit), _rng.randf_range(-ahead, -1.0), 300.0)
++	while s.projectiles.count < c[2]:
++		var i := s.filler_cursor % s.soldiers.count
++		s.filler_cursor += 1
++		WeaponSim.emit_projectile(s, 0, s.soldiers.pos_x[i], s.soldiers.pos_z[i])
+diff -ruN a/repo_cap/src/debug/bench60_cli.gd b/repo_cap/src/debug/bench60_cli.gd
+--- a/repo_cap/src/debug/bench60_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo_cap/src/debug/bench60_cli.gd	2026-12-24 15:07:12.021254019 +0000
+@@ -0,0 +1,149 @@
++extends SceneTree
++## Cost of one simulation step in a full scene, objects spread over 40 m or 60 m of road.
++## Real BATTLE systems (barrels crush, spikes fell, enemies fight; an endless reserve fills up), but
++## the level clock stands still and, between the timed steps, everything that left or died is put
++## back, so the load stays the same. Runs every configuration in every round, order turned by one
++## each round; "40a" and "40b" are the same configuration, their difference is the noise.
++## -- --rounds=6 --steps=400 --out=f.csv --only=a,b
++
++## name: spread m, enemies, bullets, barrels, gates, spikes, metres the grids reach
++const CONFIGS := {
++	"40a full": [40.0, 600, 1500, 32, 24, 8, 49.0],
++	"40b full (same)": [40.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full, grid 49": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full, far eaters left out": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full, grid 69": [60.0, 600, 1500, 32, 24, 8, 69.0],
++	"40 same level": [40.0, 400, 1500, 21, 16, 5, 49.0],
++	"60 bigger stores 48/36/12": [60.0, 600, 1500, 48, 36, 12, 69.0],
++	"60 bigger, far eaters left out": [60.0, 600, 1500, 48, 36, 12, 69.0],
++}
++
++var _registry: DataRegistry
++var _rng := RandomNumberGenerator.new()
++
++
++func _initialize() -> void:
++	var o := {"rounds": "6", "steps": "400", "warmup": "60", "out": ""}
++	for arg in OS.get_cmdline_user_args():
++		var p := arg.trim_prefix("--").split("=", true, 1)
++		o[p[0]] = p[1]
++	_registry = DataRegistry.load_dir()
++	var out := FileAccess.open(o["out"], FileAccess.WRITE)
++	out.store_line("round,place,config,steps,median_ms,p95_ms,mean_ms,p10_ms,eaters_median_us,cpu_ms,soldiers,enemies,bullets,barrels,gates,spikes,enemy_hits_step,object_hits_step,fallen_step,eaters_tested")
++	var names: Array = CONFIGS.keys()
++	for r in int(o["rounds"]):
++		for k in names.size():
++			var name: String = names[(k + r) % names.size()]
++			out.store_line("%d,%d,%s" % [r, k, _measure(name, int(o["steps"]), int(o["warmup"]))])
++			out.flush()
++	out.close()
++	print("bench60: %s, %s build" % [OS.get_processor_name(), "debug" if OS.is_debug_build() else "release"])
++	quit()
++
++
++func _measure(name: String, steps: int, warmup: int) -> String:
++	var c: Array = CONFIGS[name]
++	var ahead: float = c[0]
++	_rng.seed = 99
++	var w := SimWorld.new(RunConfig.new(1), _registry)
++	var s: SimState = w._state
++	var b := s.battle
++	s.enemy_grid = ColumnGrid.new(b.lane_width, -c[6], b.despawn_z + 1.0, EnemyStore.CAPACITY)
++	s.soldier_grid = ColumnGrid.new(b.lane_width, -c[6], b.despawn_z + 1.0, SoldierStore.CAPACITY)
++	s.schedule_next = s.schedule_time.size()
++	s.waves_spawned = s.level.wave_count
++	ProjectileSim.cull = name.contains("left out")
++	_objects(s, c)
++	var input := SimInput.new()
++	input.army_field = 300
++	input.army_reserve = 1000000
++	w.step(input)
++	input.army_field = -1
++	var ev := SimEventBuffer.new()
++	var times := PackedFloat64Array()
++	var eaters := PackedFloat64Array()
++	var sums := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
++	var on_cpu := 0.0
++	for k in warmup + steps:
++		if k == warmup:
++			on_cpu = _on_cpu_ms()
++		_refill(s, c)
++		# The squad sweeps, so barrels, spikes and bullets keep meeting something new.
++		input.lateral = 0.05 * sin(k * 0.02)
++		var t0 := Time.get_ticks_usec()
++		w.step(input)
++		var t1 := Time.get_ticks_usec()
++		if k >= warmup:
++			times.append((t1 - t0) / 1000.0)
++			ev = w.drain_events(ev)
++			for e in ev.count:
++				sums[6] += int(ev.kind[e] == SimEventBuffer.Kind.ENEMY_HIT)
++				sums[7] += int(ev.kind[e] == SimEventBuffer.Kind.OBJECT_HIT)
++				sums[8] += int(ev.kind[e] == SimEventBuffer.Kind.SOLDIER_KILLED)
++			_refill(s, c)
++			if ProjectileSim.cull:
++				ProjectileSim._sweep(s)
++			ProjectileSim._collect_eaters(s)
++			sums[9] += s.eater_count
++			var t2 := Time.get_ticks_usec()
++			ProjectileSim._find_eaters(s)
++			eaters.append(Time.get_ticks_usec() - t2)
++			var now := [s.soldiers.count, s.enemies.count, s.projectiles.count, s.crates.count, s.gates.count, s.hazards.count]
++			for q in 6:
++				sums[q] += now[q]
++		else:
++			ev = w.drain_events(ev)
++	# Time this process really had a core, whole loop (step, refill, counting): waiting for a core
++	# that other programs use does not count.
++	on_cpu = (_on_cpu_ms() - on_cpu) / steps
++	assert(w.phase == SimWorld.Phase.RUNNING)
++	var st := TimingStats.summarize(times)
++	eaters.sort()
++	times.sort()
++	var parts := [name.replace(",", ";"), steps, "%.3f" % st["median"], "%.3f" % st["p95"], "%.3f" % st["mean"], "%.3f" % times[times.size() / 10], "%.0f" % eaters[eaters.size() / 2], "%.3f" % on_cpu]
++	for v: int in sums:
++		parts.append("%.1f" % (float(v) / steps))
++	return ",".join(parts.map(func(v: Variant) -> String: return str(v)))
++
++
++static func _on_cpu_ms() -> float:
++	var f := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
++	return float(f.get_line().get_slice(" ", 0)) / 1e6
++
++
++## Barrels and spikes evenly over the road from `ahead` to despawn_z, gates in front of the squad.
++func _objects(s: SimState, c: Array) -> void:
++	var ahead: float = c[0]
++	var back := s.battle.despawn_z
++	for i: int in int(c[3]):
++		var row := i / 4
++		var rows := ceili(c[3] / 4.0)
++		s.crates.add(-3.375 + 2.25 * (i % 4), 1.0, back - 0.5 - (ahead + back) * (row + 0.5) / rows, 1e9, CrateReward.Kind.NONE, 0.0)
++	for i: int in int(c[4]):
++		var row := i / 2
++		var rows := ceili(c[4] / 2.0)
++		s.gates.add(row, GateEffect.Kind.COUNT, -4.5 + 4.5 * (i % 2), 4.5 * (i % 2), -ahead * (row + 0.5) / rows, 0.0, 1.0, 90, 1e9)
++	for i: int in int(c[5]):
++		s.hazards.add(-4.0 + i % 5, -2.0 + i % 5, back - 1.0 - (ahead + back) * (i + 0.3) / c[5], 0.0, 0.0)
++
++
++func _refill(s: SimState, c: Array) -> void:
++	var ahead: float = c[0]
++	var length := ahead + s.battle.despawn_z
++	for i in s.crates.count:
++		if s.crates.z[i] > s.battle.despawn_z - 0.1:
++			s.crates.z[i] -= length
++	for i in s.hazards.count:
++		if s.hazards.z[i] > s.battle.despawn_z - 0.1:
++			s.hazards.z[i] -= length
++	for i in s.gates.count:
++		if s.gates.z[i] > -0.1:
++			s.gates.z[i] -= ahead
++	s.level_time = 5.0
++	var limit := s.half_lane() - 0.35
++	while s.enemies.count < c[1]:
++		s.enemies.add(0, _rng.randf_range(-limit, limit), _rng.randf_range(-ahead, -1.0), 300.0)
++	while s.projectiles.count < c[2]:
++		var i := s.filler_cursor % s.soldiers.count
++		s.filler_cursor += 1
++		WeaponSim.emit_projectile(s, 0, s.soldiers.pos_x[i], s.soldiers.pos_z[i])
+diff -ruN a/repo_cap/src/debug/bench60_spread_cli.gd b/repo_cap/src/debug/bench60_spread_cli.gd
+--- a/repo_cap/src/debug/bench60_spread_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo_cap/src/debug/bench60_spread_cli.gd	2026-12-24 15:07:12.021281705 +0000
+@@ -0,0 +1,152 @@
++extends SceneTree
++## Cost of one simulation step in a full scene, objects spread over 40 m or 60 m of road.
++## Real BATTLE systems (barrels crush, spikes fell, enemies fight; an endless reserve fills up), but
++## the level clock stands still and, between the timed steps, everything that left or died is put
++## back, so the load stays the same. Runs every configuration in every round, order turned by one
++## each round; "40a" and "40b" are the same configuration, their difference is the noise.
++## Study check: the same full scene with the bullets at the muzzle ("60 full") and with bullets spread
++## over 0-17 m of flight ("spread"), with and without leaving out what no bullet can reach.
++## Clean version: nothing but the step, the refill and handing over the events is inside the loop,
++## so cpu_ms is the step's own cost plus the same small refill everywhere.
++## -- --rounds=6 --steps=400 --out=f.csv --only=a,b
++
++## name: spread m, enemies, bullets, barrels, gates, spikes, metres the grids reach
++const CONFIGS := {
++	"60 full": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full left out": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full spread": [60.0, 600, 1500, 32, 24, 8, 49.0],
++	"60 full spread left out": [60.0, 600, 1500, 32, 24, 8, 49.0],
++}
++var tested := 0
++var far := 0.0
++var spread := false
++
++var _registry: DataRegistry
++var _rng := RandomNumberGenerator.new()
++
++
++func _initialize() -> void:
++	var o := {"rounds": "6", "steps": "400", "warmup": "60", "out": ""}
++	for arg in OS.get_cmdline_user_args():
++		var p := arg.trim_prefix("--").split("=", true, 1)
++		o[p[0]] = p[1]
++	_registry = DataRegistry.load_dir()
++	var out := FileAccess.open(o["out"], FileAccess.WRITE)
++	out.store_line("round,place,config,steps,median_ms,p95_ms,mean_ms,p10_ms,eaters_median_us,cpu_ms,soldiers,enemies,bullets,barrels,gates,spikes,enemy_hits_step,object_hits_step,fallen_step,eaters_tested")
++	var names: Array = CONFIGS.keys()
++	for r in int(o["rounds"]):
++		for k in names.size():
++			var name: String = names[(k + r) % names.size()]
++			out.store_line("%d,%d,%s" % [r, k, _measure(name, int(o["steps"]), int(o["warmup"]))])
++			out.flush()
++	out.close()
++	print("bench60: %s, %s build" % [OS.get_processor_name(), "debug" if OS.is_debug_build() else "release"])
++	quit()
++
++
++func _measure(name: String, steps: int, warmup: int) -> String:
++	var c: Array = CONFIGS[name]
++	var ahead: float = c[0]
++	_rng.seed = 99
++	var w := SimWorld.new(RunConfig.new(1), _registry)
++	var s: SimState = w._state
++	var b := s.battle
++	s.enemy_grid = ColumnGrid.new(b.lane_width, -c[6], b.despawn_z + 1.0, EnemyStore.CAPACITY)
++	s.soldier_grid = ColumnGrid.new(b.lane_width, -c[6], b.despawn_z + 1.0, SoldierStore.CAPACITY)
++	s.schedule_next = s.schedule_time.size()
++	s.waves_spawned = s.level.wave_count
++	ProjectileSim.cull = name.contains("left out")
++	spread = name.contains("spread")
++	tested = 0
++	far = 0.0
++	_objects(s, c)
++	var input := SimInput.new()
++	input.army_field = 300
++	input.army_reserve = 1000000
++	w.step(input)
++	input.army_field = -1
++	var ev := SimEventBuffer.new()
++	var times := PackedFloat64Array()
++	var eaters := PackedFloat64Array()
++	var sums := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
++	var on_cpu := 0.0
++	for k in warmup + steps:
++		if k == warmup:
++			on_cpu = _on_cpu_ms()
++		_refill(s, c)
++		# The squad sweeps, so barrels, spikes and bullets keep meeting something new.
++		input.lateral = 0.05 * sin(k * 0.02)
++		var t0 := Time.get_ticks_usec()
++		w.step(input)
++		var t1 := Time.get_ticks_usec()
++		if k >= warmup:
++			tested += s.eater_count
++			far += ProjectileSim._furthest if ProjectileSim.cull else 0.0
++			times.append((t1 - t0) / 1000.0)
++			ev = w.drain_events(ev)
++			var now := [s.soldiers.count, s.enemies.count, s.projectiles.count, s.crates.count, s.gates.count, s.hazards.count]
++			for q in 6:
++				sums[q] += now[q]
++		else:
++			ev = w.drain_events(ev)
++	# Time this process really had a core, whole loop (step, refill, counting): waiting for a core
++	# that other programs use does not count.
++	on_cpu = (_on_cpu_ms() - on_cpu) / steps
++	assert(w.phase == SimWorld.Phase.RUNNING)
++	var st := TimingStats.summarize(times)
++	eaters.append(0.0)
++	times.sort()
++	var parts := [name.replace(",", ";"), steps, "%.3f" % st["median"], "%.3f" % st["p95"], "%.3f" % st["mean"], "%.3f" % times[times.size() / 10], "%.0f" % eaters[eaters.size() / 2], "%.3f" % on_cpu]
++	sums[9] = tested
++	for v: int in sums:
++		parts.append("%.1f" % (float(v) / steps))
++	print("mine: ", name, " tested ", float(tested)/steps, " furthest ", far/steps, " median ", st["median"], " p95 ", st["p95"], " cpu ", on_cpu)
++	return ",".join(parts.map(func(v: Variant) -> String: return str(v)))
++
++
++static func _on_cpu_ms() -> float:
++	var f := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
++	return float(f.get_line().get_slice(" ", 0)) / 1e6
++
++
++## Barrels and spikes evenly over the road from `ahead` to despawn_z, gates in front of the squad.
++func _objects(s: SimState, c: Array) -> void:
++	var ahead: float = c[0]
++	var back := s.battle.despawn_z
++	for i: int in int(c[3]):
++		var row := i / 4
++		var rows := ceili(c[3] / 4.0)
++		s.crates.add(-3.375 + 2.25 * (i % 4), 1.0, back - 0.5 - (ahead + back) * (row + 0.5) / rows, 1e9, CrateReward.Kind.NONE, 0.0)
++	for i: int in int(c[4]):
++		var row := i / 2
++		var rows := ceili(c[4] / 2.0)
++		s.gates.add(row, GateEffect.Kind.COUNT, -4.5 + 4.5 * (i % 2), 4.5 * (i % 2), -ahead * (row + 0.5) / rows, 0.0, 1.0, 90, 1e9)
++	for i: int in int(c[5]):
++		s.hazards.add(-4.0 + i % 5, -2.0 + i % 5, back - 1.0 - (ahead + back) * (i + 0.3) / c[5], 0.0, 0.0)
++
++
++func _refill(s: SimState, c: Array) -> void:
++	var ahead: float = c[0]
++	var length := ahead + s.battle.despawn_z
++	for i in s.crates.count:
++		if s.crates.z[i] > s.battle.despawn_z - 0.1:
++			s.crates.z[i] -= length
++	for i in s.hazards.count:
++		if s.hazards.z[i] > s.battle.despawn_z - 0.1:
++			s.hazards.z[i] -= length
++	for i in s.gates.count:
++		if s.gates.z[i] > -0.1:
++			s.gates.z[i] -= ahead
++	s.level_time = 5.0
++	var limit := s.half_lane() - 0.35
++	while s.enemies.count < c[1]:
++		s.enemies.add(0, _rng.randf_range(-limit, limit), _rng.randf_range(-ahead, -1.0), 300.0)
++	while s.projectiles.count < c[2]:
++		var i := s.filler_cursor % s.soldiers.count
++		s.filler_cursor += 1
++		WeaponSim.emit_projectile(s, 0, s.soldiers.pos_x[i], s.soldiers.pos_z[i])
++		if spread:
++			var q := s.projectiles.count - 1
++			var gone := _rng.randf_range(0.0, 17.0)
++			s.projectiles.pos_z[q] -= gone
++			s.projectiles.travel_left[q] -= gone
+diff -ruN a/repo_cap/src/debug/random_time_cli.gd b/repo_cap/src/debug/random_time_cli.gd
+--- a/repo_cap/src/debug/random_time_cli.gd	1970-01-01 00:00:00.000000000 +0000
++++ b/repo_cap/src/debug/random_time_cli.gd	2026-12-24 15:07:12.021292323 +0000
+@@ -0,0 +1,31 @@
++extends SceneTree
++## Random mode, greedy bot: time of one step with and without leaving out the barrels and gates no
++## bullet can reach, interleaved, 5 rounds. Prints "rt:" lines.
++func _initialize() -> void:
++	var registry := DataRegistry.load_dir()
++	for r in 5:
++		for sd: int in [2, 632, 3]:
++			for q in 2:
++				var on: bool = (q + r) % 2 == 1
++				ProjectileSim.cull = on
++				var w := SimWorld.new(RunConfig.new(sd), registry)
++				var bot := BotRunner.make_bot("greedy", registry, sd)
++				var input := SimInput.new()
++				var ev := SimEventBuffer.new()
++				var t := PackedFloat64Array()
++				var tested := 0
++				var waited := 0
++				while w.step_index < 9000 and w.phase in [SimWorld.Phase.RUNNING, SimWorld.Phase.BOSS]:
++					bot.decide(w, input)
++					var a := Time.get_ticks_usec()
++					w.step(input)
++					t.append((Time.get_ticks_usec() - a) / 1000.0)
++					tested += w._state.eater_count
++					waited += w._state.pending_crates + w._state.pending_gate_rows
++					ev = w.drain_events(ev)
++				var sum := 0.0
++				for v in t:
++					sum += v
++				t.sort()
++				print("rt: seed %d cull %s steps %d mean %.3f median %.3f p95 %.3f tested %.1f waited %d hash %x" % [sd, on, t.size(), sum / t.size(), t[t.size() / 2], t[int(t.size() * 0.95)], float(tested) / t.size(), waited, w.state_hash()])
++	quit()
+diff -ruN a/repo_cap/src/sim/crate_store.gd b/repo_cap/src/sim/crate_store.gd
+--- a/repo_cap/src/sim/crate_store.gd	2026-12-24 06:31:37.000000000 +0000
++++ b/repo_cap/src/sim/crate_store.gd	2026-12-24 15:07:12.022374676 +0000
+@@ -4,7 +4,7 @@
+ ## hp reached 0 is broken: it stops eating bullets and hurting soldiers, and CrateSim removes it in
+ ## the same step. Rows of up to 6 barrels, about 4 rows in sight at once.
+ 
+-const CAPACITY := 32
++const CAPACITY := 48
+ 
+ var count: int = 0
+ var x := PackedFloat32Array()
+diff -ruN a/repo_cap/src/sim/gate_store.gd b/repo_cap/src/sim/gate_store.gd
+--- a/repo_cap/src/sim/gate_store.gd	2026-12-24 06:31:37.000000000 +0000
++++ b/repo_cap/src/sim/gate_store.gd	2026-12-24 15:07:12.022427951 +0000
+@@ -5,7 +5,7 @@
+ ## step = 0); a growth gate has many, each one rounding unit of the effect apart (D20), so the
+ ## store keeps three numbers per gate instead of one number per level.
+ 
+-const CAPACITY := 24
++const CAPACITY := 36
+ 
+ var count: int = 0
+ ## Which gate row it belongs to; a row yields exactly one gate when passed.
+diff -ruN a/repo_cap/src/sim/hazard_store.gd b/repo_cap/src/sim/hazard_store.gd
+--- a/repo_cap/src/sim/hazard_store.gd	2026-12-24 06:31:37.000000000 +0000
++++ b/repo_cap/src/sim/hazard_store.gd	2026-12-24 15:07:12.022440754 +0000
+@@ -2,7 +2,7 @@
+ extends RefCounted
+ ## Spike traps on the lane, structure of arrays (P3-16, D23, ARCHITECTURE.md 4.11).
+ 
+-const CAPACITY := 8
++const CAPACITY := 12
+ 
+ var count: int = 0
+ var x_min := PackedFloat32Array()
+diff -ruN a/repo_cap/src/sim/projectile_sim.gd b/repo_cap/src/sim/projectile_sim.gd
+--- a/repo_cap/src/sim/projectile_sim.gd	2026-12-24 06:31:37.000000000 +0000
++++ b/repo_cap/src/sim/projectile_sim.gd	2026-12-24 15:07:12.022457342 +0000
+@@ -25,9 +25,20 @@
+ enum Eater { GROWTH, SEAL, CRATE, BOSS }
+ 
+ 
++## Study only: leave out eaters further ahead than any bullet gets this step. No bullet can meet
++## them, so the result is the same (proof: data/proof_cull.txt).
++static var cull := false
++static var _furthest: float = 0.0
++
++
+ static func run(s: SimState) -> void:
+-	_collect_eaters(s)
+-	_sweep(s)
++	if cull:
++		_sweep(s)
++		_collect_eaters(s)
++	else:
++		_furthest = -INF
++		_collect_eaters(s)
++		_sweep(s)
+ 	_find_targets(s)
+ 	_find_eaters(s)
+ 	_resolve(s)
+@@ -41,7 +52,7 @@
+ 	var half := s.registry.gates.row_depth * 0.5
+ 	for i in g.count:
+ 		var kind := Eater.SEAL if g.is_sealed(i) else (Eater.GROWTH if g.can_grow(i) else -1)
+-		if kind >= 0:
++		if kind >= 0 and g.z[i] + half >= _furthest:
+ 			_set_eater(s, n, kind, i, Vector2(g.x_min[i], g.x_max[i]), g.z[i], half)
+ 			n += 1
+ 	var c := s.crates
+@@ -50,7 +61,7 @@
+ 	# lined up with it would otherwise fly past the row those soldiers are about to hit.
+ 	var crate_pad := s.registry.obstacles.gap * 0.5
+ 	for i in c.count:
+-		if c.hp[i] > 0.0:
++		if c.hp[i] > 0.0 and c.z[i] + crate_half_z >= _furthest:
+ 			var half_w := c.half_width[i] + crate_pad
+ 			var span := Vector2(c.x[i] - half_w, c.x[i] + half_w)
+ 			_set_eater(s, n, Eater.CRATE, i, span, c.z[i], crate_half_z)
+@@ -93,11 +104,14 @@
+ 	var max_er := s.max_enemy_radius
+ 	var max_move := s.max_enemy_step
+ 	var dt := SimState.DT
++	var furthest := INF
+ 	for i in p.count:
+ 		var x := px[i]
+ 		var z := pz[i]
+ 		var new_z := z - minf(speed[i] * dt, travel[i])
+ 		to_z[i] = new_z
++		if new_z < furthest:
++			furthest = new_z
+ 		var reach := radius[i] + max_er
+ 		# int() truncates toward zero; only values below zero differ from floor, and the clamp
+ 		# maps those to 0 either way.
+@@ -109,6 +123,8 @@
+ 		cells[k + 3] = clampi(
+ 			int((z + reach + max_move - z0) / ColumnGrid.BAND_DEPTH), 0, last_band
+ 		)
++	if cull:
++		_furthest = furthest
+ 
+ 
+ ## Pass 2: the living enemy each projectile's path meets first, and where it meets it.
+diff -ruN a/repo_cap/src/sim/sim_state.gd b/repo_cap/src/sim/sim_state.gd
+--- a/repo_cap/src/sim/sim_state.gd	2026-12-24 06:31:37.000000000 +0000
++++ b/repo_cap/src/sim/sim_state.gd	2026-12-24 15:07:12.022478996 +0000
+@@ -259,7 +259,7 @@
+ 	EncounterSchedule.build(p_registry, level, rng, schedule_time, schedule_kind)
+ 	scroll_speed = battle.scroll_speed
+ 	gates = GateStore.new()
+-	var z_from := battle.spawn_z - battle.spawn_depth - 1.0
++	var z_from := minf(battle.spawn_z, -60.0) - battle.spawn_depth - 1.0
+ 	var z_to := battle.despawn_z + 1.0
+ 	soldier_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, SoldierStore.CAPACITY)
+ 	enemy_grid = ColumnGrid.new(battle.lane_width, z_from, z_to, EnemyStore.CAPACITY)

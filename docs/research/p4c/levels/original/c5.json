@@ -1,0 +1,343 @@
+{
+ "id": "c5",
+ "name": "第五關：兩條路",
+ "length": 205,
+ "goal": {
+  "type": "boss",
+  "boss_hp": 330000
+ },
+ "start": {
+  "soldiers": 3
+ },
+ "divider": {
+  "from": 30,
+  "to": 190,
+  "x": 0.2
+ },
+ "rows": [
+  {
+   "at": 18,
+   "barrels": [
+    {
+     "x": -2.4,
+     "w": 1.7,
+     "hp": 40,
+     "reward": "count",
+     "amount": 2,
+     "key": true
+    },
+    {
+     "x": 2.6,
+     "w": 1.7,
+     "hp": 60,
+     "reward": "count",
+     "amount": 3,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 28,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 1.7,
+     "hp": 150,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 38,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 260,
+     "reward": "count",
+     "amount": 5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 48,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 1300,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 60,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 900,
+     "reward": "count",
+     "amount": 8
+    }
+   ]
+  },
+  {
+   "at": 72,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 4200,
+     "reward": "weapon",
+     "amount": 0.5,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 84,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 4000,
+     "reward": "count",
+     "amount": 14,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 98,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 6500,
+     "reward": "atk",
+     "amount": 0.5
+    }
+   ]
+  },
+  {
+   "at": 112,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 16000,
+     "reward": "count",
+     "amount": 25,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 128,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 26000,
+     "reward": "count",
+     "amount": 30
+    }
+   ]
+  },
+  {
+   "at": 144,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 40000,
+     "reward": "count",
+     "amount": 45,
+     "key": true
+    }
+   ]
+  },
+  {
+   "at": 160,
+   "barrels": [
+    {
+     "x": 2.6,
+     "w": 2.2,
+     "hp": 60000,
+     "reward": "count",
+     "amount": 50
+    }
+   ]
+  },
+  {
+   "at": 44,
+   "enemies": {
+    "n": 14,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 5,
+    "hp": 90
+   }
+  },
+  {
+   "at": 64,
+   "enemies": {
+    "n": 26,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 6,
+    "hp": 220
+   }
+  },
+  {
+   "at": 82,
+   "enemies": {
+    "n": 40,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 6,
+    "hp": 420
+   }
+  },
+  {
+   "at": 102,
+   "enemies": {
+    "n": 54,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 8,
+    "hp": 800
+   }
+  },
+  {
+   "at": 122,
+   "enemies": {
+    "n": 70,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 8,
+    "hp": 1500
+   }
+  },
+  {
+   "at": 146,
+   "enemies": {
+    "n": 90,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 10,
+    "hp": 2400
+   }
+  },
+  {
+   "at": 170,
+   "enemies": {
+    "n": 110,
+    "x": [
+     -4.1,
+     -0.9
+    ],
+    "depth": 10,
+    "hp": 3200
+   }
+  },
+  {
+   "at": 54,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": -5,
+     "top": 18,
+     "steps": 24,
+     "damage": 1500
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 1
+    }
+   ]
+  },
+  {
+   "at": 92,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": -15,
+     "top": 50,
+     "steps": 33,
+     "damage": 9000
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 3
+    }
+   ]
+  },
+  {
+   "at": 136,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "count",
+     "start": -40,
+     "top": 120,
+     "steps": 41,
+     "damage": 38000
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 5
+    }
+   ]
+  },
+  {
+   "at": 182,
+   "gates": [
+    {
+     "from": -4.5,
+     "to": 0,
+     "effect": "multiply",
+     "start": 1.0,
+     "top": 1.6,
+     "steps": 7,
+     "damage": 70000
+    },
+    {
+     "from": 0,
+     "to": 4.5,
+     "effect": "count",
+     "start": 10
+    }
+   ]
+  }
+ ]
+}

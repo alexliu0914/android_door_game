@@ -1,0 +1,5 @@
+40 m: runs over 32 barrels 0, runs with a waiting row 0, of 200
+50 m: runs over 32 barrels 0, runs with a waiting row 0, of 200
+60 m: runs over 32 barrels 7, runs with a waiting row 12, of 200
+schedule: seeds with a waiting row 132 longest wait 4.09 s, seed 539
+rows never met: [(65, 34.8, 36.07), (310, 33.91, 35.49), (310, 34.8, 36.36), (436, 33.95, 35.63), (436, 34.8, 38.64)] seeds 3

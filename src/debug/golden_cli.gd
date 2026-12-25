@@ -2,6 +2,7 @@ extends SceneTree
 ## Headless entry point for tools/update_golden.sh and tools/check_determinism.sh.
 ##
 ##   -- --write    run every scenario and write tests/golden/p1.json
+##   -- --write-random-mode    write tests/golden/random_mode.json (a decision about that mode)
 ##   -- --verify   run every scenario, print one line each, exit 1 if any hash differs from
 ##                 the golden file
 
@@ -16,10 +17,12 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--write" in args:
 		quit(_write(registry))
+	elif "--write-random-mode" in args:
+		quit(_write_random_mode(registry))
 	elif "--verify" in args:
 		quit(_verify(registry))
 	else:
-		printerr("usage: golden_cli.gd -- --write | --verify")
+		printerr("usage: golden_cli.gd -- --write | --write-random-mode | --verify")
 		quit(2)
 
 
@@ -33,14 +36,29 @@ func _write(registry: DataRegistry) -> int:
 		),
 		"scenarios": results,
 	}
-	var file := FileAccess.open(GoldenScenarios.GOLDEN_PATH, FileAccess.WRITE)
-	if file == null:
-		printerr("cannot write ", GoldenScenarios.GOLDEN_PATH)
+	if not _store(GoldenScenarios.GOLDEN_PATH, doc):
 		return 1
-	file.store_string(JSON.stringify(doc, "\t", false) + "\n")
 	for scenario: String in results:
 		print("golden: wrote %s %s" % [scenario, results[scenario]["hash"]])
 	return 0
+
+
+func _write_random_mode(registry: DataRegistry) -> int:
+	var doc := RandomModeGolden.run_all(registry)
+	if not _store(RandomModeGolden.PATH, doc):
+		return 1
+	for game: String in doc["games"]:
+		print("golden: wrote random mode, %s %s" % [game, doc["games"][game]["hash"]])
+	return 0
+
+
+static func _store(path: String, doc: Dictionary) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		printerr("cannot write ", path)
+		return false
+	file.store_string(JSON.stringify(doc, "\t", false) + "\n")
+	return true
 
 
 func _verify(registry: DataRegistry) -> int:
