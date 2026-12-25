@@ -1,47 +1,52 @@
-extends Node3D
-## Draws the running game's army in one of the diagnostic modes. The game itself is untouched: the
-## shader modes swap the shader on its own soldier material, the others hide its soldiers and draw
-## the same ArmyFrame with something else. Runs after BattleApp has rendered the frame.
+extends Node
+## Draws the running game's army with one of the diagnostic shaders. The game itself is untouched:
+## only the shader on its own soldier material is swapped.
 
 enum Mode {
 	FORMAL,
-	STATIC,
-	ONE_FRAME,
-	EXACT,
-	PROTOTYPE,
-	BOXES,
-	NO_FLAT,
-	NO_ARRAYS,
-	NEITHER,
-	OLD_SHADER,
-	TWO_SIDED,
-	LATE_DEPTH,
-	IN_FRAGMENT,
-	WITHOUT_TEXTURE,
+	NO_BRANCHES,
+	NO_BLEND,
+	NO_FADE,
+	NO_KICK,
+	NO_ONCE,
+	NO_SECOND,
+	BRANCHES_ONLY,
+	DOT,
+	WHOLE_ROW,
+	SAMPLED,
+	SAMPLED_BRANCHES,
+	WEIGHTED,
+	FIVE,
+	FIVE_FILTERED,
+	TWO,
+	TWO_FILTERED,
+	TWO_WHOLE,
 }
 
 const Shaders := preload("res://prototypes/diag/diag_shaders.gd")
-const Static := preload("res://prototypes/diag/diag_static.gd")
+const Skinning := preload("res://prototypes/diag/diag_skinning.gd")
 const Bank := preload("res://prototypes/infantry/r5/r5_bank.gd")
-const OldRenderer := preload("res://prototypes/infantry/r5/r5_renderer.gd")
-const OLD_MODEL := "res://prototypes/infantry/r5/models/infantry_r5_%s.glb"
-
-const LETTERS := "ABCDEFGHIJKLMN"
+const SOURCE := "res://prototypes/infantry/r5/models/infantry_r5_%s.glb"
+const LETTERS := "ABCDEFGHIJKLMNOPQR"
 const TITLES: Array[String] = [
 	"正式版",
-	"不用 VAT 站立",
-	"VAT 固定一格",
-	"整格不混合",
-	"R5-3 原型",
-	"方塊",
-	"正式去 flat",
-	"正式去陣列",
-	"去兩者",
-	"原型 shader",
-	"雙面,背面洋紅",
-	"正式寫深度",
-	"染色移到片段",
-	"姿勢改讀陣列",
+	"上輪正常的",
+	"去相鄰格",
+	"去換動畫",
+	"去後座",
+	"去受擊",
+	"固定雙骨",
+	"只去分支",
+	"只改內積",
+	"只改取整",
+	"改取樣",
+	"濾波+分支",
+	"分支改權重",
+	"五姿勢",
+	"五姿勢濾波",
+	"兩姿勢",
+	"兩姿勢濾波",
+	"兩姿勢整格",
 ]
 
 var mode: Mode = Mode.FORMAL
@@ -50,22 +55,13 @@ var shaders := Shaders.new()
 
 var _army: ArmyView
 var _models: Array[SoldierModel] = []
-var _posed: Array[ArrayMesh] = [null, null]
-var _banks: Array[Bank] = [null, null]
-var _old: OldRenderer
-var _boxes: MultiMeshInstance3D
-var _once := PackedByteArray()
-var _once_frame := PackedFloat32Array()
+var _smooth: ImageTexture
 
 
 func setup(army: ArmyView) -> void:
 	_army = army
 	_models = [load(SoldierModel.STANDARD), load(SoldierModel.LITE)]
-	_once.resize(ArmyFrame.CAPACITY)
-	_once_frame.resize(ArmyFrame.CAPACITY)
-	material().set_shader_parameter("coat_one", SoldierRenderer.COATS[1])
-	_boxes = _make_boxes()
-	add_child(_boxes)
+	_smooth = ImageTexture.create_from_image(_half_floats("standard"))
 	choose(Mode.FORMAL)
 
 
@@ -83,19 +79,9 @@ func model() -> SoldierModel:
 
 func choose(new_mode: Mode) -> void:
 	mode = new_mode
-	var game := _army.renderer
-	game.set_model(model())
-	game.multimesh.mesh = _pose() if mode == Mode.STATIC else model().mesh
-	game.visible = mode != Mode.PROTOTYPE and mode != Mode.BOXES
+	_army.renderer.set_model(model())
 	material().shader = _shader()
-	material().set_shader_parameter("animate", mode != Mode.ONE_FRAME)
-	if mode == Mode.WITHOUT_TEXTURE:
-		material().set_shader_parameter("fixed_rows", _standing_rows())
-	_boxes.visible = mode == Mode.BOXES
-	if mode == Mode.PROTOTYPE:
-		_prepare_old()
-	if _old != null:
-		_old.visible = mode == Mode.PROTOTYPE
+	material().set_shader_parameter("bones_smooth", _smooth)
 
 
 func set_lite(on: bool) -> void:
@@ -103,123 +89,51 @@ func set_lite(on: bool) -> void:
 	choose(mode)
 
 
-## Call once a frame, after the game has drawn.
-func render() -> void:
-	var frame := _army.mapper.frame
-	if mode == Mode.BOXES:
-		_draw_boxes(frame)
-	elif mode == Mode.PROTOTYPE:
-		_draw_old(frame)
+## The bone texture in half floats, which every phone can filter. From the art source, because
+## reading a texture back from a phone's graphics chip could cost it its precision. Both models
+## have the same rows.
+func _half_floats(lod: String) -> Image:
+	var bank := Bank.new()
+	bank.setup(SOURCE % lod)
+	var out := bank.image.duplicate() as Image
+	out.convert(Image.FORMAT_RGBAH)
+	return out
 
 
 func _shader() -> Shader:
-	var made: Dictionary[Mode, Callable] = {
-		Mode.STATIC: shaders.static_pose,
-		Mode.EXACT: shaders.exact,
-		Mode.NO_FLAT: shaders.no_flat,
-		Mode.NO_ARRAYS: shaders.no_arrays,
-		Mode.NEITHER: shaders.neither,
-		Mode.TWO_SIDED: shaders.two_sided,
-		Mode.LATE_DEPTH: shaders.late_depth,
-		Mode.IN_FRAGMENT: shaders.in_fragment,
-		Mode.WITHOUT_TEXTURE: shaders.without_texture,
+	const S := Shaders
+	const K := Skinning
+	var branches: Array = [S.NO_BLEND, S.NO_FADE, S.NO_KICK, S.NO_ONCE]
+	var dots: Array = [S.PLACE_DOT, S.NORMALS_DOT]
+	var swaps: Dictionary[Mode, Array] = {
+		Mode.NO_BRANCHES: branches + dots + [S.WHOLE_ROW],
+		Mode.NO_BLEND: [S.NO_BLEND],
+		Mode.NO_FADE: [S.NO_FADE],
+		Mode.NO_KICK: [S.NO_KICK],
+		Mode.NO_ONCE: [S.NO_ONCE],
+		Mode.NO_SECOND: [[S.SECOND, S.ALWAYS]],
+		Mode.BRANCHES_ONLY: branches,
+		Mode.DOT: dots,
+		Mode.WHOLE_ROW: [S.WHOLE_ROW],
 	}
-	if made.has(mode):
-		return made[mode].call()
-	return Shaders.PROTOTYPE if mode == Mode.OLD_SHADER else Shaders.FORMAL
-
-
-func _pose() -> ArrayMesh:
-	var i := int(lite)
-	if _posed[i] == null:
-		_posed[i] = Static.pose(model(), _bank().image, SoldierModel.Clip.IDLE)
-	return _posed[i]
-
-
-## The first row of the standing clip, as the bone texture holds it.
-func _standing_rows() -> PackedVector4Array:
-	var out := PackedVector4Array()
-	var row := model().clip_row[SoldierModel.Clip.IDLE]
-	for x in Shaders.FIXED_ROWS:
-		var c := _bank().image.get_pixel(x, row)
-		out.append(Vector4(c.r, c.g, c.b, c.a))
-	return out
-
-
-func _bank() -> Bank:
-	var i := int(lite)
-	if _banks[i] == null:
-		_banks[i] = Bank.new()
-		_banks[i].setup(OLD_MODEL % ("lite" if lite else "standard"))
-	return _banks[i]
-
-
-## The prototype's own chain, from its GLB to its MultiMesh node.
-func _prepare_old() -> void:
-	if _old == null:
-		_old = OldRenderer.new()
-		add_child(_old)
-		_old.setup(_bank(), ArmyFrame.CAPACITY)
-		_old.set_process(false)
-		_old.lift.resize(ArmyFrame.CAPACITY)
-		_old.turn.resize(ArmyFrame.CAPACITY)
-	else:
-		_old.set_bank(_bank())
-
-
-func _draw_old(frame: ArmyFrame) -> void:
-	var game := _army.renderer
-	_old.recoil = game.recoil
-	# Both models hold the same rows, so the clip and its cross-fade carry over as they are.
-	for key: String in ["clip_now", "clip_was", "fade", "flash_color"]:
-		_old.set_param(key, material().get_shader_parameter(key))
-	var hit_seconds := model().seconds(SoldierModel.Clip.HIT)
-	for i in frame.count:
-		var since := frame.since[i]
-		var once := OldRenderer.ONCE_NONE
-		if i >= frame.standing and since < ArmyFigures.NEVER:
-			once = OldRenderer.ONCE_DEFEAT
-		elif i < frame.standing and since < hit_seconds:
-			once = OldRenderer.ONCE_HIT
-		_once[i] = once
-		_once_frame[i] = minf(since * SoldierModel.FPS, 1000.0)
-		_old.lift[i] = frame.y[i]
-		_old.turn[i] = frame.turn[i]
-	_old.draw(
-		frame.count,
-		frame.x,
-		frame.z,
-		_army._flash,
-		_army._phase,
-		frame.kick,
-		frame.size,
-		_once,
-		_once_frame
-	)
-
-
-func _make_boxes() -> MultiMeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.36, 0.85, 0.3)
-	var look := StandardMaterial3D.new()
-	look.albedo_color = Color(0.2, 0.45, 0.95)
-	mesh.material = look
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.instance_count = ArmyFrame.CAPACITY
-	mm.mesh = mesh
-	var out := MultiMeshInstance3D.new()
-	out.multimesh = mm
-	out.custom_aabb = SoldierRenderer.BOUNDS
-	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return out
-
-
-func _draw_boxes(frame: ArmyFrame) -> void:
-	var mm := _boxes.multimesh
-	mm.visible_instance_count = frame.count
-	for i in frame.count:
-		var size := frame.size[i]
-		var basis := Basis(Vector3.UP, frame.turn[i]).scaled(Vector3.ONE * size)
-		var at := Vector3(frame.x[i], frame.y[i] + 0.425 * size, frame.z[i])
-		mm.set_instance_transform(i, Transform3D(basis, at))
+	var skins: Dictionary[Mode, Array] = {
+		Mode.FIVE: [K.ADD_SMOOTH, K.FIVE_POSES],
+		Mode.FIVE_FILTERED: [K.ADD_FILTERED, K.FIVE_POSES],
+		Mode.TWO: [K.ADD_SMOOTH, K.TWO_POSES],
+		Mode.TWO_FILTERED: [K.ADD_FILTERED, K.TWO_POSES],
+		Mode.TWO_WHOLE: [K.ADD_WHOLE, K.TWO_POSES],
+	}
+	if swaps.has(mode):
+		return shaders.changed(Mode.find_key(mode), swaps[mode])
+	if skins.has(mode):
+		var parts: Array[String] = []
+		parts.assign(skins[mode])
+		return shaders.skinned(Mode.find_key(mode), parts)
+	match mode:
+		Mode.SAMPLED:
+			return shaders.sampled()
+		Mode.SAMPLED_BRANCHES:
+			return shaders.filtered()
+		Mode.WEIGHTED:
+			return shaders.weighted()
+	return Shaders.FORMAL

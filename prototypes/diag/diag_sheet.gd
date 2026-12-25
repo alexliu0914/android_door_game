@@ -5,11 +5,11 @@ extends CanvasLayer
 signal closed
 
 const Kit := preload("res://prototypes/infantry/r5/r5_menu_kit.gd")
-const COLUMNS := 3
+const COLUMNS := 4
 const ROWS := 5
 const MARGIN := 12.0
-const LABEL_HEIGHT := 36.0
-const TOP := 262.0
+const LABEL_HEIGHT := 60.0
+const TOP := 268.0
 const BOTTOM := 130.0
 ## The clear colour of scenes/battle.tscn: where it shows among the soldiers, not even the road
 ## was drawn.
@@ -22,6 +22,8 @@ const ALIKE := 0.06
 var holes: PackedInt32Array = []
 var unlike: PackedFloat32Array = []
 var names: PackedStringArray = []
+## Milliseconds a frame.
+var times: PackedFloat32Array = []
 var pictures: Array[Image] = []
 
 var _heading: PackedStringArray = []
@@ -37,6 +39,7 @@ func start(heading: PackedStringArray) -> void:
 	holes.clear()
 	unlike.clear()
 	names.clear()
+	times.clear()
 	pictures.clear()
 
 
@@ -50,7 +53,7 @@ func show_busy() -> void:
 
 
 ## `at` is the middle of the crop as a share of the picture.
-func add(title: String, picture: Image, at: Vector2) -> void:
+func add(title: String, frame_ms: float, picture: Image, at: Vector2) -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var pixel := float(picture.get_width()) / screen.x
 	var cell := Vector2i(_cell(screen) * pixel)
@@ -59,6 +62,7 @@ func add(title: String, picture: Image, at: Vector2) -> void:
 	var crop := picture.get_region(Rect2i(corner, cell))
 	crop.convert(Image.FORMAT_RGBA8)
 	names.append(title)
+	times.append(frame_ms)
 	pictures.append(crop)
 	holes.append(sky_pixels(crop))
 	unlike.append(share_unlike(crop, pictures[0]))
@@ -113,8 +117,8 @@ func show_all() -> void:
 
 
 func _add_cell(back: Control, i: int, at: Vector2, cell: Vector2) -> void:
-	var text := "%s  異 %.1f%%  洞 %d" % [names[i], unlike[i] * 100.0, holes[i]]
-	var label := Kit.label(text, 20)
+	var text := "%s\n異 %.1f%% 洞 %d %.1fms" % [names[i], unlike[i] * 100.0, holes[i], times[i]]
+	var label := Kit.label(text, 19)
 	label.position = at
 	label.size = Vector2(cell.x, LABEL_HEIGHT)
 	label.clip_text = true

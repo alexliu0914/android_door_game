@@ -76,8 +76,6 @@ func _now() -> PackedStringArray:
 	var army: ArmyView = _app.army
 	var clip := army.renderer.clip()
 	var frame := army.phase_of(0) * model.clip_frames[clip]
-	if soldiers.mode in [Soldiers.Mode.ONE_FRAME, Soldiers.Mode.STATIC]:
-		frame = 0.0
 	var size := model.bones.get_size()
 	var out: PackedStringArray = [
 		"模式 %s, %d FPS" % [soldiers.title(), Engine.get_frames_per_second()],
@@ -134,10 +132,9 @@ func _build() -> void:
 	_build_run()
 	var sheets := _row()
 	_push(sheets, "一鍵比對所有模式", func() -> void: _app.compare_modes())
-	_push(sheets, "一鍵比對畫質設定", func() -> void: _app.compare_settings())
+	_push(sheets, "目前模式比對畫質", func() -> void: _app.compare_settings())
 	var more := _row()
 	_push(more, "再看上次的比對表", func() -> void: _app.show_last_sheet())
-	_push(more, "開啟原版 R5-3 場景", func() -> void: _app.open_original())
 
 
 func _build_run() -> void:

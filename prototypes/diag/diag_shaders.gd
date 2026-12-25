@@ -1,55 +1,65 @@
 extends RefCounted
-## The soldier shader's variants for the broken-soldiers hunt (P4-A6.1, P0). Each is the game's own
-## shader text with one thing changed, so a mode that looks right names what is wrong. Prototype
-## code: no game export holds this folder.
+## The soldier shader's variants for the broken-soldiers hunt (P4-A6.1, P0, second round). The
+## first round (docs/acceptance/P4A6_1_broken_soldiers.md) cleared the coat, the prototype and the
+## data; a shader without the blending branches was whole. Here each branch goes alone, and the
+## candidates for a fix keep the whole movement. No game export holds this folder.
 
+const Skinning := preload("res://prototypes/diag/diag_skinning.gd")
 const FORMAL := preload("res://assets/infantry/r5/shaders/soldier.gdshader")
-const PROTOTYPE := preload("res://prototypes/infantry/r5/shaders/r5_army.gdshader")
 
-## Texels of a row of the bone texture.
-const FIXED_ROWS := 76
-const FLAT := "varying flat vec4 coat;"
-const SMOOTH := "varying vec4 coat;"
-const ARRAYS := "uniform vec3 coat_color[4] : source_color;\nuniform float coat_share[4];"
-const ONE_COAT := "uniform vec3 coat_one : source_color;"
-const PICK := "coat = vec4(coat_color[type], coat_share[type]);"
-const PICK_ONE := "coat = type == 1 ? vec4(coat_one, 1.0) : vec4(1.0, 1.0, 1.0, 0.0);"
-const CULL := "render_mode cull_back;"
-const FRAGMENT := "void fragment() {\n"
-const VERTEX := "void vertex() {\n"
 const BLEND := "if (between_frames && part > 0.0) {"
-const PLACE := "VERTEX = (vec4(v, 1.0) * m).xyz;"
-const PLACE_BY_HAND := """highp vec4 rest = vec4(v, 1.0);
-	VERTEX = vec3(dot(rest, m[0]), dot(rest, m[1]), dot(rest, m[2]));"""
+const FADE := "if (fade < 1.0) {"
+const KICK := "kick = INSTANCE_CUSTOM.b;"
+const ONCE := "once = vec2(COLOR.r + COLOR.g, COLOR.b);"
+const SECOND := "if (CUSTOM0.b < 0.998) {"
 const ROW := "int whole = int(row);"
-const ROW_EXACT := "highp int whole = int(floor(row + 0.5));"
+const PLACE := "VERTEX = (vec4(v, 1.0) * m).xyz;"
 const NORMALS := """	NORMAL = (vec4(NORMAL, 0.0) * m).xyz;
 	TANGENT = (vec4(TANGENT, 0.0) * m).xyz;
 	BINORMAL = (vec4(BINORMAL, 0.0) * m).xyz;"""
-const NORMALS_BY_HAND := """
-	NORMAL = vec3(dot(NORMAL, m[0].xyz), dot(NORMAL, m[1].xyz), dot(NORMAL, m[2].xyz));
+const NEVER := "if (false) {"
+const ALWAYS := "if (true) {"
+const NO_BLEND: Array = [BLEND, NEVER]
+const NO_FADE: Array = [FADE, NEVER]
+const NO_KICK: Array = [KICK, "kick = 0.0;"]
+const NO_ONCE: Array = [ONCE, "once = vec2(0.0);"]
+const WHOLE_ROW: Array = [ROW, "int whole = int(floor(row + 0.5));"]
+const PLACE_DOT: Array = [
+	PLACE,
+	"vec4 rest = vec4(v, 1.0);\n\tVERTEX = vec3(dot(rest, m[0]), dot(rest, m[1]), dot(rest, m[2]));"
+]
+const NORMALS_DOT: Array = [
+	NORMALS,
+	"""	NORMAL = vec3(dot(NORMAL, m[0].xyz), dot(NORMAL, m[1].xyz), dot(NORMAL, m[2].xyz));
 	TANGENT = vec3(dot(TANGENT, m[0].xyz), dot(TANGENT, m[1].xyz), dot(TANGENT, m[2].xyz));
 	BINORMAL = vec3(
 		dot(BINORMAL, m[0].xyz), dot(BINORMAL, m[1].xyz), dot(BINORMAL, m[2].xyz)
 	);"""
-const KICK := "kick = INSTANCE_CUSTOM.b;"
-const ONCE := "once = vec2(COLOR.r + COLOR.g, COLOR.b);"
-const FADE := "if (fade < 1.0) {"
-const LAST := "	EMISSION = sqrt(EMISSION * EMISSION + haze * haze);\n"
-const BACK_FACES := """	if (!FRONT_FACING) {
-		ALBEDO = vec3(0.0);
-		EMISSION = vec3(1.0, 0.0, 1.0);
-	}
+]
+const FETCHES: Array[String] = ["ivec2(x, row)", "ivec2(x + 1, row)", "ivec2(x + 2, row)"]
+const POSE_FROM := "	mat4 m = bone_at(bone, rows.x);\n	if (kick > 0.0) {"
+const POSE_TO := "	return m;\n}\n\nvoid vertex() {"
+## The formal blending with every branch turned into a weight.
+const POSE_WEIGHTED := """	mat4 m = bone_at(bone, rows.x);
+	m += (bone_at(bone, rows.y) - m) * kick;
+	mat4 old = bone_at(bone, rows.z);
+	old += (bone_at(bone, rows.w) - old) * kick;
+	m = old + (m - old) * fade;
+	float keeps_loop = float((leg_bones >> bone) & 1) * (once.y < 0.0 ? 1.0 : 0.0);
+	m += (bone_at(bone, once.x) - m) * abs(once.y) * (1.0 - keeps_loop);
 """
-const TYPE := "	int type = clamp(int(COLOR.a + 0.5), 0, 3);\n"
-const SHOWN := "return dot(texelFetch(bones, ivec2(hide_column, int(row + 0.5)), 0), group);"
-const BONES := "uniform sampler2D bones : filter_nearest, repeat_disable;\n"
-## No bone texture at all: the mesh is already posed (diag_static.gd).
-const VERTEX_STATIC := """void vertex() {
-	int type = clamp(int(COLOR.a + 0.5), 0, 3);
-	coat = vec4(coat_color[type], coat_share[type]);
-	int first = int(CUSTOM0.r * 255.0 + 0.5);
-	look = vec3(INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.a, first == head_bone ? 1.0 : dull);
+
+const FILTERED_BONE := """uniform sampler2D bones_smooth : filter_linear, repeat_disable;
+
+mat4 bone_at(int bone, float row) {
+	vec2 texel = 1.0 / vec2(textureSize(bones_smooth, 0));
+	vec2 at = vec2(float(bone * 3) + 0.5, row + 0.5) * texel;
+	return mat4(
+		textureLod(bones_smooth, at, 0.0),
+		textureLod(bones_smooth, at + vec2(texel.x, 0.0), 0.0),
+		textureLod(bones_smooth, at + vec2(2.0 * texel.x, 0.0), 0.0),
+		vec4(0.0)
+	);
 }
 
 """
@@ -60,83 +70,47 @@ var problems: PackedStringArray = []
 var _made: Dictionary = {}
 
 
-func static_pose() -> Shader:
-	var code := FORMAL.code
-	var from := code.find(VERTEX)
-	var to := code.find(FRAGMENT)
-	return _keep("static", code.left(from) + VERTEX_STATIC + code.substr(to))
-
-
-func exact() -> Shader:
-	return _changed(
-		"exact",
-		[
-			[ROW, ROW_EXACT],
-			[BLEND, "if (false) {"],
-			[FADE, "if (false) {"],
-			[KICK, "kick = 0.0;"],
-			[ONCE, "once = vec2(0.0);"],
-			[PLACE, PLACE_BY_HAND],
-			[NORMALS, NORMALS_BY_HAND],
-		]
-	)
-
-
-func no_flat() -> Shader:
-	return _changed("no_flat", [[FLAT, SMOOTH]])
-
-
-func no_arrays() -> Shader:
-	return _changed("no_arrays", [[ARRAYS, ONE_COAT], [PICK, PICK_ONE]])
-
-
-func neither() -> Shader:
-	return _changed("neither", [[FLAT, SMOOTH], [ARRAYS, ONE_COAT], [PICK, PICK_ONE]])
-
-
-## The unit type is read where the coat is painted. The vertex stage is then the prototype's.
-func in_fragment() -> Shader:
-	var pick := "\t" + PICK + "\n"
-	return _changed(
-		"in_fragment",
-		[
-			[FLAT + "\n", ""],
-			[TYPE, ""],
-			[pick, ""],
-			[FRAGMENT, FRAGMENT + TYPE + pick.replace("coat = ", "vec4 coat = ")],
-		]
-	)
-
-
-## The formal vertex stage with one pose from uniforms (fixed_rows) in place of the bone texture.
-func without_texture() -> Shader:
-	var swaps: Array = [
-		[BONES, BONES + "uniform vec4 fixed_rows[%d];\n" % FIXED_ROWS],
-		[SHOWN, "return dot(fixed_rows[hide_column], group);"],
-	]
-	for column: String in ["x", "x + 1", "x + 2"]:
-		swaps.append(["texelFetch(bones, ivec2(%s, row), 0)" % column, "fixed_rows[%s]" % column])
-	return _changed("without_texture", swaps)
-
-
-## Back faces are painted: without that the inside of the far half would fill in for front faces
-## that are still lost, and the soldier would look whole.
-func two_sided() -> Shader:
-	return _changed("two_sided", [[CULL, "render_mode cull_disabled;"], [LAST, LAST + BACK_FACES]])
-
-
-## Writing the depth by hand makes the chip give up its early depth rejection.
-func late_depth() -> Shader:
-	return _changed("late_depth", [[FRAGMENT, FRAGMENT + "\tDEPTH = FRAGCOORD.z;\n"]])
-
-
-func _changed(key: String, swaps: Array) -> Shader:
+## The variant's shader; `swaps` are [text, its replacement] pairs in the formal code.
+func changed(key: String, swaps: Array) -> Shader:
 	var code := FORMAL.code
 	for swap: Array in swaps:
 		if code.count(swap[0]) != 1:
 			problems.append("%s: %d x %s" % [key, code.count(swap[0]), swap[0]])
 		code = code.replace(swap[0], swap[1])
 	return _keep(key, code)
+
+
+## textureLod at the texel's middle in place of texelFetch, the branches as they are.
+func sampled() -> Shader:
+	var swaps: Array = []
+	for at in FETCHES:
+		swaps.append(
+			[
+				"texelFetch(bones, %s, 0)" % at,
+				"textureLod(bones, (vec2(%s) + 0.5) / vec2(textureSize(bones, 0)), 0.0)" % at
+			]
+		)
+	return changed("sampled", swaps)
+
+
+## The sampler blends the neighbouring rows, the other branches as they are.
+func filtered() -> Shader:
+	var code := FORMAL.code
+	var from := code.find("mat4 bone_row(")
+	var helpers := code.substr(from, code.find("float shown_at(") - from)
+	return changed("filtered", [[helpers, FILTERED_BONE]])
+
+
+## The formal shader with its branches turned into weights and nothing else.
+func weighted() -> Shader:
+	var code := FORMAL.code
+	var from := code.find(POSE_FROM)
+	var pose := code.substr(from, code.find(POSE_TO) - from)
+	return changed("weighted", [[pose, POSE_WEIGHTED], [BLEND, ALWAYS], [SECOND, ALWAYS]])
+
+
+func skinned(key: String, parts: Array[String]) -> Shader:
+	return _keep(key, Skinning.with(FORMAL.code, parts))
 
 
 func _keep(key: String, code: String) -> Shader:

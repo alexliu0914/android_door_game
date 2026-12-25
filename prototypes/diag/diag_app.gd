@@ -9,11 +9,12 @@ const Sheet := preload("res://prototypes/diag/diag_sheet.gd")
 const BATTLE := preload("res://scenes/battle.tscn")
 ## Frames a new setting is drawn before its picture is taken.
 const SETTLE_FRAMES := 4
+## Frames timed per setting. The screen's own rate is the floor.
+const TIMED_FRAMES := 24
 ## Flashes and dust play on in real time while the run stands still; let them end first.
 const CLEAR_SECONDS := 0.8
 ## A new army has arrived and spread out by then.
 const ARRIVE_SECONDS := 3.0
-const ORIGINAL := "res://prototypes/infantry/r5/r5_preview.tscn"
 
 var battle: BattleApp
 var army: ArmyView
@@ -28,7 +29,7 @@ var _holds_camera: bool = false
 
 
 func _ready() -> void:
-	# After BattleApp, so the other drawings use the frame the game has just laid out.
+	# After BattleApp, which moves the camera.
 	process_priority = 100
 	battle = BATTLE.instantiate()
 	add_child(battle)
@@ -49,7 +50,6 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _holds_camera:
 		get_viewport().get_camera_3d().global_transform = _held_camera
-	soldiers.render()
 	panel.refresh()
 
 
@@ -96,11 +96,6 @@ func go_to_boss() -> void:
 	battle._queued_boss = true
 
 
-## The prototype as it was accepted, with its own lane, camera and army.
-func open_original() -> void:
-	get_tree().change_scene_to_file(ORIGINAL)
-
-
 ## Every mode with the settings as they are, of one and the same frozen moment. The game's own comes
 ## again at the end: what differs there is noise.
 func compare_modes() -> void:
@@ -111,14 +106,13 @@ func compare_modes() -> void:
 	await _take(shots, false)
 
 
-## The game's drawing, the prototype's and the likely fix with both models, with and without MSAA.
+## The game's own and the chosen mode with both models, with and without MSAA.
 func compare_settings() -> void:
 	var shots: Array = []
+	var chosen := soldiers.mode
 	for lite: bool in [false, true]:
 		for msaa: bool in [false, true]:
-			for mode: Soldiers.Mode in [
-				Soldiers.Mode.FORMAL, Soldiers.Mode.PROTOTYPE, Soldiers.Mode.IN_FRAGMENT
-			]:
+			for mode: Soldiers.Mode in [Soldiers.Mode.FORMAL, chosen]:
 				shots.append([mode, lite, msaa])
 	await _take(shots, true)
 
@@ -146,10 +140,14 @@ func _take(shots: Array, name_settings: bool) -> void:
 		set_msaa(shot[2])
 		for i in SETTLE_FRAMES:
 			await RenderingServer.frame_post_draw
+		var started := Time.get_ticks_usec()
+		for i in TIMED_FRAMES:
+			await RenderingServer.frame_post_draw
+		var frame_ms := (Time.get_ticks_usec() - started) / 1000.0 / TIMED_FRAMES
 		var name := soldiers.title()
 		if name_settings:
 			name += " %s %s" % ["Lite" if shot[1] else "Std", "2×" if shot[2] else "關"]
-		sheet.add(name, get_viewport().get_texture().get_image(), _army_on_screen())
+		sheet.add(name, frame_ms, get_viewport().get_texture().get_image(), _army_on_screen())
 	soldiers.lite = before[1]
 	soldiers.choose(before[0])
 	set_msaa(before[2])
