@@ -9,6 +9,11 @@ const Sheet := preload("res://prototypes/diag/diag_sheet.gd")
 const BATTLE := preload("res://scenes/battle.tscn")
 ## Frames a new setting is drawn before its picture is taken.
 const SETTLE_FRAMES := 4
+## Flashes and dust play on in real time while the run stands still; let them end first.
+const CLEAR_SECONDS := 0.8
+## A new army has arrived and spread out by then.
+const ARRIVE_SECONDS := 3.0
+const ORIGINAL := "res://prototypes/infantry/r5/r5_preview.tscn"
 
 var battle: BattleApp
 var army: ArmyView
@@ -19,6 +24,7 @@ var busy: bool = false
 
 ## While pictures are taken: the camera eases on in real time even when the run stands still.
 var _held_camera: Transform3D
+var _holds_camera: bool = false
 
 
 func _ready() -> void:
@@ -36,10 +42,12 @@ func _ready() -> void:
 	sheet = Sheet.new()
 	add_child(sheet)
 	set_msaa(true)
+	# An idle run is lost within half a minute, and a lost run has no soldiers to compare.
+	battle.invincible = true
 
 
 func _process(_delta: float) -> void:
-	if busy:
+	if _holds_camera:
 		get_viewport().get_camera_3d().global_transform = _held_camera
 	soldiers.render()
 	panel.refresh()
@@ -53,8 +61,16 @@ func has_msaa() -> bool:
 	return get_viewport().msaa_3d != Viewport.MSAA_DISABLED
 
 
+## The sim takes the army in its next step, so a finished run starts anew and a paused one goes on.
 func set_army(count: int) -> void:
+	if is_over():
+		battle.start_run(RunConfig.Mode.BATTLE)
+	set_frozen(false)
 	battle._queued_army = Vector2i(count, 0)
+
+
+func is_over() -> bool:
+	return battle.world().phase in [SimWorld.Phase.LOST, SimWorld.Phase.WON]
 
 
 func set_frozen(on: bool) -> void:
@@ -74,14 +90,24 @@ func is_stress() -> bool:
 
 
 func go_to_boss() -> void:
+	if is_over():
+		battle.start_run(RunConfig.Mode.BATTLE)
+	set_frozen(false)
 	battle._queued_boss = true
 
 
-## Every mode with the settings as they are, of one and the same frozen moment.
+## The prototype as it was accepted, with its own lane, camera and army.
+func open_original() -> void:
+	get_tree().change_scene_to_file(ORIGINAL)
+
+
+## Every mode with the settings as they are, of one and the same frozen moment. The game's own comes
+## again at the end: what differs there is noise.
 func compare_modes() -> void:
 	var shots: Array = []
 	for mode: Soldiers.Mode in Soldiers.Mode.values():
 		shots.append([mode, soldiers.lite, has_msaa()])
+	shots.append([Soldiers.Mode.FORMAL, soldiers.lite, has_msaa()])
 	await _take(shots, false)
 
 
@@ -91,7 +117,7 @@ func compare_settings() -> void:
 	for lite: bool in [false, true]:
 		for msaa: bool in [false, true]:
 			for mode: Soldiers.Mode in [
-				Soldiers.Mode.FORMAL, Soldiers.Mode.PROTOTYPE, Soldiers.Mode.NEITHER
+				Soldiers.Mode.FORMAL, Soldiers.Mode.PROTOTYPE, Soldiers.Mode.IN_FRAGMENT
 			]:
 				shots.append([mode, lite, msaa])
 	await _take(shots, true)
@@ -101,10 +127,16 @@ func _take(shots: Array, name_settings: bool) -> void:
 	if busy:
 		return
 	busy = true
-	_held_camera = get_viewport().get_camera_3d().global_transform
+	panel.visible = false
+	if is_over():
+		set_army(150)
+		await get_tree().create_timer(ARRIVE_SECONDS).timeout
 	var before := [soldiers.mode, soldiers.lite, has_msaa(), is_frozen()]
 	set_frozen(true)
-	panel.visible = false
+	sheet.show_busy()
+	await get_tree().create_timer(CLEAR_SECONDS).timeout
+	_held_camera = get_viewport().get_camera_3d().global_transform
+	_holds_camera = true
 	var heading := panel.device_lines()
 	heading.append(_moment(before))
 	sheet.start(heading)
@@ -121,11 +153,17 @@ func _take(shots: Array, name_settings: bool) -> void:
 	soldiers.lite = before[1]
 	soldiers.choose(before[0])
 	set_msaa(before[2])
+	_holds_camera = false
 	sheet.show_all()
 	await sheet.closed
 	set_frozen(before[3])
 	panel.visible = true
 	busy = false
+
+
+func show_last_sheet() -> void:
+	if not sheet.pictures.is_empty():
+		sheet.show_all()
 
 
 func _moment(before: Array) -> String:

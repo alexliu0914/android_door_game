@@ -19,6 +19,8 @@ func test_every_variant_finds_its_place_in_the_game_shader() -> void:
 		made.neither(),
 		made.two_sided(),
 		made.late_depth(),
+		made.in_fragment(),
+		made.without_texture(),
 	]:
 		assert_ne(shader.code, Shaders.FORMAL.code)
 		assert_false(shader.get_shader_uniform_list().is_empty(), "it compiles")
@@ -32,7 +34,19 @@ func test_the_static_mode_reads_no_bone_texture() -> void:
 	assert_false(vertex.contains("bone_pose") or vertex.contains("texelFetch"))
 
 
-func test_the_likely_fix_only_changes_how_the_coat_travels() -> void:
+func test_with_the_coat_in_fragment_the_vertex_stage_is_the_prototypes() -> void:
+	var ours := _vertex_stage(Shaders.new().in_fragment().code)
+	assert_eq(ours, _vertex_stage(Shaders.PROTOTYPE.code))
+	assert_true(ours.contains("bone_pose"))
+
+
+func test_the_fixed_pose_covers_a_whole_row_of_the_bone_texture() -> void:
+	for path: String in [SoldierModel.STANDARD, SoldierModel.LITE]:
+		assert_eq((load(path) as SoldierModel).bones.get_width(), Shaders.FIXED_ROWS)
+	assert_false(Shaders.new().without_texture().code.contains("texelFetch"))
+
+
+func test_without_flat_and_arrays_only_the_coat_lines_change() -> void:
 	var before := Shaders.FORMAL.code.split("\n")
 	var after := Shaders.new().neither().code.split("\n")
 	var gone := Array(before).filter(func(line: String) -> bool: return not after.has(line))
@@ -63,3 +77,17 @@ func test_holes_are_the_sky_and_not_the_road() -> void:
 	picture.fill(Color(0.33, 0.37, 0.43))
 	picture.fill_rect(Rect2i(8, 4, 8, 4), Sheet.SKY)
 	assert_eq(Sheet.sky_pixels(picture), 32)
+
+
+func test_a_crop_unlike_the_first_says_by_how_much() -> void:
+	var first := Image.create_empty(10, 10, false, Image.FORMAT_RGBA8)
+	first.fill(Color.BLACK)
+	var other := first.duplicate() as Image
+	other.fill_rect(Rect2i(0, 0, 5, 5), Color.WHITE)
+	assert_eq(Sheet.share_unlike(first, first), 0.0)
+	assert_almost_eq(Sheet.share_unlike(other, first), 0.25, 0.001)
+
+
+static func _vertex_stage(code: String) -> String:
+	var from := code.find("mat4 bone_row(")
+	return code.substr(from, code.find("void fragment()") - from).strip_edges()

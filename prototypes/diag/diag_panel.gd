@@ -133,8 +133,11 @@ func _build() -> void:
 	_push(men, "跳到 Boss", func() -> void: _app.go_to_boss())
 	_build_run()
 	var sheets := _row()
-	_push(sheets, "一鍵比對 12 種模式", func() -> void: _app.compare_modes())
+	_push(sheets, "一鍵比對所有模式", func() -> void: _app.compare_modes())
 	_push(sheets, "一鍵比對畫質設定", func() -> void: _app.compare_settings())
+	var more := _row()
+	_push(more, "再看上次的比對表", func() -> void: _app.show_last_sheet())
+	_push(more, "開啟原版 R5-3 場景", func() -> void: _app.open_original())
 
 
 func _build_run() -> void:

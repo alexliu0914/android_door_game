@@ -16,6 +16,8 @@ enum Mode {
 	OLD_SHADER,
 	TWO_SIDED,
 	LATE_DEPTH,
+	IN_FRAGMENT,
+	WITHOUT_TEXTURE,
 }
 
 const Shaders := preload("res://prototypes/diag/diag_shaders.gd")
@@ -24,20 +26,22 @@ const Bank := preload("res://prototypes/infantry/r5/r5_bank.gd")
 const OldRenderer := preload("res://prototypes/infantry/r5/r5_renderer.gd")
 const OLD_MODEL := "res://prototypes/infantry/r5/models/infantry_r5_%s.glb"
 
-const LETTERS := "ABCDEFGHIJKL"
+const LETTERS := "ABCDEFGHIJKLMN"
 const TITLES: Array[String] = [
 	"正式版",
 	"不用 VAT 站立",
 	"VAT 固定一格",
-	"高精度整格",
+	"整格不混合",
 	"R5-3 原型",
 	"方塊",
 	"正式去 flat",
 	"正式去陣列",
-	"候選修正 G+H",
+	"去兩者",
 	"原型 shader",
-	"正式雙面",
+	"雙面,背面洋紅",
 	"正式寫深度",
+	"染色移到片段",
+	"姿勢改讀陣列",
 ]
 
 var mode: Mode = Mode.FORMAL
@@ -85,6 +89,8 @@ func choose(new_mode: Mode) -> void:
 	game.visible = mode != Mode.PROTOTYPE and mode != Mode.BOXES
 	material().shader = _shader()
 	material().set_shader_parameter("animate", mode != Mode.ONE_FRAME)
+	if mode == Mode.WITHOUT_TEXTURE:
+		material().set_shader_parameter("fixed_rows", _standing_rows())
 	_boxes.visible = mode == Mode.BOXES
 	if mode == Mode.PROTOTYPE:
 		_prepare_old()
@@ -115,6 +121,8 @@ func _shader() -> Shader:
 		Mode.NEITHER: shaders.neither,
 		Mode.TWO_SIDED: shaders.two_sided,
 		Mode.LATE_DEPTH: shaders.late_depth,
+		Mode.IN_FRAGMENT: shaders.in_fragment,
+		Mode.WITHOUT_TEXTURE: shaders.without_texture,
 	}
 	if made.has(mode):
 		return made[mode].call()
@@ -126,6 +134,16 @@ func _pose() -> ArrayMesh:
 	if _posed[i] == null:
 		_posed[i] = Static.pose(model(), _bank().image, SoldierModel.Clip.IDLE)
 	return _posed[i]
+
+
+## The first row of the standing clip, as the bone texture holds it.
+func _standing_rows() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var row := model().clip_row[SoldierModel.Clip.IDLE]
+	for x in Shaders.FIXED_ROWS:
+		var c := _bank().image.get_pixel(x, row)
+		out.append(Vector4(c.r, c.g, c.b, c.a))
+	return out
 
 
 func _bank() -> Bank:
