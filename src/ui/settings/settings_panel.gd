@@ -1,6 +1,7 @@
 class_name SettingsPanel
 extends CanvasLayer
-## Settings screen (P3-5): drag sensitivity, volume, vibration and damage numbers. Writes
+## Settings screen (P3-5): drag sensitivity, volume, vibration, damage numbers and picture quality
+## (P4-A6.1). Writes
 ## straight into the GameSettings it was opened with; whoever owns them applies the change.
 ## Numbers step with − and + buttons, not sliders: project.godot turns mouse emulation from
 ## touch off (the battle drag would count twice), and a slider only listens to the mouse, so on
@@ -17,6 +18,7 @@ var _sensitivity_label: Label
 var _volume_label: Label
 var _vibration: CheckButton
 var _numbers: CheckButton
+var _quality: Button
 
 
 func _ready() -> void:
@@ -43,6 +45,11 @@ func _ready() -> void:
 	box.add_child(_vibration)
 	_numbers = _toggle("傷害數字", func(on: bool) -> void: _settings.damage_numbers = on)
 	box.add_child(_numbers)
+	_quality = UiKit.button("", ROW_FONT)
+	_quality.name = "Quality"
+	_quality.custom_minimum_size = Vector2(0, 112)
+	_quality.pressed.connect(_switch_quality)
+	box.add_child(_quality)
 	var back := UiKit.button("返回", 48)
 	back.pressed.connect(close)
 	box.add_child(back)
@@ -66,6 +73,10 @@ static func sensitivity_text(v: float) -> String:
 	return "靈敏度 %s×" % TextFormat.trim(v)
 
 
+static func quality_text(quality: GameSettings.Quality) -> String:
+	return "畫質：高畫質" if quality == GameSettings.Quality.HIGH else "畫質：效能模式"
+
+
 static func volume_text(v: float) -> String:
 	return "音量 %d%%" % roundi(v * 100.0)
 
@@ -81,7 +92,14 @@ func _step_volume(direction: int) -> void:
 	_refresh_labels()
 
 
+func _switch_quality() -> void:
+	var high := _settings.quality == GameSettings.Quality.HIGH
+	_settings.quality = GameSettings.Quality.PERFORMANCE if high else GameSettings.Quality.HIGH
+	_refresh_labels()
+
+
 func _refresh_labels() -> void:
+	_quality.text = quality_text(_settings.quality)
 	_sensitivity_label.text = sensitivity_text(_settings.sensitivity)
 	_volume_label.text = volume_text(_settings.master_volume)
 

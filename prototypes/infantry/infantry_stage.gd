@@ -13,6 +13,7 @@ enum Anim { IDLE, RUN, SHOOT, RUN_SHOOT }
 enum Lighting { A, B, C }
 enum View { GAME, FRONT, SIDE, BACK }
 
+const BlockSoldier := preload("res://prototypes/infantry/block_soldier.gd")
 const Models := preload("res://prototypes/infantry/infantry_models.gd")
 const InfantryRenderer := preload("res://prototypes/infantry/infantry_renderer.gd")
 const R1_SHADER := preload("res://prototypes/infantry/shaders/infantry_proto.gdshader")
@@ -105,8 +106,8 @@ func _ready() -> void:
 	_block.name = "OldSoldiers"
 	add_child(_block)
 	# The soldier of v0.1.7, set up exactly as view/battle_view.gd does.
-	_block.setup(SoldierMesh.build(), Color(0.2, 0.55, 0.95), CAPACITY, 0.45, false)
-	_block.set_vertex_shade(true)
+	_block.setup(BlockSoldier.build(), Color(0.2, 0.55, 0.95), CAPACITY, 0.45, false)
+	(_block.material_override as ShaderMaterial).set_shader_parameter("vertex_shade", true)
 	_shadows = _make_shadows()
 	add_child(_shadows)
 	_alive.resize(CAPACITY)
@@ -322,7 +323,7 @@ func _follow_camera(delta: float) -> void:
 	for i in _ids.size():
 		rear = maxf(rear, _z[i])
 		half = maxf(half, absf(_x[i]))
-	_camera.follow(rear, half, delta)
+	_camera.follow(_ids.size(), Vector2(half, rear), delta)
 
 
 func _orbit_camera() -> void:

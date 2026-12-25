@@ -90,6 +90,14 @@ func spawn(
 	_sin[i] = -drift * _cos[i]
 
 
+## Moves every live effect sideways, with whatever it belongs to.
+func carry(metres: float) -> void:
+	if _live == 0 or metres == 0.0:
+		return
+	for i in _capacity:
+		_pos_x[i] += metres
+
+
 ## Advances every live effect by delta and uploads the result.
 func update(delta: float) -> void:
 	var had_live := _live > 0

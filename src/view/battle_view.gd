@@ -1,6 +1,7 @@
 class_name BattleView
 extends Node3D
-## Draws a SimWorld (ARCHITECTURE.md 6): one EntityRenderer per entity kind, the gates, barrels,
+## Draws a SimWorld (ARCHITECTURE.md 6): the army (ArmyView), one EntityRenderer each for enemies
+## and bullets, the gates, barrels,
 ## spike traps and boss, ground markings that scroll with the world, and the pooled effects,
 ## sounds and vibration driven by sim events. Reads the world through its public read-only
 ## properties only.
@@ -8,8 +9,10 @@ extends Node3D
 const FLASH_SECONDS := 0.05
 ## How long the whole squad flashes after a gate.
 const SQUAD_FLASH_SECONDS := 0.22
-const GATE_FLASH_GOOD := Color(1.0, 1.0, 1.0)
+const GATE_FLASH_GOOD := Color(1.0, 0.92, 0.6)
 const GATE_FLASH_BAD := Color(1.0, 0.25, 0.2)
+## Most of it a soldier takes on: the army must stay readable while it grows.
+const GATE_FLASH_SHARE := 0.35
 const MARK_SPACING := 4.0
 const MARK_COUNT := 24
 ## Gap between a mark's end and the lane edge.
@@ -26,9 +29,14 @@ const EXPLOSION_SHAKE := 0.4
 ## A soldier gate this big or bigger gets the big golden ring, as does one that at least doubles
 ## the army.
 const BIG_GAIN_SOLDIERS := 20.0
+## An enemy is drawn as a capsule this tall.
+const ENEMY_HEIGHT := 1.2
+
+## Microseconds the last render() spent on the army.
+var army_usec: int = 0
 
 var _world: SimWorld
-var _soldiers: EntityRenderer
+var _army: ArmyView
 var _enemies: EntityRenderer
 var _projectiles: EntityRenderer
 var _marks: MultiMeshInstance3D
@@ -43,25 +51,19 @@ var _vfx: BattleVfx
 var _particles: KillParticles
 var _sfx: SfxPlayer
 var _flash := PackedFloat32Array()
-var _squad_flash := PackedFloat32Array()
-var _squad_scale := PackedFloat32Array()
+var _squad_flash_color := Color.WHITE
 var _squad_flash_left: float = 0.0
 var _last_shots: int = 0
 ## Depth of the formation behind its front row, kept from the last frame for the gate ring.
 var _squad_rear: float = 0.0
-var _squad_aim := SquadAim.new()
 
 @onready var _camera: BattleCamera = $Camera3D
 @onready var _lane: MeshInstance3D = $Lane
 
 
 func _ready() -> void:
-	_soldiers = _add_renderer(
-		SoldierMesh.build(), Color(0.2, 0.55, 0.95), SoldierStore.CAPACITY, 0.45, false
-	)
-	_soldiers.set_vertex_shade(true)
 	_enemies = _add_renderer(
-		_capsule(0.35, 1.2), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
+		_capsule(0.35, ENEMY_HEIGHT), Color(0.85, 0.2, 0.2), EnemyStore.CAPACITY, 0.6, false
 	)
 	# Low, under the enemies' heads and the boss, and thinned and translucent past
 	# BULLETS_SHOWN, so a big volley does not hide what it is shooting at (D24).
@@ -97,11 +99,24 @@ func _ready() -> void:
 	_boss_fx = BossFeedback.new()
 	_boss_fx.name = "BossFeedback"
 	add_child(_boss_fx)
-	_boss_fx.setup(_vfx, _sfx, _camera, _boss, _soldiers)
+	_boss_fx.setup(_vfx, _sfx, _camera, _boss)
 	_flash.resize(EnemyStore.CAPACITY)
-	_squad_flash.resize(SoldierStore.CAPACITY)
-	_squad_scale.resize(SoldierStore.CAPACITY)
-	_squad_scale.fill(1.0)
+	_army = ArmyView.new()
+	_army.name = "Army"
+	add_child(_army)
+
+
+## What the drawing needs of the game's data; call once, before the first bind().
+func setup(registry: DataRegistry) -> void:
+	_army.setup(registry, _vfx)
+	_projectiles.gun_line = _army.gun_line
+	_camera.configure(CameraFraming.Scene.from_registry(registry))
+
+
+## The viewport in layout pixels, what the camera hole and the gesture bar take of it, and the
+## HUD's height below the camera hole (BattleCamera.set_screen).
+func set_screen(size: Vector2, safe_top: float, safe_bottom: float, hud_height: float) -> void:
+	_camera.set_screen(size, safe_top, safe_bottom, hud_height)
 
 
 func bind(world: SimWorld) -> void:
@@ -110,7 +125,7 @@ func bind(world: SimWorld) -> void:
 	_squad_flash_left = 0.0
 	_hitstop_left = 0.0
 	_numbers.clear()
-	_squad_aim.reset()
+	_army.bind(world)
 	_boss_fx.bind(world)
 	_camera.reset()
 	_gates.remember(world)
@@ -118,27 +133,21 @@ func bind(world: SimWorld) -> void:
 	(_marks.multimesh.mesh as BoxMesh).size.x = world.lane_width - 2.0 * MARK_MARGIN
 
 
-## alpha: how far the frame is between the previous and the current sim step (0..1).
-func render(alpha: float) -> void:
+## alpha: how far the frame is between the previous and the current sim step (0..1). `events` are
+## the frame's, which consume_events() gets right after: the army shows a shot or a blow in the very
+## frame it happened.
+func render(alpha: float, events: SimEventBuffer = null) -> void:
 	if _world == null:
 		return
 	var w := _world
-	var n := w.soldier_count
-	_boss_fx.apply(_squad_flash, _squad_scale, w.soldier_ident)
-	_soldiers.drifts = _squad_aim.update(w, get_process_delta_time())
-	_soldiers.draw(
-		n,
-		w.soldier_x,
-		w.soldier_z,
-		w.soldier_prev_x,
-		w.soldier_prev_z,
-		alpha,
-		_squad_flash,
-		PackedInt32Array(),
-		PackedInt32Array(),
-		_squad_scale
-	)
-	n = w.enemy_count
+	if events != null:
+		_army.take(w, events)
+	var flash := _squad_flash_left / SQUAD_FLASH_SECONDS * GATE_FLASH_SHARE
+	_army.set_tint(_squad_flash_color if flash > 0.0 else Color.WHITE, flash)
+	var started := Time.get_ticks_usec()
+	_army.render(w, alpha, get_process_delta_time())
+	army_usec = Time.get_ticks_usec() - started
+	var n := w.enemy_count
 	_update_flash(w, n)
 	_enemies.draw(n, w.enemy_x, w.enemy_z, w.enemy_prev_x, w.enemy_prev_z, alpha, _flash)
 	n = w.projectile_count
@@ -166,12 +175,13 @@ func render(alpha: float) -> void:
 ## caller.
 func consume_events(events: SimEventBuffer, delta: float) -> void:
 	for i in events.count:
-		_on_event(events, i)
+		# A full volley is 300 of these in a frame; the army has taken them (ArmyView.take).
+		if events.kind[i] != SimEventBuffer.Kind.SHOT_FIRED:
+			_on_event(events, i)
 	if _world != null and _world.shots_fired != _last_shots:
 		_last_shots = _world.shots_fired
 		_sfx.shots_fired()
 	_squad_flash_left = maxf(_squad_flash_left - delta, 0.0)
-	_squad_flash.fill(_squad_flash_left / SQUAD_FLASH_SECONDS if _squad_flash_left > 0.0 else 0.0)
 	_gates.tick(delta)
 	_boss.tick(delta)
 	_boss_fx.tick(delta)
@@ -187,6 +197,12 @@ func consume_events(events: SimEventBuffer, delta: float) -> void:
 ## Settings switch for floating damage numbers (GAME_DESIGN.md 10).
 func set_damage_numbers(on: bool) -> void:
 	_numbers.enabled = on
+
+
+## Settings switch for picture quality (P4-A6.1): the soldiers' level of detail and anti-aliasing.
+func set_quality(high: bool) -> void:
+	_army.set_model(load(SoldierModel.STANDARD if high else SoldierModel.LITE) as SoldierModel)
+	get_viewport().msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
 
 
 func damage_numbers_enabled() -> bool:
@@ -222,19 +238,22 @@ func _on_event(events: SimEventBuffer, i: int) -> void:
 		SimEventBuffer.Kind.ENEMY_HIT:
 			_vfx.hit(x, z)
 			_numbers.add_hit(x, z, events.value[i])
-		SimEventBuffer.Kind.SHOT_FIRED:
-			_vfx.muzzle(x, z, events.value[i])
 		SimEventBuffer.Kind.GATE_PASSED:
 			_gate_passed(x, z, events.value[i], events.ival[i])
 		SimEventBuffer.Kind.GATE_GREW:
 			_gates.pop_gate_at(x, z)
 			_sfx.gate_grew()
 		SimEventBuffer.Kind.SOLDIERS_ADDED:
-			_vfx.soldiers_added(x)
+			# The boss fight's reserve comes one by one, many a second: a ring for each would lie
+			# over the army as one white disc. Its streaks show it (BossFeedback).
+			if _world == null or not _world.boss.active or events.value[i] > 1.0:
+				_vfx.soldiers_added(x)
 			_sfx.soldiers_landed()
 		SimEventBuffer.Kind.SOLDIER_LANDED:
-			_vfx.soldier_landed(x, z)
-			_boss_fx.arrived(x, z, int(events.value[i]))
+			# Before its first step a newcomer at the wall still has a place beyond it.
+			var half := (_lane.mesh as PlaneMesh).size.x * 0.5
+			_vfx.soldier_landed(clampf(x, -half, half), z)
+			_boss_fx.arrived(x, z)
 		_:
 			_on_object_event(events.kind[i], x, z, events.value[i], events.ival[i])
 
@@ -286,7 +305,7 @@ func _on_hazard_event(kind: int, x: float, z: float, value: float) -> void:
 func _gate_passed(x: float, z: float, value: float, kind: int) -> void:
 	var positive := GateText.is_positive(kind, value)
 	_vfx.gate_shatter(_gates.span_of_passed(x, kind), z, positive)
-	_soldiers.set_flash_color(GATE_FLASH_GOOD if positive else GATE_FLASH_BAD)
+	_squad_flash_color = GATE_FLASH_GOOD if positive else GATE_FLASH_BAD
 	_squad_flash_left = SQUAD_FLASH_SECONDS
 	_sfx.gate_passed(positive, kind == GateEffect.Kind.MULTIPLY)
 	Haptics.vibrate(Haptics.gate_pattern(kind, value))
@@ -313,17 +332,11 @@ static func is_big_gain(kind: int, value: float, soldiers_after: int) -> bool:
 	return false
 
 
-## Keeps the whole formation on screen: the camera eases back as the army grows.
+## Keeps the whole drawn army on screen; the camera eases back as it grows.
 func _follow_camera(delta: float) -> void:
-	var xs := _world.soldier_x
-	var zs := _world.soldier_z
-	var rear := 0.0
-	var half := 0.0
-	for i in xs.size():
-		rear = maxf(rear, zs[i])
-		half = maxf(half, absf(xs[i]))
-	_squad_rear = rear
-	_camera.follow(rear, half, delta)
+	var extent := _army.extent()
+	_squad_rear = extent.y
+	_camera.follow(_world.soldier_count, extent, delta)
 
 
 func _update_flash(w: SimWorld, n: int) -> void:

@@ -66,10 +66,7 @@ func test_the_fallen_of_a_boss_attack_are_not_replaced_so_nobody_grows_back() ->
 	var nodes: Array[Node] = [BattleVfx.new(), SfxPlayer.new(), BattleCamera.new(), BossView.new()]
 	for n in nodes:
 		add_child_autofree(n)
-	var soldiers := EntityRenderer.new()
-	add_child_autofree(soldiers)
-	soldiers.setup(BoxMesh.new(), Color.BLUE, SoldierStore.CAPACITY, 0.45, false)
-	fx.setup(nodes[0] as BattleVfx, nodes[1] as SfxPlayer, nodes[2], nodes[3] as BossView, soldiers)
+	fx.setup(nodes[0] as BattleVfx, nodes[1] as SfxPlayer, nodes[2], nodes[3] as BossView)
 	fx.bind(w)
 	var input := _forced(BossAttack.Force.SMASH, false)
 	var knocked := 0
@@ -86,7 +83,6 @@ func test_the_fallen_of_a_boss_attack_are_not_replaced_so_nobody_grows_back() ->
 	assert_gt(knocked, 0)
 	assert_eq(w.soldier_count, 300 - knocked, "the gap stays open")
 	assert_eq(w.reserve_count, 50)
-	assert_eq(fx.refilling_count(), 0)
 
 
 func test_notices_come_once_each_and_dodges_follow_the_event() -> void:

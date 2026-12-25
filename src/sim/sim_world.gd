@@ -143,8 +143,10 @@ var soldier_x: PackedFloat32Array:
 var soldier_z: PackedFloat32Array:
 	get:
 		return _state.soldiers.pos_z.slice(0, soldier_count)
-## Each soldier's SoldierStore.ident (P4-A2): who stands at each index, for the view to follow one
-## soldier across swap-removes.
+## Unit type of each soldier, and who stands at each index (SoldierStore.ident): only the view asks.
+var soldier_type: PackedInt32Array:
+	get:
+		return _state.soldiers.type_id.slice(0, soldier_count)
 var soldier_ident: PackedInt32Array:
 	get:
 		return _state.soldiers.ident.slice(0, soldier_count)
@@ -299,13 +301,11 @@ var gate_max_gain: PackedFloat32Array:
 			top = GateSim.applied_value(_state, g.effect[i], top)
 			out.append(ArmyOps.soldier_gain(total, g.effect[i], top))
 		return out
-## A risk gate's spawn-time comparable safe gain (what the row's best plain gate gave when made,
-## P4-A1.5), the generator's base; NAN when nothing compares. The gold frame: gate_beats_safe.
+## A risk gate's comparable safe gain when it was made (P4-A1.5), the generator's base; NAN: none.
 var gate_compare_gain: PackedFloat32Array:
 	get:
 		return _state.gates.compare_gain.slice(0, gate_count)
-## 1 for each growth gate that now gives more than its row's best comparable safe gate, read live
-## (GateGold, D30): the gold frame.
+## 1 for each growth gate that now beats its row's best safe gate, read live (GateGold, D30).
 var gate_beats_safe: PackedByteArray:
 	get:
 		return GateGold.beats_safe(_state)

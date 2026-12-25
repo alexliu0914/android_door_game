@@ -1,9 +1,8 @@
-class_name SoldierMesh
 extends RefCounted
-## The soldier placeholder (P4-A3): the old 0.4 x 0.9 x 0.4 block, which looks the same from every
-## side, plus a short dark gun barrel sticking out of its front at chest height, so the way a
-## soldier faces (its aim in the boss fight) can be seen. One mesh, so the whole army is still one
-## MultiMesh draw; the barrel is darkened through UV.x (unit_flash.gdshader's vertex_shade).
+## The soldier placeholder of v0.1.4 to v0.1.7 (P4-A3), kept for comparison pictures: the old
+## 0.4 x 0.9 x 0.4 block, which looks the same from every side, plus a short dark gun barrel
+## sticking out of its front at chest height, so the way it faces can be seen. The barrel is
+## darkened through UV.x (unit_flash.gdshader's vertex_shade).
 
 const BODY := Vector3(0.4, 0.9, 0.4)
 const BARREL := Vector3(0.08, 0.08, 0.34)

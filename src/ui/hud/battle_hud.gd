@@ -9,6 +9,9 @@ extends CanvasLayer
 
 signal stress_toggled
 
+## The version and FPS line of DebugOverlay stands above the HUD.
+const BELOW_OVERLAY := 96
+const LINE_GAP := 4
 const RESERVE_CALM := Color(0.75, 0.95, 0.8)
 const RESERVE_DANGER := Color(1.0, 0.5, 0.4)
 
@@ -37,6 +40,7 @@ func _ready() -> void:
 	add_child(_margin)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", LINE_GAP)
 	_margin.add_child(column)
 	_progress = _make_progress()
 	column.add_child(_progress)
@@ -245,6 +249,18 @@ func _make_progress() -> ProgressBar:
 	return bar
 
 
+## Pixels below the safe area that the HUD takes while the army runs, with every line showing that
+## stays for longer than a moment: what the camera must keep gate rows clear of. The same whatever
+## is shown right now, so the camera's framing never depends on the state of a run.
+func covered_height() -> float:
+	var out := float(BELOW_OVERLAY)
+	var lines: Array[Control] = [_progress, _stress_button, _power, _bonus]
+	for line in lines:
+		out += line.get_combined_minimum_size().y + LINE_GAP
+	return out - LINE_GAP
+
+
 func _apply_safe_area() -> void:
-	# Below the version/FPS line of DebugOverlay.
-	_margin.add_theme_constant_override("margin_top", UiKit.safe_top(get_viewport()) + 96)
+	_margin.add_theme_constant_override(
+		"margin_top", UiKit.safe_top(get_viewport()) + BELOW_OVERLAY
+	)

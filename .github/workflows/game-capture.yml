@@ -1,0 +1,80 @@
+name: Game capture
+
+# Pictures and films of the real game for review (P4-A6.1): tools/capture/capture.py plays fixed
+# seeds with the bots and draws every frame on a software renderer. The pictures are the game's
+# own; their speed says nothing about a phone. Takes about an hour, so it runs only when the
+# capture itself changes, or by hand.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "tools/capture/**"
+      - ".github/workflows/game-capture.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: game-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The version the comparisons are made with: v0.1.7.
+  OLD_REF: 100bdc237e6854e3220a3aa49058bd27455885db
+
+jobs:
+  capture:
+    name: Pictures and films
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/battle-evolution/godot
+          key: godot-editor-${{ hashFiles('.godot-version') }}
+
+      - name: Install Godot
+        run: tools/install_godot.sh --no-templates
+
+      - name: Install Xvfb, ffmpeg, a font with Chinese signs and Pillow
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb ffmpeg fonts-wqy-zenhei libgl1-mesa-dri
+          pip install --break-system-packages Pillow
+
+      - name: Import this version and v0.1.7
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/old" "$OLD_REF"
+          source tools/lib/common.sh
+          "$GODOT_BIN" --headless --path "$PWD" --import >/dev/null 2>&1 || true
+          "$GODOT_BIN" --headless --path "$RUNNER_TEMP/old" --import >/dev/null 2>&1 || true
+
+      - name: Pictures
+        run: python3 tools/capture/capture.py --out build/capture --old "$RUNNER_TEMP/old" --only stills --jobs 4
+
+      - name: Upload pictures
+        uses: actions/upload-artifact@v7
+        with:
+          name: p4a6-1-pictures
+          path: build/capture/shots/*.png
+          if-no-files-found: error
+
+      - name: Films
+        run: python3 tools/capture/capture.py --out build/capture --old "$RUNNER_TEMP/old" --only films --jobs 4
+
+      - name: Upload films
+        uses: actions/upload-artifact@v7
+        with:
+          name: p4a6-1-films
+          path: build/capture/films/*.mp4
+          if-no-files-found: error

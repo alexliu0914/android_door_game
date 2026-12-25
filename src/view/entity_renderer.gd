@@ -26,8 +26,10 @@ const LOOK_COLORS: Array[Color] = [
 ## 0 draws all. Presentation only: the sim's bullets and damage are untouched.
 var max_visible: int = 0
 ## Per entity, set before draw() (P4-A3): turns each instance about the vertical to face along
-## (drift, -1), a slanted bullet's flight or a soldier's aim. Empty keeps them all facing -z.
+## (drift, -1), a slanted bullet's flight. Empty keeps them all facing -z.
 var drifts := PackedFloat32Array()
+## Bullets only (P4-A6.1): the line of drawn guns they come out of; null draws them where they are.
+var gun_line: GunLine = null
 
 var _buffer := PackedFloat32Array()
 var _capacity: int = 0
@@ -62,18 +64,9 @@ func setup(mesh_resource: Mesh, color: Color, capacity: int, height: float, glow
 		_buffer[o + 15] = color.b
 
 
-func set_flash_color(color: Color) -> void:
-	(material_override as ShaderMaterial).set_shader_parameter("flash_color", color)
-
-
 ## Colour each instance by the colour in its custom data instead of the material's albedo.
 func set_custom_tint(on: bool) -> void:
 	(material_override as ShaderMaterial).set_shader_parameter("custom_tint", on)
-
-
-## Darken parts of the mesh by its vertex colours (the soldier's barrel, SoldierMesh).
-func set_vertex_shade(on: bool) -> void:
-	(material_override as ShaderMaterial).set_shader_parameter("vertex_shade", on)
 
 
 ## Draws with the translucent bullet shader (colour from custom data) instead of the unit one.
@@ -87,8 +80,7 @@ func set_translucent(opacity: float) -> void:
 ## flash, counts and looks may be empty, meaning no instance flashes, none is heavy and all keep
 ## the base look. counts is how many shots an instance stands for: a merged bullet is drawn
 ## thicker and longer by sqrt(count). looks is each bullet's look (LOOK_*). Past max_visible only
-## every k-th entity is drawn (instance j is entity j x k). scales (P4-A2) shrinks each instance
-## about the ground (a refilled soldier growing back); empty keeps them all at 1. The drifts
+## every k-th entity is drawn (instance j is entity j x k). The drifts
 ## member turns the instances (P4-A3).
 func draw(
 	n: int,
@@ -99,8 +91,7 @@ func draw(
 	alpha: float,
 	flash: PackedFloat32Array,
 	counts: PackedInt32Array = PackedInt32Array(),
-	looks: PackedInt32Array = PackedInt32Array(),
-	scales: PackedFloat32Array = PackedFloat32Array()
+	looks: PackedInt32Array = PackedInt32Array()
 ) -> void:
 	var step := 1
 	if max_visible > 0 and n > max_visible:
@@ -109,7 +100,7 @@ func draw(
 	var buf := _buffer
 	var has_flash := not flash.is_empty()
 	var has_drifts := not drifts.is_empty()
-	var shaped := not (counts.is_empty() and looks.is_empty() and scales.is_empty()) or has_drifts
+	var shaped := not (counts.is_empty() and looks.is_empty()) or has_drifts
 	var y := _height
 	for slot in count:
 		var i := slot * step
@@ -119,29 +110,19 @@ func draw(
 		buf[o + 11] = lerpf(pz[i], z[i], alpha)
 		buf[o + 12] = flash[i] if has_flash else 0.0
 		if shaped:
-			_shape(buf, o, i, counts, looks, scales)
+			_shape(buf, o, i, counts, looks)
 			_turn(buf, o, drifts[i] if has_drifts else 0.0)
+		if gun_line != null:
+			gun_line.place(buf, o, y)
 	multimesh.buffer = buf
 	multimesh.visible_instance_count = count
 
 
-## Scale and colour of instance o (entity i): its refill scale, then a bullet's weight and look.
-## Leaves the unturned scales on the basis diagonal for _turn.
+## Scale and colour of instance o (entity i) by a bullet's weight and look. Leaves the unturned
+## scales on the basis diagonal for _turn.
 func _shape(
-	buf: PackedFloat32Array,
-	o: int,
-	i: int,
-	counts: PackedInt32Array,
-	looks: PackedInt32Array,
-	scales: PackedFloat32Array
+	buf: PackedFloat32Array, o: int, i: int, counts: PackedInt32Array, looks: PackedInt32Array
 ) -> void:
-	var sc := scales[i] if not scales.is_empty() else 1.0
-	buf[o] = sc
-	buf[o + 5] = sc
-	buf[o + 10] = sc
-	buf[o + 7] = _height * sc
-	if counts.is_empty() and looks.is_empty():
-		return
 	var heavy := clampf(sqrt(float(counts[i])), 1.0, MAX_HEAVY) if not counts.is_empty() else 1.0
 	var look := clampi(looks[i], 0, LOOK_WIDTH.size() - 1) if not looks.is_empty() else 0
 	var wide := heavy * LOOK_WIDTH[look]

@@ -112,10 +112,7 @@ func test_reinforcement_buzz_obeys_the_vibration_setting() -> void:
 	var nodes: Array[Node] = [BattleVfx.new(), SfxPlayer.new(), BattleCamera.new(), BossView.new()]
 	for n in nodes:
 		add_child_autofree(n)
-	var soldiers := EntityRenderer.new()
-	add_child_autofree(soldiers)
-	soldiers.setup(BoxMesh.new(), Color.BLUE, SoldierStore.CAPACITY, 0.45, false)
-	fx.setup(nodes[0] as BattleVfx, nodes[1] as SfxPlayer, nodes[2], nodes[3] as BossView, soldiers)
+	fx.setup(nodes[0] as BattleVfx, nodes[1] as SfxPlayer, nodes[2], nodes[3] as BossView)
 	fx.bind(BossRefillKit.fight(30, 300))
 	Haptics.enabled = false
 	# Must not crash, and must not buzz, with the setting off.

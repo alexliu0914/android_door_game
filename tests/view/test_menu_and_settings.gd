@@ -19,6 +19,7 @@ func after_each() -> void:
 	Haptics.enabled = true
 	AudioServer.set_bus_mute(0, false)
 	AudioServer.set_bus_volume_db(0, 0.0)
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 
 func _press(root: Node, text: String) -> void:
@@ -102,6 +103,24 @@ func test_settings_reach_the_battle() -> void:
 	assert_false(Haptics.vibrate(Haptics.BREAK), "switched off: no buzz")
 	assert_almost_eq(AudioServer.get_bus_volume_db(0), linear_to_db(0.5), 1e-3)
 	assert_false(view.damage_numbers_enabled())
+
+
+func test_picture_quality_switches_the_soldiers_and_the_smoothing() -> void:
+	var panel := _main.get_node("SettingsPanel") as SettingsPanel
+	_press(_main.get_node("MainMenu"), "設定")
+	_press(panel, "畫質：高畫質")
+	assert_eq(_main.settings.quality, GameSettings.Quality.PERFORMANCE)
+	_press(panel, "返回")
+	_press(_main.get_node("MainMenu"), "開始")
+	await wait_process_frames(3)
+	var soldiers := _main.battle().get_node("BattleView/Army/Soldiers") as SoldierRenderer
+	assert_eq(soldiers.model().resource_path, SoldierModel.LITE)
+	assert_eq(_main.get_viewport().msaa_3d, Viewport.MSAA_DISABLED)
+	var world := _main.battle().world()
+	_main.settings.quality = GameSettings.Quality.HIGH
+	assert_eq(soldiers.model().resource_path, SoldierModel.STANDARD, "also in the middle of a run")
+	assert_eq(_main.get_viewport().msaa_3d, Viewport.MSAA_2X)
+	assert_eq(_main.battle().world(), world, "which goes on")
 
 
 func test_a_change_during_a_run_applies_at_once() -> void:
